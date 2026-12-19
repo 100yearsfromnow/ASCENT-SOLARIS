@@ -49,10 +49,33 @@ export class RouteView {
     colors: World['palette']['holds'],
   ) {
     [this.dim, this.leap, this.reach] = colors.map((c) => new THREE.MeshBasicMaterial({ color: c }));
-    const geometry = new THREE.BoxGeometry(0.24, 0.14, 0.14);
+    const geometry = new THREE.DodecahedronGeometry(.12);
+    geometry.scale(1.25,.59,1);
+    const halo = new THREE.ShaderMaterial({
+      transparent:true,depthWrite:false,
+      vertexShader:`
+        varying vec2 coord;
+        void main(){
+          coord=uv-.5;
+          vec4 center=modelViewMatrix*vec4(0.,0.,0.,1.);
+          center.xy+=position.xy;
+          gl_Position=projectionMatrix*center;
+        }`,
+      fragmentShader:`
+        varying vec2 coord;
+        void main(){
+          float d=length(coord);
+          float b=mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.);
+          float alpha=max(0.,.5-d)*(.55+.75*b);
+          gl_FragColor=vec4(1.,.91,.65,alpha);
+        }`,
+    });
+    const glow = new THREE.PlaneGeometry(.66,.66);
     this.meshes = holds.map((h) => {
       const m = new THREE.Mesh(geometry, this.dim);
       m.position.copy(h.hand);
+      m.rotation.y = .9;
+      m.add(new THREE.Mesh(glow,halo));
       this.object.add(m);
       return m;
     });
@@ -63,6 +86,7 @@ export class RouteView {
     const last = this.holds.length - 1;
     this.meshes.forEach((m, i) => {
       const d = from.distanceTo(this.holds[i].hand);
+      m.children[0].visible = i > current && d <= leap;
       if (i === last) m.material = this.summit;
       else if (i === current) m.material = this.dim;
       else if (d <= reach) m.material = this.reach;

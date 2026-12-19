@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
-/** CSS pixels per rendered pixel. Higher = chunkier and cheaper. */
-const PIXEL_SIZE = 3;
+/** Internal resolution in portrait. */
+const SHORT_SIDE = 240;
 
 /**
  * Renders the scene at low resolution straight into the canvas; CSS
@@ -17,8 +17,9 @@ export class PixelRenderer {
   }
 
   resize(cssWidth: number, cssHeight: number): void {
-    const w = Math.max(1, Math.round(cssWidth / PIXEL_SIZE));
-    const h = Math.max(1, Math.round(cssHeight / PIXEL_SIZE));
+    const scale = Math.max(Math.min(cssWidth,cssHeight)/SHORT_SIDE, Math.max(cssWidth,cssHeight)/640);
+    const w = Math.max(1, Math.round(cssWidth / scale));
+    const h = Math.max(1, Math.round(cssHeight / scale));
     // false: keep the CSS size at 100% so the browser does the pixel upscale.
     this.renderer.setSize(w, h, false);
   }

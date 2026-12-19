@@ -2,13 +2,13 @@ import * as THREE from 'three';
 import type { Breath } from './Breath';
 
 /** Suit palette: dim (off the breath), lit (on the breath), flash (steady move), warn (slip). */
-const DIM = new THREE.Color(0x2c6470);
+const DIM = new THREE.Color(0x7ba7bc);
 const LIT = new THREE.Color(0x7fe8f0);
 const FLASH = new THREE.Color(0xffffff);
 const WARN = new THREE.Color(0xff5a36);
 
 const RADIUS = 1.15; // metres: wide enough to circle the climber
-const WIDTH = 0.07;
+const WIDTH = 0.024;
 
 /**
  * The suit: a single ring around the climber. It breathes (grows and lights up

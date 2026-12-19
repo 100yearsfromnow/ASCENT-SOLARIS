@@ -8,17 +8,17 @@
   "radiationUSvH": 1.5,
   "weather": { "windKmh": 30, "gustKmh": 80 },
   "sky": {
-    "top": "#0a1030",
-    "horizon": "#d9774a",
-    "stars": 700,
+    "top": "#101637",
+    "horizon": "#ffc896",
+    "stars": 2150,
     "fog": [250, 700],
-    "sun": { "color": "#ffc89a", "intensity": 2.4, "direction": [-0.8, 0.3, 0.55] },
-    "ambient": { "color": "#6a74a8", "intensity": 0.9 }
+    "sun": { "color": "#ffc89a", "intensity": 2.4, "direction": [-1, 0.108, -0.27] },
+    "ambient": { "color": "#d4e2ff", "intensity": 2.85 }
   },
   "palette": {
-    "rock": ["#25262c", "#393b44", "#525560", "#6f7380"],
-    "cover": ["#aeb8c8", "#eef2f8"],
-    "holds": ["#5a4632", "#b3742e", "#ffb347"]
+    "rock": ["#131833", "#26335b", "#455d87", "#728eb7"],
+    "cover": ["#adceee", "#fff4d6"],
+    "holds": ["#94aacd", "#ffd481", "#fff9dc"]
   },
   "terrain": { "size": 260, "height": 120, "roughness": 0.9, "seed": 10 },
   "hazard": { "type": "wind", "everySec": 9, "lastsSec": 1.6 },

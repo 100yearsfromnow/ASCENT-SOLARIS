@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { Climber, type Motion } from '../climber/Climber';
 import { PixelRenderer } from '../fx/PixelRenderer';
-import { createSky } from '../fx/Sky';
+import { createSky, ranges, spindrift } from '../fx/Sky';
 import { createStarfield } from '../fx/Starfield';
 import { Touch } from '../input/Touch';
 import { Breath } from '../suit/Breath';
 import { SuitRing } from '../suit/SuitRing';
-import { createGround, createMountain } from '../worlds/Mountain';
+import { createMountain } from '../worlds/Mountain';
 import { placeRoute, RouteView, type Hold } from '../worlds/Route';
 import type { World } from '../worlds/World';
 
@@ -25,6 +25,8 @@ export class Game {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(50, 1, 0.3, 2000);
   private readonly pixel: PixelRenderer;
+  private readonly sun: THREE.DirectionalLight;
+  private readonly ice: ReturnType<typeof spindrift>;
   private readonly sky: THREE.Mesh;
   private readonly stars: THREE.Points;
   private readonly clock = new THREE.Clock();
@@ -57,17 +59,26 @@ export class Game {
 
     this.scene.background = new THREE.Color(sky.top);
     this.scene.fog = new THREE.Fog(sky.horizon, sky.fog[0], sky.fog[1]);
-    this.sky = createSky(sky.top, sky.horizon);
+    this.sky = createSky(sky);
     this.stars = createStarfield(sky.stars);
+    this.ice = spindrift(world);
+    this.scene.add(this.ice);
     this.scene.add(this.sky, this.stars);
 
     const sun = new THREE.DirectionalLight(sky.sun.color, sky.sun.intensity);
     sun.position.fromArray(sky.sun.direction).multiplyScalar(200);
+    this.pixel.renderer.shadowMap.enabled = true;
+    sun.castShadow = true;
+    Object.assign(sun.shadow.camera,{left:-4,right:4,top:4,bottom:-4,near:.1,far:32});
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.bias = -.0006;
+    this.sun = sun;
+    this.scene.add(sun.target);
     this.scene.add(sun, new THREE.AmbientLight(sky.ambient.color, sky.ambient.intensity));
 
     const mountain = createMountain(terrain, palette);
     this.summit = mountain.summit;
-    this.scene.add(mountain.mesh, mountain.rocks, createGround(palette.rock[0]));
+    this.scene.add(mountain.mesh, ranges(world));
 
     this.holds = placeRoute(world.route, mountain.mesh, this.summit);
     this.route = new RouteView(this.holds, palette.holds);
@@ -209,6 +220,7 @@ export class Game {
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.camera.aspect = w / h;
+    this.camera.fov = THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(25)) * Math.max(1,.46/this.camera.aspect)));
     this.camera.updateProjectionMatrix();
     this.pixel.resize(w, h);
   }
@@ -225,7 +237,7 @@ export class Game {
     }
     if (this.summitTime >= 0) this.summitTime += dt;
 
-    // Camera: out from the face, off to one side and a little below, looking up the route.
+    // Camera: out from the face, off to one side to open the view across the valley.
     // At the summit it circles.
     const c = this.climber.center;
     if (this.summitTime >= 0) {
@@ -233,8 +245,8 @@ export class Game {
       this.tmp.set(Math.sin(a) * 14, 2, Math.cos(a) * 14).add(this.summit);
       this.camLook.lerp(c, 1 - Math.exp(-dt * 3));
     } else {
-      this.tmp.set(c.x + 4, c.y - 0.5, c.z + 8);
-      this.look.set(c.x, c.y + 1.4, c.z); // a little above, so the next holds are in view
+      this.tmp.set(c.x + 7.65, c.y + 1.55, c.z + 3.18);
+      this.look.set(c.x + .036, c.y + 1.32, c.z - .09); // a little above, so the next holds are in view
       this.camLook.lerp(this.look, this.snapCamera ? 1 : 1 - Math.exp(-dt * 4));
     }
     this.camPos.lerp(this.tmp, this.snapCamera ? 1 : 1 - Math.exp(-dt * 4));
@@ -242,6 +254,13 @@ export class Game {
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camLook);
     this.camera.updateMatrixWorld();
+    this.sun.target.position.copy(c);
+    // Bounce light from the snow grazes the face and projects the climber onto it.
+    this.sun.position.fromArray(this.world.sky.sun.direction);
+    this.sun.position.z = Math.abs(this.sun.position.z) + .37;
+    this.sun.position.multiplyScalar(12).add(c);
+    this.ice.position.copy(c);
+    this.ice.material.uniforms.time.value += dt;
     this.sky.position.copy(this.camPos);
     this.stars.position.copy(this.camPos);
 

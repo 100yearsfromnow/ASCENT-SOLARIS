@@ -1,16 +1,17 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Hold } from '../worlds/Route';
 
 /** Suit colours; the same suit on every world. */
-const SUIT = 0xd9dee5;
-const DARK = 0x2a2e35;
+const SUIT = 0xff5911;
+const DARK = 0x14172d;
 const GLOW = 0x7fe8f0;
 
 const ARM = 0.62; // nominal limb lengths, metres; limbs stretch to reach
 const LEG = 0.72;
-const HAND_SPREAD = 0.13;
-const FOOT_SPREAD = 0.14;
-const OUT = 0.25; // body centre distance out from the wall
+const HAND_SPREAD = 0.18;
+const FOOT_SPREAD = 0.22;
+const OUT = 0.405; // body centre distance out from the wall
 const GRIP_OUT = 0.1; // ...pulled in while gripping
 const OUTWARD = new THREE.Vector3(0, 0, 1); // the route's face looks toward +z
 const UP = new THREE.Vector3(0, 1, 0);
@@ -43,23 +44,36 @@ export class Climber {
   private readonly local = new THREE.Vector3();
 
   constructor() {
-    const suit = new THREE.MeshLambertMaterial({ color: SUIT, flatShading: true });
+    const suit = new THREE.MeshLambertMaterial({ color: SUIT, emissive: 0x9c2904, flatShading: true });
     const dark = new THREE.MeshLambertMaterial({ color: DARK, flatShading: true });
     const glow = new THREE.MeshBasicMaterial({ color: GLOW });
 
     this.torso = box(0.42, 0.62, 0.26, suit, 0, 0.08, 0);
-    this.object.add(
-      this.torso,
+    this.object.add(this.torso);
+    const fallback = new THREE.Group();
+    fallback.add(
       box(0.3, 0.4, 0.12, dark, 0, 0.12, 0.17), // pack
       box(0.06, 0.34, 0.02, glow, 0, 0.12, 0.235), // spine light
       box(0.26, 0.26, 0.26, suit, 0, 0.56, -0.02), // helmet
       box(0.2, 0.08, 0.02, glow, 0, 0.56, -0.16), // visor
     );
 
+    this.object.add(fallback);
+    new GLTFLoader().load(import.meta.env.BASE_URL+'models/expedition.glb', ({scene}) => {
+      scene.traverse(node => {
+        if (node instanceof THREE.Mesh) {
+          node.castShadow = true;
+          node.material = new THREE.MeshLambertMaterial({color:node.material.color,flatShading:true});
+        }
+      });
+      this.object.remove(fallback);
+      this.object.add(scene);
+    });
     for (const side of [-1, 1]) {
       this.arms.push(limb(this.object, side * 0.26, 0.32, ARM, 0.11, suit, UP));
-      this.legs.push(limb(this.object, side * 0.11, -0.24, LEG, 0.14, dark, DOWN));
+      this.legs.push(limb(this.object, side * 0.11, -0.24, LEG, 0.16, suit, DOWN));
     }
+    this.object.traverse(node => { node.castShadow = true; });
   }
 
   get busy(): boolean {
@@ -102,7 +116,7 @@ export class Climber {
     this.foot.lerpVectors(this.from.foot, this.to.foot, kFeet);
     this.foot.y += 0.25 * this.grip; // knees tuck in on a grip
     this.center.addVectors(this.hand, this.foot).multiplyScalar(0.5);
-    this.center.y += lift;
+    this.center.y += lift - .095;
     this.center.addScaledVector(OUTWARD, OUT + (GRIP_OUT - OUT) * this.grip);
 
     // Lean the body along the face.
@@ -122,24 +136,35 @@ export class Climber {
       const k = s === lead ? kLead : kTrail;
       this.target.lerpVectors(this.from.hand, this.to.hand, k);
       this.target.x += side * HAND_SPREAD;
-      this.target.y += lift;
+      this.target.y += lift - .15*s;
       if (fall) this.target.copy(this.center).add(this.local.set(side * 0.45, 0.9, 0)); // arms flung up
-      this.aim(this.arms[s], UP, ARM);
+      this.aim(this.arms[s], UP, ARM, side);
 
       this.target.lerpVectors(this.from.foot, this.to.foot, kFeet);
       this.target.x += side * FOOT_SPREAD;
-      this.target.y += lift + 0.25 * this.grip;
-      this.aim(this.legs[s], DOWN, LEG);
+      this.target.y += lift + 0.25 * this.grip + .21*s;
+      this.aim(this.legs[s], DOWN, LEG, side);
     }
   }
 
-  /** Point a limb pivot at this.target (world) and stretch it to fit. */
-  private aim(pivot: THREE.Object3D, base: THREE.Vector3, length: number): void {
+  // Two equal segments. Project the bend direction perpendicular to the reach
+  // so the elbow or knee can flex without lifting the hand or boot off the rock.
+  private readonly bend = new THREE.Vector3();
+  private aim(pivot: THREE.Object3D, base: THREE.Vector3, length: number, side:number): void {
     this.local.copy(this.target);
     this.object.worldToLocal(this.local).sub(pivot.position);
-    const len = this.local.length();
-    pivot.quaternion.setFromUnitVectors(base, this.local.divideScalar(len || 1));
-    pivot.scale.set(1, THREE.MathUtils.clamp(len / length, 0.5, 1.6), 1);
+    const dist = this.local.length();
+    this.axis.copy(this.local).normalize();
+    this.bend.set(.72*side,0,base.y);
+    this.bend.addScaledVector(this.axis,-this.axis.dot(this.bend)).normalize();
+    const flex = Math.sqrt(Math.max(.002,length*length-dist*dist))*.5;
+    this.bend.multiplyScalar(flex).addScaledVector(this.local,.5);
+    const [upper,lower] = pivot.children;
+    lower.position.copy(this.bend);
+    const scale=2*this.bend.length()/length;
+    upper.scale.y = lower.scale.y = scale;
+    upper.quaternion.setFromUnitVectors(base,this.bend.normalize());
+    lower.quaternion.setFromUnitVectors(base,this.local.sub(lower.position).normalize());
   }
 }
 
@@ -161,7 +186,16 @@ function limb(
 ): THREE.Object3D {
   const pivot = new THREE.Group();
   pivot.position.set(x, y, 0);
-  pivot.add(box(thick, length, thick, mat, 0, (dir.y * length) / 2, 0));
+  const upper = new THREE.Group(), lower = new THREE.Group();
+  const boot = new THREE.MeshLambertMaterial({color:DARK});
+  const trim = new THREE.MeshBasicMaterial({color:0xffedcd});
+  const half = length*.5;
+  upper.add(box(thick,half*1.1,thick,mat,0,dir.y*half*.5,0));
+  lower.add(box(thick,half,thick,mat,0,dir.y*half*.5,0));
+  lower.add(box(thick*1.16,half*.39,thick*1.38,boot,0,dir.y*half*.83,-.025));
+  lower.add(box(thick*1.08,.045,thick*1.08,trim,0,dir.y*half*.53,0));
+  lower.add(box(thick*1.08,.09,thick*1.08,boot,0,0,0));
+  pivot.add(upper,lower);
   parent.add(pivot);
   return pivot;
 }

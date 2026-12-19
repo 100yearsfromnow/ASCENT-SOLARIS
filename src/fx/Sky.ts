@@ -1,34 +1,112 @@
 import * as THREE from 'three';
+import type { World } from '../worlds/World';
 
-const BANDS = 6; // the gradient is stepped, to keep the palette limited
-
-/** Sky dome, horizon colour up to top colour in a few hard bands. Follow the camera with it. */
-export function createSky(top: string, horizon: string, radius = 1500): THREE.Mesh {
+/** Dither in framebuffer pixels so the print pattern stays aligned with the pixel grid. */
+export function createSky(sky: World['sky']): THREE.Mesh {
   const material = new THREE.ShaderMaterial({
     uniforms: {
-      top: { value: new THREE.Color(top) },
-      horizon: { value: new THREE.Color(horizon) },
+      zenith: {value:new THREE.Color(sky.top)},
+      horizon: {value:new THREE.Color(sky.horizon)},
+      sun: {value:new THREE.Vector3(...sky.sun.direction).normalize()},
     },
-    vertexShader: /* glsl */ `
-      varying vec3 vDir;
-      void main() {
-        vDir = position;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform vec3 top;
-      uniform vec3 horizon;
-      varying vec3 vDir;
-      void main() {
-        float t = pow(clamp(normalize(vDir).y, 0.0, 1.0), 0.45);
-        t = floor(t * ${BANDS}.0) / ${BANDS - 1}.0;
-        gl_FragColor = vec4(mix(horizon, top, clamp(t, 0.0, 1.0)), 1.0);
+    vertexShader: `
+      varying vec3 dir;
+      void main(){ dir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
+    fragmentShader: `
+      varying vec3 dir;
+      uniform vec3 zenith, horizon, sun;
+      void main(){
+        vec3 ray = normalize(dir);
+        float h = max(ray.y,0.);
+        float checker = mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.);
+        float d = distance(ray,sun);
+        float band = floor(9.*exp(-h*7.5)+.48*checker)/9.;
+        vec3 col = mix(zenith,horizon,band*band);
+        float glow = floor(8.*exp(-d*18.)+.58*checker)/8.;
+        vec3 cream = vec3(1.,.87,.61);
+        col = mix(col,cream,glow*.62);
+        float wisps = sin(ray.x*114.+ray.z*51.+h*93.) + sin(h*247.+ray.z*9.);
+        if(h < .21 && wisps > 1.53 + checker*.24) col=mix(col,cream,.23);
+        if (d < .026) col = vec3(1.,.956,.78);
+        gl_FragColor = vec4(col,1.);
         #include <colorspace_fragment>
       }`,
-    side: THREE.BackSide,
-    depthWrite: false,
+    side:THREE.BackSide, depthWrite:false,
   });
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(radius, 24, 12), material);
-  sky.renderOrder = -2;
-  return sky;
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1500,48,24),material);
+  dome.renderOrder = -2;
+  return dome;
+}
+
+/** Concentric broken ridgelines. Each has its own depth, with snow on the sunward flanks. */
+export function ranges(world: World) {
+  const points: number[] = [], colors: number[] = [];
+  const {terrain,palette} = world;
+  let seed = terrain.seed;
+  const random = () => (seed = seed * 16807 % 2147483647)/2147483647;
+  const haze = new THREE.Color(palette.cover[0]);
+  const ice = new THREE.Color(palette.cover[1]);
+  const ink = new THREE.Color(palette.rock[0]);
+  for (let l=0;l<5;l++) {
+    const radius = [740,540,380,260,160][l];
+    const base = terrain.height - radius * (.075 + .095*l);
+    const shade = ink.clone().lerp(haze,[.78,.48,.23,.11,.046][l]);
+    const light = shade.clone().lerp(ice,[.55,.73,.53,.28,.10][l]);
+    const count = 2048;
+    const heights = Array(count+1).fill(0);
+    for (let step=64;step>=2;step/=2) {
+      for (let i=0;i<count;i+=step) {
+        heights[i+step/2]=(heights[i]+heights[i+step])/2+
+          (random()-.32)*Math.pow(step/64,.78)*.12;
+      }
+    }
+    function point(i:number, offset:number, h:number) {
+      const t = (i+offset)*Math.PI*2/count + l*1.3;
+      return [Math.sin(t)*radius,base+h*radius,Math.cos(t)*radius];
+    }
+    for(let i=0;i<count;i++) {
+      const h=heights[i], k=heights[i+1];
+      const top=point(i,0,h), next=point(i+1,0,k);
+      const shoulder=point(i,12,h-.055-random()*.025);
+      const bottom=point(i,0,-1), end=point(i+1,0,-1);
+      // Bias snow toward the viewer to avoid depth fighting on the curved ridge.
+      shoulder[0]*=.998;
+      shoulder[2]*=.998;
+      points.push(...top,...next,...shoulder,...top,...bottom,...end,...end,...next,...top);
+      const snow = h>k && h>-.015 ? light : shade;
+      for(const col of [snow,snow,shade,shade,ink,ink,ink,shade,shade]) colors.push(col.r,col.g,col.b);
+    }
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  return new THREE.Mesh(geo,new THREE.MeshBasicMaterial({side:THREE.DoubleSide,vertexColors:true,fog:false}));
+}
+
+/** A sparse veil of windblown ice. One draw call, no per-frame geometry updates. */
+export function spindrift(world: World) {
+  const vertices = new Float32Array(220*3);
+  for(let i=0;i<vertices.length;i++) vertices[i]=THREE.MathUtils.seededRandom()*16.-8.;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.BufferAttribute(vertices,3));
+  const material = new THREE.ShaderMaterial({
+    uniforms:{time:{value:0},wind:{value:world.weather.windKmh/12}},
+    transparent:true,depthWrite:false,
+    vertexShader:`
+      uniform float time,wind;
+      varying float opacity;
+      void main(){
+        vec3 p=position;
+        p.y=mod(p.y-time*.52+8.,16.)-8.;
+        p.x=mod(p.x+wind*time+8.,16.)-8.;
+        p.z+=.2*sin(time+position.x);
+        opacity=.65*smoothstep(0.,2.,8.-abs(p.x));
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        gl_PointSize=1.;
+      }`,
+    fragmentShader:`
+      varying float opacity;
+      void main(){gl_FragColor=vec4(.98,.95,.86,opacity);}`,
+  });
+  return new THREE.Points(geometry,material);
 }
