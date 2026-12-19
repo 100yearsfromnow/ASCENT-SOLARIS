@@ -39,10 +39,17 @@ export function drawMark(ctx: CanvasRenderingContext2D, cx: number, cy: number, 
 /** The logo as an image for the DOM screens, hidden until shown. */
 export function logo(container: HTMLElement): HTMLImageElement {
   const img = document.createElement('img');
-  img.src = import.meta.env.BASE_URL + 'brand/ascent-mark.svg';
+  img.src = markUrl();
   img.alt = '';
   img.className = 'brand';
   img.hidden = true;
   container.appendChild(img);
   return img;
+}
+
+export function markUrl(){
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=192;
+  drawMark(canvas.getContext('2d')!,96,96,192);
+  return canvas.toDataURL();
 }

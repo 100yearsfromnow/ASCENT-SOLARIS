@@ -1,33 +1,57 @@
+import * as THREE from 'three';
 import type { Breath } from '../suit/Breath';
 
-/** Draw and hit-test the same projected hold in CSS pixels. */
+export function holdRadius(width:number){
+  return Math.max(29,Math.min(41,width*.087));
+}
+
+/** Screen-space ring on the clean camera layer. Only the geometry pulses. */
 export class Target {
-  readonly element=document.createElement('div');
+  private readonly ring=new THREE.Mesh(new THREE.RingGeometry(.90,1,48),
+    new THREE.MeshBasicMaterial({depthTest:false,depthWrite:false,transparent:true}));
+  private readonly arc=new THREE.Mesh(new THREE.RingGeometry(.91,1,32,Math.PI*.14,Math.PI*.72),this.ring.material);
   private x=0;
   private y=0;
   private radius=0;
   private missTime=0;
-  constructor(container: HTMLElement) {
-    this.element.className='target';
-    this.element.setAttribute('aria-hidden','true');
-    container.appendChild(this.element);
+  private unit=0;
+  private sonarOn=false;
+  constructor(camera:THREE.PerspectiveCamera){
+    this.ring.add(this.arc);
+    this.ring.traverse(o=>{o.layers.set(1);o.renderOrder=20;});
+    camera.add(this.ring);
+    this.resize(camera);
     this.hide();
   }
-  hide(){ this.element.hidden=true; }
+  resize(camera:THREE.PerspectiveCamera){
+    this.unit=2*Math.tan(camera.fov*Math.PI/360)/innerHeight;
+  }
+  gap(on:boolean){ this.arc.visible=on; }
+  sonar(on:boolean){ this.sonarOn=on; }
+  hide(){
+    this.ring.visible=this.sonarOn;
+    if(this.sonarOn){
+      this.arc.visible=false;
+      this.ring.position.set(0,0,-1);
+      const phase=(performance.now()%700)/700;
+      this.ring.scale.setScalar((40+100*phase)*this.unit);
+      this.ring.material.color.setHex(0x7fe8f0);
+      this.ring.material.opacity=1-phase;
+    }
+  }
   hit(x:number,y:number){
-    return !this.element.hidden && Math.hypot(x-this.x,y-this.y)<=this.radius;
+    return this.ring.visible && !this.sonarOn && Math.hypot(x-this.x,y-this.y)<=this.radius;
   }
   miss(){this.missTime=.22;}
   draw(x:number,y:number,b:Breath,blocked:boolean,dt:number){
-    this.element.hidden=false;
+    this.ring.visible=true;
     this.x=x;this.y=y;
-    this.radius=Math.max(29,Math.min(41,innerWidth*.087));
-    const size=2*this.radius;
+    this.radius=holdRadius(innerWidth);
     this.missTime=Math.max(0,this.missTime-dt);
-    const style=this.element.style;
-    style.width=style.height=size+'px';
-    style.transform='translate3d('+Math.round(x-this.radius)+'px,'+Math.round(y-this.radius)+'px,0)';
-    style.setProperty('--pulse',String(1.25-b.value*.49));
-    this.element.dataset.phase=this.missTime?'miss':blocked?'wind':b.onBreath?'perfect':b.open?'open':'wait';
+    this.ring.position.set((x-innerWidth/2)*this.unit,(innerHeight/2-y)*this.unit,-1);
+    this.ring.scale.setScalar(this.radius*this.unit*(1.25-b.value*.49));
+    this.arc.scale.setScalar(1.6+.23*Math.sin(performance.now()*.009));
+    this.ring.material.opacity=b.open?1:.75;
+    this.ring.material.color.setHex(this.missTime||blocked?0xff7356:b.onBreath?0xffdf81:b.open?0x99ffff:0xdfebfa);
   }
 }

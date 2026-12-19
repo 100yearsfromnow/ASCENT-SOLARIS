@@ -1,4 +1,4 @@
-import { CREAM, ORANGE } from './brand';
+import { CREAM } from './brand';
 
 // Schematic flight path in campaign order. Planet positions are not to scale.
 const stops = [
@@ -59,10 +59,10 @@ export class Atlas {
       fill(bright?'#526189':i%9?'#202844':'#8d96a9',Math.floor(x),Math.floor(y));
     }
     c.translate(0,TOP);
-    // The wordmark under the logo: cream, with an orange "//".
+    // The wordmark under the logo: cream.
     c.font='bold 7px "DejaVu Sans Mono",monospace';
     c.textAlign='left';
-    const words:[string,string][]=[['A S C E N T   ',cream],['/ /',ORANGE],['   S O L A R I S',cream]];
+    const words:[string,string][]=[['A S C E N T   ',cream],['/ /',CREAM],['   S O L A R I S',cream]];
     let wx=120-words.reduce((sum,[t])=>sum+c.measureText(t).width,0)/2;
     for(const [t,color] of words){ c.fillStyle=color; c.fillText(t,wx,24); wx+=c.measureText(t).width; }
     label('SOLAR ATLAS',120,47,cream,19);

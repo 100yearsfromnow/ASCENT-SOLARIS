@@ -59,6 +59,9 @@
     "roughness": 0.9,
     "seed": 10
   },
+  "hazards": [
+    {"kind":"gust","delay":5.5,"warning":1.6,"duration":1.5}
+  ],
   "hazard": {
     "type": "wind",
     "everySec": 9,
