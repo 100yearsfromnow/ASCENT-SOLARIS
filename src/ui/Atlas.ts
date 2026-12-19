@@ -109,5 +109,10 @@ export class Atlas {
     label(destination?'TAP TO LAUNCH':'TAP TO RETURN',120,406,cream,12);
     label('Mars and beyond coming later',120,426,'#afb9d0',7);
     c.restore();
+    // Canvas text can't wait for a web font: draw again once the interface font is in.
+    const font='bold 8px "DejaVu Sans Mono"';
+    if(!document.fonts.check(font)) void document.fonts.load(font).then(()=>{
+      if(!this.canvas.hidden && document.fonts.check(font)) this.show(flags,destination);
+    });
   }
 }
