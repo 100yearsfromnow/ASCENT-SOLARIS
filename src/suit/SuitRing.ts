@@ -7,19 +7,22 @@ const FLASH = new THREE.Color(0xffffff);
 const REST = new THREE.Color(0x53cfff);
 const LOW = new THREE.Color(0xffbc53);
 const DANGER = new THREE.Color(0xff5340);
+const TRACK = new THREE.Color(0x253250);
+const FROST = new THREE.Color(0xd4f1ff); // the track frosts over in the cold...
+const HEAT = new THREE.Color(0xff7a2e); // ...and glows when the suit overheats
 const RADIUS = 1.15;
 const SEGMENTS = 96;
 
 export class SuitRing {
   readonly object = new THREE.Group();
   private readonly arc = makeRing(.032);
+  private readonly track = makeRing(.022);
   private flash = 0;
 
   constructor() {
-    const track = makeRing(.022);
-    track.renderOrder=9;
-    track.material.color.setHex(0x253250);
-    this.object.add(track,this.arc);
+    this.track.renderOrder=9;
+    this.track.material.color.copy(TRACK);
+    this.object.add(this.track,this.arc);
   }
 
   setHome(x:number,y:number,z:number) {
@@ -28,12 +31,15 @@ export class SuitRing {
 
   steady() { this.flash=1; }
 
-  update(dt:number, breath:Breath, energy=100, danger=false, resting=false) {
+  /** stress: the suit's thermal load, -1 frozen .. +1 overheated. */
+  update(dt:number, breath:Breath, energy=100, danger=false, resting=false, stress=0) {
     this.flash=Math.max(0,this.flash-dt*4);
     this.object.scale.setScalar(.88+.24*breath.value);
     this.arc.geometry.setDrawRange(0,6*Math.ceil(SEGMENTS*energy/100));
     const color=resting ? REST : danger ? DANGER : energy<26 ? LOW : breath.onBreath ? LIT : DIM;
     this.arc.material.color.copy(color).lerp(FLASH,danger?0:this.flash);
+    const numb=Math.abs(stress)>=.7 ? .75+.25*Math.sin(performance.now()/90) : 1; // flickers when numb
+    this.track.material.color.copy(TRACK).lerp(stress<0?FROST:HEAT,Math.min(1,Math.abs(stress)*1.15)*numb);
   }
 }
 

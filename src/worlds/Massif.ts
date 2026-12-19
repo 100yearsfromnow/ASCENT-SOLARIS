@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { zoneAt } from './Route';
 import type { World } from './World';
 
 const GRID = 112; // cells across the model
@@ -57,18 +58,20 @@ export function createMassif(world: World) {
     }
   }
 
-  const rock = world.palette.rock.map((c) => new THREE.Color(c));
-  const cover = world.palette.cover.map((c) => new THREE.Color(c));
+  // Each altitude band in the world's own rock, as on the climb.
+  const zones = world.zones.map((z) => ({ ...z, paint: [...z.rock, ...z.cover].map((c) => new THREE.Color(c)) }));
   const positions: number[] = [];
   const colors: number[] = [];
   const e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
   const face = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => {
     const up = e1.subVectors(b, a).cross(e2.subVectors(c, a)).normalize().y;
     const h = (a.y + b.y + c.y) / 3 / summit.y;
-    // Snow or dust settles on gentle faces up high; steep faces stay rock.
-    const col = (up > 0.74 && h > 0.3) || h > 0.9
-      ? cover[h > 0.65 ? cover.length - 1 : 0]
-      : rock[Math.min(rock.length - 1, Math.floor(h * rock.length * 1.15))];
+    const zone = zones[zoneAt(world.zones, h * world.summitM)];
+    // Snow or dust settles on gentle faces; steep faces show the band's rock.
+    const layer = zone.strata * Math.sin(h * 90);
+    const col = (up > 0.86 - zone.snow * 0.3 && h > 0.25) || h > 0.95
+      ? zone.paint[up > 0.93 ? 5 : 4]
+      : zone.paint[THREE.MathUtils.clamp(Math.floor(0.6 + up * 3.2 + layer), 0, 3)];
     for (const v of [a, b, c]) {
       positions.push(v.x, v.y, v.z);
       colors.push(col.r, col.g, col.b);

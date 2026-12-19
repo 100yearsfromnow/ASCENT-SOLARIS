@@ -13,10 +13,13 @@ export interface Conditions {
   checkpointSteps: number;
 }
 
-export type Rock = 'normal' | 'rest' | 'brittle';
-export type Risk = 'gust' | 'crumble' | 'exhausted';
+export type Rock = 'normal' | 'rest';
+export type Risk = 'gust' | 'crumble' | 'exhausted' | 'slip';
 
-/** All clocks advance in simulation time. Red holds and dangerous wind never overlap. */
+/**
+ * All clocks advance in simulation time. A step is a row of stones: where the
+ * boots are. Red stones and dangerous wind never overlap.
+ */
 export class Ascent {
   energy = 100;
   restLeft = 0;
@@ -29,6 +32,9 @@ export class Ascent {
     this.windClock=0;
   }
   idle = 0;
+  /** A limb is on a crumbling stone; `crack` counts how long. */
+  brittle = false;
+  crack = 0;
   windClock = 0;
   falls = 0;
   moves = 0;
@@ -58,7 +64,6 @@ export class Ascent {
   rock(step: number): Rock {
     if (step === 0 || step === this.last) return 'normal';
     if (step % this.rules.checkpointSteps === 0) return 'rest';
-    if (this.altitude(step) >= (this.rules.brittleM ?? Infinity) && step % 11 === 5) return 'brittle';
     return 'normal';
   }
 
@@ -90,13 +95,17 @@ export class Ascent {
     this.remaining=seconds;
   }
 
-  /** Evaluate the tap before moving. Recovery is only spent on safe rock. */
-  attempt(onBeat:boolean, leap:boolean): Risk | undefined {
+  /**
+   * Evaluate a limb move before it happens. `scale` carries the stone's grip,
+   * the stretch and the cold. Recovery is only spent on safe rock.
+   */
+  attempt(onBeat:boolean, leap:boolean, scale=1): Risk | undefined {
     if (this.gust) return 'gust';
     const gentle=this.altitude()<this.rules.staminaM;
-    const cost=(onBeat ? 1.4 : gentle ? 3 : this.rules.energyCost) * (leap ? 1.35 : 1) * (this.high ? 1.32 : 1);
+    const cost=.8*(onBeat ? 1.4 : gentle ? 3 : this.rules.energyCost) * (leap ? 1.35 : 1) * (this.high ? 1.32 : 1) * scale;
     if (cost >= this.energy) return 'exhausted';
     this.energy-=cost;
+    this.idle=0;
     this.moves++;
     if (onBeat) this.perfect++;
     this.started=true;
@@ -106,17 +115,16 @@ export class Ascent {
     const previous=this.altitude();
     this.step=step;
     this.idle=0;
-    if(this.rock(step)==='brittle') this.windClock=0;
     const h=this.altitude();
     const r=this.rules;
     if (this.rock(step)==='rest') {
       this.beginRest();
     }
     if (step===7) this.announce('Pause on safe rock to recharge');
-    if (step===14) this.announce('Perfect jumps restore energy');
+    if (step===14) this.announce('Gold dynos restore energy');
     if (step===2) this.announce('Gold ring  ·  Perfect timing');
     if (previous<r.staminaM && h>=r.staminaM) this.announce('Pause to refill the ring',3);
-    if (r.brittleM!==undefined && previous<r.brittleM && h>=r.brittleM) this.announce('Red rock breaks in 3 seconds');
+    if (r.brittleM!==undefined && previous<r.brittleM && h>=r.brittleM) this.announce('Red stones crumble in 3 seconds');
     if (r.gustM!==undefined && previous<r.gustM && h>=r.gustM) this.announce('When wind rises, stop tapping');
     if (r.deathZoneM!==undefined && previous<r.deathZoneM && h>=r.deathZoneM) {
       this.windClock=0;
@@ -138,13 +146,15 @@ export class Ascent {
       }
       return;
     }
+    if (!this.brittle) this.crack=0;
     if (!this.started) {
-      if(!busy && this.rock(this.step)!=='brittle') this.energy=Math.min(100,this.energy+dt*16);
+      if(!busy && !this.brittle) this.energy=Math.min(100,this.energy+dt*16);
       return;
     }
-    if (this.rock(this.step)==='brittle') {
-      if (!busy) this.idle+=dt;
-      if(this.idle>=this.breakSec) return 'crumble';
+    if (this.brittle) {
+      this.windClock=0;
+      this.crack+=dt;
+      if(this.crack>=this.breakSec) return 'crumble';
       return;
     }
     if(this.altitude()>=(this.rules.gustM ?? Infinity)) this.windClock=(this.windClock+dt)%this.period;
@@ -155,7 +165,8 @@ export class Ascent {
 
   recover(step:number, caught:boolean) {
     this.step=step;
-    this.idle=this.windClock=0;
+    this.idle=this.windClock=this.crack=0;
+    this.brittle=false;
     if(this.rock(step)==='rest') {
       this.energy=Math.min(40,this.energy);
       this.beginRest();
@@ -165,14 +176,12 @@ export class Ascent {
 
   message() {
     if(this.resting) return 'Resting  ·  '+Math.ceil(this.restLeft)+'s';
-    if(this.rock(this.step+1)==='rest' && !this.warning && this.energy>=26 && this.rock(this.step)!=='brittle') return 'Blue ledge  ·  Rest ahead';
-    if (this.rock(this.step)==='brittle')
-      return 'Rock breaks in '+Math.ceil(this.breakSec-this.idle)+'s';
+    if (this.brittle) return 'Stone crumbling  ·  '+Math.ceil(this.breakSec-this.crack)+'s';
+    if(this.rock(this.step+1)==='rest' && !this.warning && this.energy>=26) return 'Blue ledge  ·  Rest ahead';
     if (this.gust) return 'Gust  ·  Wait';
     if (this.warning) return 'Wind rising  ·  Pause';
     if (this.energy<26) return 'Low stamina  ·  Pause to recover';
     if (this.remaining>0) return this.note;
-    if (this.rock(this.step+1)==='brittle') return 'Red rock ahead  ·  Keep moving';
     return '';
   }
 }

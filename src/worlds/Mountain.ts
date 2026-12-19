@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { zoneAt } from './Route';
 import type { World } from './World';
 
 function noise(x: number, y: number) {
@@ -6,8 +7,12 @@ function noise(x: number, y: number) {
   return n - Math.floor(n);
 }
 
-/** Horizontal rings around a narrow buttress. The front stays continuous for route raycasts. */
-export function createMountain(terrain: World['terrain'], palette: World['palette']) {
+/**
+ * Horizontal rings around a narrow buttress. The front stays continuous for route raycasts.
+ * Rock is painted by the world's zones: `base` is the y where the route (and 0 m) starts.
+ */
+export function createMountain(world: World, base: number) {
+  const {terrain, zones, summitM} = world;
   const {height, roughness, seed, size} = terrain;
   const summit = new THREE.Vector3(0, height, 0);
   const sides = 48;
@@ -15,17 +20,24 @@ export function createMountain(terrain: World['terrain'], palette: World['palett
   const length = (2*rows-1)*sides*9;
   const vertices = new Float32Array(length), colors = new Float32Array(length);
   let cursor=0;
-  const stone = [...palette.rock, ...palette.cover].map(c => new THREE.Color(c));
+  const paints = zones.map(z => [...z.rock, ...z.cover].map(c => new THREE.Color(c)));
   const a = new THREE.Vector3(), b = new THREE.Vector3();
   function face(p: THREE.Vector3, q: THREE.Vector3, r: THREE.Vector3) {
     const n = a.subVectors(q,p).cross(b.subVectors(r,p)).normalize();
     const light = -n.x * .85 + n.y * .55;
     const band = Math.sin(4*p.y + p.x*1.5) * .15;
-    const tone = n.y > .63 + band ? (light > .53 ? 5 : 4)
-      : THREE.MathUtils.clamp(Math.floor(1.4 + light*2.9 + band),0,3);
+    // A ragged line between zones, so one rock gives way to the next.
+    const metres = summitM * (p.y - base) / (height - base);
+    const zone = zoneAt(zones, metres + (noise(p.x*3.1 + seed, p.y*1.7) - .5) * 260);
+    const {snow, strata} = zones[zone];
+    const layers = strata * Math.sin(p.y*7.3 + .6*Math.sin(p.x*2.7)); // bedding planes
+    const grain = (noise(p.x*13.7, p.y*11.3) - .5) * .7; // per-face texture
+    const covered = n.y > .63 + band - snow*.45 || noise(p.x*5.3, p.y*9.1) < snow*.1;
+    const tone = covered ? (light > .53 ? 5 : 4)
+      : THREE.MathUtils.clamp(Math.floor(1.4 + light*2.9 + band + layers + grain),0,3);
     for (const v of [p,q,r]) {
       v.toArray(vertices,cursor);
-      stone[tone].toArray(colors,cursor);
+      paints[zone][tone].toArray(colors,cursor);
       cursor+=3;
     }
   }

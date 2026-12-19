@@ -65,17 +65,240 @@
     "deathZoneM": 8000,
     "breakSec": 3,
     "recoverySec": 1.25,
-    "checkpointSteps": 25,
+    "checkpointSteps": 12,
     "restSec": 2.5,
     "energyCost": 5.5
   },
   "notes": "Summit values for the May climbing window. Gravity from 9.81 m/s² reduced for 28°N latitude and 8.8 km altitude. Temperature: sources give about -25 to -30 °C in May. Wind: 20-40 km/h in the window, 80+ km/h when the jet stream returns. Radiation is an estimate: expedition studies give about 1 mSv per Everest expedition; no published summit rate found.",
   "climb": {
-    "metresPerMove": 25,
+    "metresPerRow": 50,
     "exposure": 1.1,
-    "gapEvery": 13,
-    "gap": 3.1
+    "rowGap": 0.55
   },
+  "zones": [
+    {
+      "fromM": 0,
+      "name": "Arun gorge  ·  wet gneiss",
+      "temperatureC": 21,
+      "windKmh": 6,
+      "rock": [
+        "#14201f",
+        "#283a33",
+        "#476150",
+        "#7b9579"
+      ],
+      "cover": [
+        "#3f6b45",
+        "#86a56a"
+      ],
+      "snow": 0.3,
+      "strata": 0.2,
+      "stones": {
+        "jug": 4,
+        "edge": 3,
+        "sloper": 3
+      },
+      "sky": {
+        "top": "#1b2c5a",
+        "horizon": "#ffb27e",
+        "fog": [
+          60,
+          420
+        ]
+      }
+    },
+    {
+      "fromM": 2600,
+      "name": "Khumbu moraine  ·  granite",
+      "temperatureC": 8,
+      "windKmh": 12,
+      "rock": [
+        "#1d1a22",
+        "#3c3640",
+        "#6b6067",
+        "#a39591"
+      ],
+      "cover": [
+        "#8d8a8c",
+        "#c9c2bb"
+      ],
+      "snow": 0.15,
+      "strata": 0.1,
+      "stones": {
+        "jug": 3,
+        "edge": 4,
+        "crimp": 2,
+        "sloper": 1
+      },
+      "sky": {
+        "top": "#17214a",
+        "horizon": "#ffbf8c",
+        "fog": [
+          120,
+          560
+        ]
+      }
+    },
+    {
+      "fromM": 4600,
+      "name": "Into the cloud  ·  icefall",
+      "temperatureC": -6,
+      "windKmh": 16,
+      "rock": [
+        "#1c2236",
+        "#36405e",
+        "#62708f",
+        "#a3b0c8"
+      ],
+      "cover": [
+        "#cfdcec",
+        "#f3f7ff"
+      ],
+      "snow": 0.5,
+      "strata": 0.15,
+      "stones": {
+        "jug": 2,
+        "edge": 3,
+        "crimp": 2,
+        "ice": 3
+      },
+      "sky": {
+        "top": "#7f8aa3",
+        "horizon": "#c3cbd9",
+        "fog": [
+          4,
+          34
+        ]
+      }
+    },
+    {
+      "fromM": 5700,
+      "name": "Rongbuk gneiss",
+      "temperatureC": -13,
+      "windKmh": 24,
+      "rock": [
+        "#131833",
+        "#26335b",
+        "#455d87",
+        "#728eb7"
+      ],
+      "cover": [
+        "#adceee",
+        "#fff4d6"
+      ],
+      "snow": 0.45,
+      "strata": 0.35,
+      "stones": {
+        "jug": 2,
+        "edge": 4,
+        "crimp": 3,
+        "ice": 2
+      },
+      "sky": {
+        "top": "#101637",
+        "horizon": "#ffc896",
+        "fog": [
+          250,
+          700
+        ]
+      }
+    },
+    {
+      "fromM": 7000,
+      "name": "North Col schist",
+      "temperatureC": -20,
+      "windKmh": 32,
+      "rock": [
+        "#120f1c",
+        "#2a2336",
+        "#4a3f55",
+        "#7d6f86"
+      ],
+      "cover": [
+        "#b9cbe6",
+        "#fff4d6"
+      ],
+      "snow": 0.4,
+      "strata": 0.5,
+      "stones": {
+        "edge": 3,
+        "crimp": 4,
+        "sloper": 2,
+        "ice": 2
+      },
+      "sky": {
+        "top": "#0c1130",
+        "horizon": "#ffcf9e",
+        "fog": [
+          300,
+          800
+        ]
+      }
+    },
+    {
+      "fromM": 8200,
+      "name": "Yellow Band  ·  marble",
+      "temperatureC": -24,
+      "windKmh": 42,
+      "rock": [
+        "#2b1d12",
+        "#5a3f22",
+        "#9a7840",
+        "#d6b672"
+      ],
+      "cover": [
+        "#d9e3f2",
+        "#fff6dc"
+      ],
+      "snow": 0.25,
+      "strata": 0.8,
+      "stones": {
+        "edge": 3,
+        "crimp": 3,
+        "sloper": 3,
+        "ice": 1
+      },
+      "sky": {
+        "top": "#080b26",
+        "horizon": "#ffd6a8",
+        "fog": [
+          350,
+          900
+        ]
+      }
+    },
+    {
+      "fromM": 8600,
+      "name": "Summit limestone",
+      "temperatureC": -26,
+      "windKmh": 50,
+      "rock": [
+        "#1b1f2e",
+        "#3a4256",
+        "#6b7890",
+        "#b3bccb"
+      ],
+      "cover": [
+        "#e2ebf7",
+        "#ffffff"
+      ],
+      "snow": 0.55,
+      "strata": 0.6,
+      "stones": {
+        "edge": 3,
+        "crimp": 3,
+        "ice": 3
+      },
+      "sky": {
+        "top": "#05071c",
+        "horizon": "#ffdcae",
+        "fog": [
+          400,
+          1000
+        ]
+      }
+    }
+  ],
   "opening": "I’d climbed every peak on Earth but one.",
   "ending": [
     "Everest. The last peak on Earth.\nI planted my flag and waited to feel something.",

@@ -64,11 +64,107 @@
   },
   "notes": "Height above the surrounding plain is approximate. Temperature represents deep shadow. Earth is enlarged for the poster composition.",
   "climb": {
-    "metresPerMove": 25,
+    "metresPerRow": 45,
     "exposure": 0.95,
-    "gapEvery": 9,
-    "gap": 4.15
+    "rowGap": 0.55
   },
+  "zones": [
+    {
+      "fromM": 0,
+      "name": "Mare basalt  ·  sunlit",
+      "temperatureC": 95,
+      "windKmh": 0,
+      "rock": [
+        "#0d0d14",
+        "#26262f",
+        "#4b4b56",
+        "#7c7b84"
+      ],
+      "cover": [
+        "#5b5955",
+        "#86827c"
+      ],
+      "snow": 0.1,
+      "strata": 0.15,
+      "stones": {
+        "jug": 2,
+        "edge": 4,
+        "crimp": 2,
+        "sloper": 2
+      }
+    },
+    {
+      "fromM": 1800,
+      "name": "Highland anorthosite",
+      "temperatureC": 60,
+      "windKmh": 0,
+      "rock": [
+        "#1c1c26",
+        "#4a4a57",
+        "#8a8a95",
+        "#d0cecd"
+      ],
+      "cover": [
+        "#ddd9d2",
+        "#fff9e3"
+      ],
+      "snow": 0.45,
+      "strata": 0.25,
+      "stones": {
+        "jug": 3,
+        "edge": 3,
+        "crimp": 2,
+        "sloper": 2
+      }
+    },
+    {
+      "fromM": 3500,
+      "name": "Shadowed gully  ·  frost",
+      "temperatureC": -150,
+      "windKmh": 0,
+      "rock": [
+        "#05060c",
+        "#12141f",
+        "#262a3a",
+        "#454a5e"
+      ],
+      "cover": [
+        "#5d6378",
+        "#9aa3bd"
+      ],
+      "snow": 0.3,
+      "strata": 0.1,
+      "stones": {
+        "edge": 3,
+        "crimp": 3,
+        "ice": 3
+      }
+    },
+    {
+      "fromM": 4700,
+      "name": "Sunlit crest",
+      "temperatureC": 110,
+      "windKmh": 0,
+      "rock": [
+        "#141320",
+        "#3d3d4a",
+        "#81808c",
+        "#c9c6c4"
+      ],
+      "cover": [
+        "#e6e2da",
+        "#fffbea"
+      ],
+      "snow": 0.5,
+      "strata": 0.3,
+      "stones": {
+        "jug": 2,
+        "edge": 3,
+        "crimp": 3,
+        "sloper": 2
+      }
+    }
+  ],
   "opening": "For the first time, I could see every mountain I’d ever climbed.",
   "ending": [
     "The flag stood still.\nBehind it, Earth turned in the dark.",
@@ -78,7 +174,7 @@
     "type": "vacuum",
     "staminaM": 0,
     "energyCost": 4.15,
-    "checkpointSteps": 20,
+    "checkpointSteps": 10,
     "recoverySec": 1.25,
     "restSec": 2.2
   }

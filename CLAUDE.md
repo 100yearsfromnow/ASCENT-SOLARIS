@@ -12,7 +12,12 @@ Deployed to GitHub Pages from `main` (Vite `base` is `/ASCENT-SOLARIS/`; Pages p
 - **One world = one JSON file in `src/worlds`.** Each file holds that world's
   gravity, temperature, sky, hazard and hold route. No world data in code.
   The file's shape is `src/worlds/World.ts`; `earth.json` is the example.
-- **One control.** Tap the circled hold during its bright interval. Grip and jump automatically. A rescue tap can land anywhere.
+  Its `zones` set rock colour, stones, temperature, wind and sky by altitude.
+- **One control: tap a stone.** Two hands and two feet, one limb at a time. A
+  tap during the bright interval moves a limb to that stone: above the hips a
+  hand, below a boot, the one on that side first. Rings mark stones in reach;
+  the circled one is a suggestion. Dynos happen automatically on far stones and
+  need gold. A rescue tap can land anywhere.
 - **Breathing.** Cyan accepts a move. Gold rewards precision. Mandatory rest ledges fully recharge stamina.
 - **Almost no text on screen.** The suit is a single ring around the climber;
   it carries all status (breath, grip, heat, radiation).

@@ -6,20 +6,24 @@ An astronaut has climbed every peak on Earth except Everest. When the last summi
 
 [Practise Everest hazards above 6,000 m](https://100yearsfromnow.github.io/ASCENT-SOLARIS/#practice) without changing the expedition save.
 
-Tap the circled hold when its ring is cyan or gold. Gold means perfect timing and saves energy. Perfect leaps restore stamina. A missed tap costs energy on ordinary rock once the climb is underway. Pause on stable rock to recover. The larger ring around the astronaut shows remaining stamina.
+Climb with both hands and both feet, one limb at a time, so three stay on the rock. Tap the stone you want while the breath ring is cyan or gold. A stone above the hips takes a hand, one below takes a boot, the limb on that side first. Rings mark every stone in reach (small rings for boots); the circled stone is a good suggestion, not the only choice. Gold means perfect timing and saves energy. A missed tap costs energy once the climb is underway. Pause to recover. The larger ring around the astronaut shows remaining stamina; its track frosts over in the cold and glows orange when the suit overheats.
 
-Blue shelves are mandatory stops every 25 moves on Earth and 20 on the Moon. Rest takes 2.5 seconds on Earth and 2.2 on the Moon. Completed moves, rests, timing stats and flags are saved in this browser when local storage is available.
+Stones differ: jugs are easy, edges are standard, crimps and slopers tire the hands, ice holds only on gold, and red stones crumble three seconds after you load them. A stretched body costs more. Some stones are only reachable with a dyno: they light up on gold, the only moment the jump can be made, and a mistimed dyno is a fall. Low gravity makes dynos far longer on the Moon.
 
-Everest starts gently. Above 2,000 m, ordinary moves cost more energy. Above 4,000 m, leave red holds within three seconds. Above 6,000 m, pause for wind warnings and gusts. Above 8,000 m, gusts come more often and moves cost more. During a recoverable fall, tap anywhere within 1.25 seconds to catch a lower hold. Exhaustion and missed recoveries send the climber back to the previous ledge.
+Each world is built from altitude zones in its JSON: rock colour and banding, snow or dust, the mix of stones, temperature, wind and, on Earth, the sky. Everest climbs from wet mossy gneiss through a cloud layer, Rongbuk gneiss, North Col schist and the Yellow Band to the summit limestone. Temperature falls and the wind rises as you climb. Wind chill and gusts make it feel colder. Standing still lets the cold soak in; climbing warms the hands; ledges reset the suit. Numb hands hold only on gold. On the Moon, there is no air: sunlit rock is hot, shadowed gullies are frozen, and the change is sudden.
+
+Blue shelves are mandatory stops every 12 rows of stones on Earth and 10 on the Moon. Rest takes 2.5 seconds on Earth and 2.2 on the Moon. Completed moves, rests, timing stats and flags are saved in this browser when local storage is available.
+
+Everest starts gently. Above 2,000 m, ordinary moves cost more energy. Above 4,000 m, get off red stones within three seconds. Above 6,000 m, pause for wind warnings and gusts. Above 8,000 m, gusts come more often and moves cost more. During a recoverable fall, tap anywhere within 1.25 seconds to catch a lower stone. Exhaustion and missed recoveries send the climber back to the previous ledge.
 
 Reach the flag for one star, finish without falling for two, or finish without falling and time at least 90% of successful moves perfectly for three. Save a PNG postcard at the summit. The first tap starts the original synthesised score and effects. The speaker button remembers the mute setting.
 
-| Playable peak | Height in game | Moves | Long jumps |
+| Playable peak | Height in game | Rows of stones | Zones |
 | --- | ---: | ---: | ---: |
-| Mount Everest, Earth | 8,849 m | 390 | 29 |
-| Mons Huygens, Moon | 5,500 m | 209 | 21 |
+| Mount Everest, Earth | 8,849 m | 195 | 7 |
+| Mons Huygens, Moon | 5,500 m | 117 | 4 |
 
-Route length uses summit height divided by metres per move, multiplied by each world's exposure factor and rounded up. Altitudes are compressed for play. Gravity sets jump duration. The atlas shows the planned campaign order, with ten future destinations dimmed. Tap after the summit story to see the atlas, then tap to fly. Tap during flight to skip it. After the Moon the return flight starts a new Everest climb.
+Route length uses summit height divided by metres per row, multiplied by each world's exposure factor and rounded up. A row usually takes two moves. Altitudes are compressed for play. Gravity sets jump duration. The atlas shows the planned campaign order, with ten future destinations dimmed. Tap after the summit story to see the atlas, then tap to fly. Tap during flight to skip it. After the Moon the return flight starts a new Everest climb.
 
 Run locally with Node 22.12+ and `npm ci`, then `npm run dev`. Run `npm run build` to type-check and bundle.
 

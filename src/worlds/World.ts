@@ -1,6 +1,36 @@
 /** Hex colour string, e.g. "#ff8800". */
 export type Hex = string;
 
+/** The kinds of stone on a route. Hands and feet both use them. */
+export type StoneKind = 'jug' | 'edge' | 'crimp' | 'sloper' | 'ice' | 'brittle' | 'ledge' | 'summit';
+
+/**
+ * A band of the mountain, from one altitude up to the next zone. Rock colour,
+ * the stones you find, temperature, wind and sky change from band to band.
+ */
+export interface Zone {
+  /** Altitude this band starts at, metres. */
+  fromM: number;
+  /** Shown once as you climb into it, e.g. "Yellow Band  ·  marble". */
+  name: string;
+  /** Air (or, without air, rock surface) temperature at fromM, °C. Blends to the next zone. */
+  temperatureC: number;
+  /** Mean wind at fromM, km/h. */
+  windKmh: number;
+  /** Steep faces, dark to light. */
+  rock: [Hex, Hex, Hex, Hex];
+  /** Gentle faces (snow, dust, moss), dark to light. */
+  cover: [Hex, Hex];
+  /** How much of the face is under cover, 0..1. */
+  snow: number;
+  /** Strength of horizontal rock bands, 0..1. */
+  strata: number;
+  /** Relative chance of each kind of stone in this band. */
+  stones: Partial<Record<'jug' | 'edge' | 'crimp' | 'sloper' | 'ice', number>>;
+  /** The sky seen from this band (worlds with air). Blends to the next zone. */
+  sky?: { top: Hex; horizon: Hex; fog: [number, number] };
+}
+
 /** Shape of a world JSON file in src/worlds. One file = one world. */
 export interface World {
   id: string;
@@ -8,7 +38,7 @@ export interface World {
   peak: string;
   /** Real summit altitude, metres. */
   summitM: number;
-  /** Surface gravity at the summit, m/s². Drives leap reach, leap and fall timing. */
+  /** Surface gravity at the summit, m/s². Drives dyno reach, leap and fall timing. */
   gravity: number;
   /** Typical summit air temperature during the climb, °C. */
   temperatureC: number;
@@ -36,7 +66,13 @@ export interface World {
   /** Height-map mountain, in game metres. */
   terrain: { size: number; height: number; roughness: number; seed: number };
   hazard?: import('../hazards/Ascent').Conditions;
-  climb: { metresPerMove:number; exposure:number; gapEvery:number; gap:number };
+  /**
+   * The route: rows of stones up the face. A row stands for metresPerRow of real
+   * ascent (times exposure); rows are rowGap game metres apart.
+   */
+  climb: { metresPerRow: number; exposure: number; rowGap: number };
+  /** Bands of the mountain, lowest first; the first starts at 0 m. */
+  zones: Zone[];
   opening: string;
   ending: string[];
   notes?: string;

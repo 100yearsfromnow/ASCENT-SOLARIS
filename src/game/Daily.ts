@@ -2,7 +2,7 @@ import type { World } from '../worlds/World';
 
 const FIRST = Date.UTC(2026, 11, 19); // the day of Daily Summit #1
 const DAY = 864e5;
-const MOVES = 40; // a summit push: about the last 40 holds
+const MOVES = 20; // a summit push: about the last 20 rows of stones
 const KEY = 'solaris:daily:';
 
 type Cell = 'perfect' | 'good' | 'fall';
@@ -41,7 +41,7 @@ export class Daily {
     return !!this.result;
   }
 
-  /** The first hold: the rest ledge about MOVES below the summit. */
+  /** The first row: the rest ledge about MOVES rows below the summit. */
   startStep(last: number, interval: number): number {
     this.last = last;
     this.start = Math.max(0, Math.ceil((last - MOVES) / interval) * interval);
@@ -50,13 +50,13 @@ export class Daily {
     return this.start;
   }
 
-  /** A move onto hold `step`. Only the first try at each hold counts. */
+  /** Reaching row `step` (where the boots are). Only the first time counts: gold if every move to it was. */
   move(step: number, perfect: boolean): void {
     const i = step - this.start - 1;
     if (i >= 0 && !this.cells[i]) this.cells[i] = perfect ? 'perfect' : 'good';
   }
 
-  /** A fall while reaching for hold `step`. */
+  /** A fall while climbing toward row `step`. */
   fall(step: number): void {
     const i = step - this.start - 1;
     if (i >= 0 && i < this.cells.length) this.cells[i] = 'fall';

@@ -1,135 +1,122 @@
 import { cliffWindow } from './Mountain';
 import * as THREE from 'three';
-import type { World } from './World';
+import type { StoneKind, World, Zone } from './World';
 
-/** A hold on the face: where the hands grip and where the feet stand below it. */
-export interface Hold {
+/** A stone on the face. Hands and feet both use stones: today's handhold is tomorrow's foothold. */
+export interface Stone {
   index: number;
-  hand: THREE.Vector3;
-  foot: THREE.Vector3;
+  row: number;
+  kind: StoneKind;
+  /** Where a hand or boot touches it, a little out from the rock. */
+  pos: THREE.Vector3;
 }
 
-const FOOT_DROP = 1.75; // metres from hands down to feet
-const SUMMIT_GAP = 1; // last hold sits this far below the summit
+/** The route: rows of stones from the foot of the face to the summit. */
+export interface Route {
+  stones: Stone[];
+  /** Stones of each row; the last row is the summit stone. */
+  rows: Stone[][];
+  /** The route's line across the face, x of each row. */
+  spine: number[];
+  /** Index of the summit row. */
+  last: number;
+  /** y of row 0 and of the summit row. */
+  base: number;
+  top: number;
+}
+
+/** Limbs, in this order everywhere: left hand, right hand, left foot, right foot. */
+export const LH = 0, RH = 1, LF = 2, RF = 3;
+
+const SUMMIT_GAP = 1; // the summit stone sits this far below the summit
+const HANDS_ABOVE = 3; // rows from the feet up to the hands in a relaxed stance
+
+/** How tall the route is, before the mountain exists, so the mountain can be painted by altitude. */
+export function routeSpan(world: World, summitY: number) {
+  const {metresPerRow, exposure, rowGap} = world.climb;
+  const last = Math.ceil(world.summitM*exposure/metresPerRow);
+  const top = summitY - SUMMIT_GAP;
+  return { last, top, base: top - last*rowGap };
+}
+
+/** The zone at an altitude in metres. */
+export function zoneAt(zones: Zone[], metres: number): number {
+  let i = 0;
+  while (i+1 < zones.length && metres >= zones[i+1].fromM) i++;
+  return i;
+}
 
 /**
- * Places the world's route on the mountain face that looks toward +z,
- * ending just under the summit.
+ * Places rows of stones on the face that looks toward +z, ending in a single
+ * summit stone. Every few rows, a ledge for the mandatory rest.
  */
-export function placeRoute(world: World, mountain: THREE.Mesh, summit: THREE.Vector3): Hold[] {
-  const {metresPerMove,exposure,gapEvery,gap} = world.climb;
-  const moves = Math.ceil(world.summitM*exposure/metresPerMove);
-  const route: [number,number][] = [[0,0]];
-  let seed=world.terrain.seed;
-  const random=()=> (seed=seed*16807%2147483647)/2147483647;
-  let nextGap = gapEvery;
-  for(let i=1; i<=moves; i++){
-    const jump = i===nextGap && i<moves-2;
-    if(jump) nextGap+=Math.round(gapEvery*(.8+.5*random()));
-    const [x,y] = route[i-1];
-    const offset = jump ? -.35 : (random()>.5 ? 1 : -1)*(.45+random()*.35);
-    const nextX = i===moves ? 0 : THREE.MathUtils.clamp(x+offset,-1.1,1.1);
-    route.push([nextX,y+(jump ? gap+.25*random() : 1.1+.32*random())]);
-  }
-  const base = summit.y - SUMMIT_GAP - route[route.length - 1][1];
+export function placeRoute(world: World, mountain: THREE.Mesh, summit: THREE.Vector3): Route {
+  const {last, top, base} = routeSpan(world, summit.y);
+  const gap = world.climb.rowGap;
+  const ledgeEvery = world.hazard?.checkpointSteps ?? 12;
+  let seed = world.terrain.seed;
+  const random = () => (seed = seed*16807 % 2147483647)/2147483647;
   const ray = new THREE.Raycaster();
   const dir = new THREE.Vector3(0, 0, -1);
   const origin = new THREE.Vector3();
-
   const surface = (x: number, y: number): THREE.Vector3 => {
     origin.set(summit.x + x, y, summit.z + 500);
-    cliffWindow(mountain,y,1,1);
+    cliffWindow(mountain, y, 1, 1);
     ray.set(origin, dir);
     const hit = ray.intersectObject(mountain)[0];
-    return hit ? hit.point.clone() : new THREE.Vector3(summit.x + x, y, summit.z);
+    return (hit ? hit.point.clone() : new THREE.Vector3(summit.x + x, y, summit.z)).add(new THREE.Vector3(0, 0, .06));
   };
 
-  return route.map(([x, y], index) => ({
-    index,
-    hand: surface(x, base + y).add(new THREE.Vector3(0, 0, 0.06)),
-    foot: surface(x, base + y - FOOT_DROP).add(new THREE.Vector3(0, 0, 0.1)),
-  }));
+  const stones: Stone[] = [], rows: Stone[][] = [], spine: number[] = [];
+  const phase = random()*6.3;
+  const add = (row: number, kind: StoneKind, x: number, y: number) => {
+    const s = {index: stones.length, row, kind, pos: surface(x, y)};
+    stones.push(s);
+    rows[row].push(s);
+  };
+  for (let r = 0; r <= last; r++) {
+    rows.push([]);
+    const fade = Math.min(1, r/6, (last-r)/6); // the line starts and ends in the middle
+    const x = fade*(.5*Math.sin(r*.13 + phase) + .25*Math.sin(r*.047 + 2*phase));
+    spine.push(x);
+    const y = base + r*gap + (r && r < last ? (random()-.5)*.12 : 0);
+    if (r === last) { add(r, 'summit', 0, top); continue; }
+    if (r % ledgeEvery === 0) { // a ledge: a shelf wide enough for both boots
+      add(r, 'ledge', x-.3, y);
+      add(r, 'ledge', x+.3, y);
+      continue;
+    }
+    const metres = world.summitM * r / last;
+    const zone = world.zones[zoneAt(world.zones, metres)];
+    const kind = (): StoneKind => {
+      const h = world.hazard;
+      if (h?.brittleM !== undefined && metres >= h.brittleM && random() < .11) return 'brittle';
+      const weights = Object.entries(zone.stones) as [StoneKind, number][];
+      let pick = random()*weights.reduce((sum, [, w]) => sum + w, 0);
+      for (const [k, w] of weights) if ((pick -= w) < 0) return k;
+      return 'edge';
+    };
+    // Always a stone each side of the line; sometimes one far out, sometimes one between.
+    add(r, kind(), x - .38 - .22*random(), y);
+    add(r, kind(), x + .38 + .22*random(), y + (random()-.5)*.08);
+    if (random() < .42) add(r, kind(), x + (random() < .5 ? -1 : 1)*(.95 + .25*random()), y + (random()-.5)*.1);
+    if (random() < .18) add(r, kind(), x + (random()-.5)*.2, y + (random()-.5)*.1);
+  }
+  return {stones, rows, spine, last, base, top};
 }
 
-/** The hold markers. Only the next hold glows; the summit hold is white. */
-export class RouteView {
-  readonly object = new THREE.Group();
-  private readonly meshes: THREE.Mesh[];
-  private readonly brittle = new THREE.MeshBasicMaterial({color:0xff4135});
-  private readonly rest = new THREE.MeshBasicMaterial({color:0x52caff});
-  private readonly dim: THREE.MeshBasicMaterial;
-  private readonly leap: THREE.MeshBasicMaterial;
-  private readonly reach: THREE.MeshBasicMaterial;
-  private readonly summit = new THREE.MeshBasicMaterial({ color: 0xffffff });
-
-  constructor(
-    private readonly holds: Hold[],
-    colors: World['palette']['holds'],
-  ) {
-    [this.dim, this.leap, this.reach] = colors.map((c) => new THREE.MeshBasicMaterial({ color: c }));
-    const geometry = new THREE.DodecahedronGeometry(.12);
-    geometry.scale(1.25,.59,1);
-    const halo = new THREE.ShaderMaterial({
-      transparent:true,depthWrite:false,
-      vertexShader:`
-        varying vec2 coord;
-        void main(){
-          coord=uv-.5;
-          vec4 center=modelViewMatrix*vec4(0.,0.,0.,1.);
-          center.xy+=position.xy;
-          gl_Position=projectionMatrix*center;
-        }`,
-      fragmentShader:`
-        varying vec2 coord;
-        void main(){
-          float d=length(coord);
-          float b=mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.);
-          float alpha=max(0.,.5-d)*(.55+.75*b);
-          gl_FragColor=vec4(1.,.91,.65,alpha);
-        }`,
-    });
-    const glow = new THREE.PlaneGeometry(.66,.66);
-    this.meshes = holds.map((h) => {
-      const m = new THREE.Mesh(geometry, this.dim);
-      m.position.copy(h.hand);
-      m.rotation.y = .9;
-      m.add(new THREE.Mesh(glow,halo));
-      this.object.add(m);
-      return m;
-    });
-  }
-
-  show(current: number, reach: number, challenge?: import('../hazards/Ascent').Ascent): void {
-    const from = this.holds[current].hand;
-    const last = this.holds.length - 1;
-    this.meshes.forEach((m, i) => {
-      m.visible = Math.abs(i-current) <= 6;
-      if (!m.visible) return;
-      const d = from.distanceTo(this.holds[i].hand);
-      m.children[0].visible = i === current + 1;
-      const kind = challenge?.rock(i);
-      m.scale.setScalar(1);
-      m.rotation.z=0;
-      m.position.copy(this.holds[i].hand);
-      if (kind==='rest' && i>0) {
-        m.material=this.rest;
-        m.scale.set(1.85,1.25,1.2);
-      }
-      else if (kind==='brittle' && i>=current) {
-        m.material=this.brittle;
-        m.scale.setScalar(1.35);
-      }
-      else if (i === last) m.material = this.summit;
-      else if (i !== current + 1) m.material = this.dim;
-      else if (d <= reach) m.material = this.reach;
-      else m.material = this.leap;
-    });
-  }
-
-  crack(index:number, fraction:number) {
-    const mesh=this.meshes[index];
-    mesh.position.y=this.holds[index].hand.y-.08*fraction;
-    mesh.scale.x=1.35-.9*fraction;
-    mesh.rotation.z=.17*fraction*Math.sin(fraction*50);
-  }
+/**
+ * A safe relaxed stance with the feet on `row`: [LH, RH, LF, RF] stone indices.
+ * Used to start, to resume and to land after a fall. Avoids crumbling stones.
+ */
+export function stance(route: Route, row: number): number[] {
+  const handRow = Math.min(row + HANDS_ABOVE, route.last - 1);
+  const pair = (r: number) => {
+    const x = route.spine[r];
+    const good = route.rows[r].filter(s => s.kind !== 'brittle');
+    const list = good.length ? good : route.rows[r];
+    const near = (to: number) => list.reduce((a, b) => Math.abs(b.pos.x - to) < Math.abs(a.pos.x - to) ? b : a);
+    return [near(x - .4).index, near(x + .4).index];
+  };
+  return [...pair(handRow), ...pair(row)];
 }

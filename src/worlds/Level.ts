@@ -4,7 +4,8 @@ import { createSky, ranges, spindrift } from '../fx/Sky';
 import { earthrise, highlands, mare } from '../fx/Lunar';
 import { createStarfield } from '../fx/Starfield';
 import { createMountain } from './Mountain';
-import { placeRoute, RouteView } from './Route';
+import { placeRoute, routeSpan, zoneAt } from './Route';
+import { StoneView } from './Stones';
 import { summitFlag } from './Flag';
 import type { World } from './World';
 
@@ -19,36 +20,40 @@ export function buildLevel(world: World) {
   const landscape = new THREE.Group();
   scene.add(backdrop,landscape);
   const globe = sky.earth ? earthrise(sky.earth) : null;
+  let dome: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | null = null;
   const ice = world.weather.windKmh > 0 ? spindrift() : null;
   if (globe) {
     backdrop.add(globe);
     landscape.add(mare(world),highlands(terrain.seed));
   } else {
-    backdrop.add(createSky(sky));
+    dome = createSky(sky) as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+    backdrop.add(dome);
     const peaks=ranges(world);
     peaks.position.y=-terrain.height;
     landscape.add(peaks);
   }
   if (ice) scene.add(ice);
-  const mountain = createMountain(terrain, palette);
-  const holds = placeRoute(world, mountain.mesh, mountain.summit);
-  if(world.hazard){
-    const interval=world.hazard.checkpointSteps;
-    const count=Math.floor((holds.length-2)/interval);
+  const mountain = createMountain(world, routeSpan(world, terrain.height).base);
+  const route = placeRoute(world, mountain.mesh, mountain.summit);
+  const stones = new StoneView(route, world);
+  // A shelf under each ledge row, wide enough to stand on with both boots.
+  const ledges = route.rows.filter((row, r) => r > 0 && row[0].kind === 'ledge');
+  if(ledges.length){
+    const count=ledges.length;
     const stone=new THREE.CylinderGeometry(.8,.58,.36,8);
-    stone.scale(1.25,1,.82);
+    stone.scale(1.25,1,.46); // shallow: the body climbs past it
     const shelf=new THREE.InstancedMesh(stone,new THREE.MeshLambertMaterial({color:palette.rock[3],flatShading:true}),count);
-    const rim=new THREE.InstancedMesh(new THREE.CylinderGeometry(.82,.82,.045,8).scale(1.25,1,.82),
+    const rim=new THREE.InstancedMesh(new THREE.CylinderGeometry(.82,.82,.045,8).scale(1.25,1,.46),
       new THREE.MeshBasicMaterial({color:0x56caff}),count);
     const place=new THREE.Matrix4();
     for(let j=0;j<count;j++){
-      const f=holds[(j+1)*interval].foot;
-      shelf.setMatrixAt(j,place.makeTranslation(f.x,f.y-.25,f.z+.15));
-      rim.setMatrixAt(j,place.makeTranslation(f.x,f.y-.106,f.z+.18));
+      const [l,r]=ledges[j];
+      const x=(l.pos.x+r.pos.x)/2, y=Math.min(l.pos.y,r.pos.y), z=(l.pos.z+r.pos.z)/2;
+      shelf.setMatrixAt(j,place.makeTranslation(x,y-.25,z-.02));
+      rim.setMatrixAt(j,place.makeTranslation(x,y-.106,z));
     }
     scene.add(shelf,rim);
   }
-  const route = new RouteView(holds, palette.holds);
   const flag=summitFlag(mountain.summit,world.weather.windKmh);
   const cap=new THREE.CylinderGeometry(.92,1.4,1.05,12,3);
   const pos=cap.attributes.position;
@@ -63,8 +68,32 @@ export function buildLevel(world: World) {
   crown.position.copy(mountain.summit);
   crown.position.y-=.325;
   crown.receiveShadow=true;
-  scene.add(mountain.mesh,route.object,flag.object,crown);
+  scene.add(mountain.mesh,stones.object,flag.object,crown);
   const updateHorizon=horizon(!!globe,backdrop,landscape,world.gravity);
-  return { updateHorizon,scene, backdrop, landscape, ice, globe, holds, route, summit:mountain.summit,
+  // The sky by altitude: hazy and warm low down, a cloud layer to climb through,
+  // then thin dark air near the summit. Blends into each zone over its last 250 m.
+  const zones=world.zones;
+  const skies=zones.map(z=>z.sky && {top:new THREE.Color(z.sky.top),horizon:new THREE.Color(z.sky.horizon),fog:z.sky.fog});
+  const fog=scene.fog as THREE.Fog;
+  const stars=backdrop.children[0];
+  const top=new THREE.Color(), next=new THREE.Color();
+  function updateSky(metres:number){
+    if(!dome) return;
+    const i=zoneAt(zones,metres);
+    const a=skies[i], b=skies[i+1] ?? a;
+    if(!a || !b) return;
+    const k=zones[i+1] ? THREE.MathUtils.smoothstep(metres,zones[i+1].fromM-250,zones[i+1].fromM) : 0;
+    top.copy(a.top).lerp(b.top,k);
+    next.copy(a.horizon).lerp(b.horizon,k);
+    dome.material.uniforms.zenith.value.copy(top);
+    dome.material.uniforms.horizon.value.copy(next);
+    (scene.background as THREE.Color).copy(top);
+    fog.color.copy(next);
+    fog.near=THREE.MathUtils.lerp(a.fog[0],b.fog[0],k);
+    fog.far=THREE.MathUtils.lerp(a.fog[1],b.fog[1],k);
+    // Inside the cloud, the far ranges and the stars are gone.
+    landscape.visible=stars.visible=fog.far>120;
+  }
+  return { updateHorizon,updateSky,scene, backdrop, landscape, ice, globe, route, stones, dome, summit:mountain.summit,
     cliff: mountain.mesh, flag };
 }
