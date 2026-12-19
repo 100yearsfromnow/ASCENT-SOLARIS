@@ -4,12 +4,12 @@ import { createMassif } from '../worlds/Massif';
 import type { World } from '../worlds/World';
 
 const SPIN = 0.32; // radians per second: one turn in about 20 s
-const YOU = new THREE.Color(0x56caff); // suit cyan: the climbed part and where you are
+const YOU = new THREE.Color(0xff5500); // Solaris orange is only ever you: the climbed part and where you are
 
 /**
  * Before a climb: a model of the peak on a round base slowly spins, so you can
  * see its size and rock before you start. A line traces the route; the climbed
- * part and the climber's place on it glow cyan.
+ * part and the climber's place on it glow orange.
  */
 export class Turntable {
   readonly scene = new THREE.Scene();

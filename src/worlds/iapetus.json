@@ -1,0 +1,183 @@
+{
+  "id": "iapetus",
+  "world": "Iapetus",
+  "peak": "Equatorial ridge",
+  "chapter": "IX  ·  Coal and snow",
+  "summitM": 20000,
+  "gravity": 0.22,
+  "temperatureC": -170,
+  "side": 1,
+  "sunScale": 0.105,
+  "suit": {
+    "coldC": -200,
+    "heatC": 60
+  },
+  "radiationUSvH": 60,
+  "radiation": {
+    "hoursPerSecond": 0.25,
+    "limitMSv": 250
+  },
+  "danger": {
+    "icon": "drift",
+    "line": "Near-zero gravity. Leaps drift for ages, and a hard push off the gold sends you flying."
+  },
+  "weather": {
+    "windKmh": 0,
+    "gustKmh": 0
+  },
+  "sky": {
+    "top": "#020204",
+    "horizon": "#020204",
+    "stars": 3000,
+    "ground": "plains",
+    "fog": [
+      1250,
+      1800
+    ],
+    "body": {
+      "kind": "banded",
+      "colors": [
+        "#6a5a40",
+        "#d4c08a",
+        "#f4ead0"
+      ],
+      "rings": true,
+      "direction": [
+        -0.68,
+        0.3,
+        -0.75
+      ],
+      "radius": 0.085
+    },
+    "sun": {
+      "color": "#fff6e8",
+      "intensity": 2.8,
+      "direction": [
+        -0.75,
+        0.12,
+        -0.75
+      ]
+    },
+    "ambient": {
+      "color": "#c8ccd8",
+      "intensity": 1.2
+    }
+  },
+  "palette": {
+    "rock": [
+      "#0c0b0b",
+      "#2e2c2b",
+      "#7a7876",
+      "#f2f2ee"
+    ],
+    "cover": [
+      "#cfd0cc",
+      "#f6f6f0"
+    ],
+    "holds": [
+      "#8a8886",
+      "#ffd481",
+      "#ffffff"
+    ],
+    "stamp": "#d1bba7"
+  },
+  "terrain": {
+    "size": 300,
+    "height": 800,
+    "roughness": 1.0,
+    "seed": 93
+  },
+  "hazard": {
+    "restSec": 2,
+    "energyCost": 4.5,
+    "staminaM": 0,
+    "checkpointSteps": 10
+  },
+  "climb": {
+    "metresPerRow": 400,
+    "exposure": 1,
+    "rowGap": 0.55
+  },
+  "zones": [
+    {
+      "fromM": 0,
+      "name": "Cassini Regio  ·  dark lag",
+      "temperatureC": -150,
+      "windKmh": 0,
+      "radiationUSvH": 60,
+      "rock": [
+        "#080707",
+        "#1e1c1b",
+        "#3e3a38",
+        "#6a6664"
+      ],
+      "cover": [
+        "#4a4644",
+        "#8a8682"
+      ],
+      "snow": 0.3,
+      "strata": 0.2,
+      "stones": {
+        "jug": 3,
+        "edge": 4,
+        "sloper": 2
+      }
+    },
+    {
+      "fromM": 7000,
+      "name": "Ridge flank",
+      "temperatureC": -165,
+      "windKmh": 0,
+      "radiationUSvH": 60,
+      "rock": [
+        "#0c0b0b",
+        "#2e2c2b",
+        "#7a7876",
+        "#c8c8c4"
+      ],
+      "cover": [
+        "#a8a8a4",
+        "#e4e4de"
+      ],
+      "snow": 0.4,
+      "strata": 0.35,
+      "stones": {
+        "edge": 4,
+        "crimp": 3,
+        "sloper": 2
+      }
+    },
+    {
+      "fromM": 15000,
+      "name": "Bright crest  ·  water ice",
+      "temperatureC": -180,
+      "windKmh": 0,
+      "radiationUSvH": 60,
+      "rock": [
+        "#101010",
+        "#3a3838",
+        "#8a8886",
+        "#f2f2ee"
+      ],
+      "cover": [
+        "#cfd0cc",
+        "#ffffff"
+      ],
+      "snow": 0.6,
+      "strata": 0.2,
+      "stones": {
+        "edge": 3,
+        "crimp": 2,
+        "jug": 2,
+        "ice": 2
+      }
+    }
+  ],
+  "opening": "Half of Iapetus is coal, half is snow. The ridge runs right along the line between them.",
+  "ending": [
+    "Every leap took half a minute to come down. I had time to think between holds.",
+    "I was running out of mountains. I wasn’t sure that scared me anymore.",
+    "Uranus next. Miranda has the tallest cliff anyone has found."
+  ],
+  "notes": "The equatorial ridge stands up to about 20 km high in places. Surface gravity about 0.22 m/s²."
+}

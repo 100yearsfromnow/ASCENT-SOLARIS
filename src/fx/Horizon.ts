@@ -131,11 +131,11 @@ function impact(){
   }};
 }
 
-export function horizon(lunar:boolean,backdrop:THREE.Group,landscape:THREE.Group,gravity:number){
+export function horizon(lunar:boolean,backdrop:THREE.Group,landscape:THREE.Group,gravity:number,storms=!lunar,meteors=!lunar){
   const pass=flyby(lunar);
   backdrop.add(pass.object);
-  const rock=lunar?null:meteor();
-  const storm=lunar?null:thunderheads();
+  const rock=meteors?meteor():null;
+  const storm=storms?thunderheads():null;
   const strike=lunar?impact():null;
   if(rock) backdrop.add(rock.object);
   if(storm) backdrop.add(storm.object);

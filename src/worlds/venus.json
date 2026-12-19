@@ -1,0 +1,219 @@
+{
+  "id": "venus",
+  "world": "Venus",
+  "peak": "Maxwell Montes",
+  "chapter": "V  ·  Under the clouds",
+  "summitM": 11000,
+  "gravity": 8.87,
+  "temperatureC": 380,
+  "side": 1,
+  "sunScale": 1.4,
+  "radiationUSvH": 0.01,
+  "danger": {
+    "icon": "heat",
+    "line": "The suit overheats as you climb and stones crumble. Ledges cool you down."
+  },
+  "weather": {
+    "windKmh": 5,
+    "gustKmh": 10,
+    "particles": "#f6e7a2"
+  },
+  "sky": {
+    "top": "#5a4a16",
+    "horizon": "#d8b850",
+    "stars": 0,
+    "ground": "ranges",
+    "fog": [
+      30,
+      260
+    ],
+    "sun": {
+      "color": "#ffe8a0",
+      "intensity": 1.3,
+      "direction": [
+        -1,
+        0.6,
+        -0.1
+      ]
+    },
+    "ambient": {
+      "color": "#f0d070",
+      "intensity": 2.6
+    }
+  },
+  "palette": {
+    "rock": [
+      "#2f3014",
+      "#8a6a22",
+      "#c79a2c",
+      "#f0d860"
+    ],
+    "cover": [
+      "#b89a3c",
+      "#f6e7a2"
+    ],
+    "holds": [
+      "#a89040",
+      "#fff0a0",
+      "#fff8d0"
+    ],
+    "stamp": "#e9ac52"
+  },
+  "terrain": {
+    "size": 280,
+    "height": 800,
+    "roughness": 0.95,
+    "seed": 58
+  },
+  "hazard": {
+    "restSec": 2.6,
+    "energyCost": 6,
+    "staminaM": 0,
+    "brittleM": 0,
+    "brittleChance": 0.28,
+    "breakSec": 3,
+    "checkpointSteps": 11
+  },
+  "climb": {
+    "metresPerRow": 200,
+    "exposure": 1,
+    "rowGap": 0.55
+  },
+  "zones": [
+    {
+      "fromM": 0,
+      "name": "Lakshmi plateau  ·  basalt",
+      "temperatureC": 440,
+      "windKmh": 4,
+      "radiationUSvH": 0.01,
+      "rock": [
+        "#262810",
+        "#6a521a",
+        "#a87e24",
+        "#d8b848"
+      ],
+      "cover": [
+        "#9a8030",
+        "#e0cc80"
+      ],
+      "snow": 0.2,
+      "strata": 0.3,
+      "stones": {
+        "jug": 3,
+        "edge": 4,
+        "sloper": 2
+      },
+      "sky": {
+        "top": "#5a4a16",
+        "horizon": "#d8b850",
+        "fog": [
+          24,
+          220
+        ]
+      }
+    },
+    {
+      "fromM": 4000,
+      "name": "Tessera ridges",
+      "temperatureC": 420,
+      "windKmh": 5,
+      "radiationUSvH": 0.01,
+      "rock": [
+        "#2f3014",
+        "#8a6a22",
+        "#c79a2c",
+        "#f0d860"
+      ],
+      "cover": [
+        "#b89a3c",
+        "#f6e7a2"
+      ],
+      "snow": 0.25,
+      "strata": 0.55,
+      "stones": {
+        "edge": 4,
+        "crimp": 2,
+        "sloper": 3
+      },
+      "sky": {
+        "top": "#62521a",
+        "horizon": "#e0c058",
+        "fog": [
+          28,
+          240
+        ]
+      }
+    },
+    {
+      "fromM": 8000,
+      "name": "Upper massif",
+      "temperatureC": 395,
+      "windKmh": 6,
+      "radiationUSvH": 0.01,
+      "rock": [
+        "#2a2c12",
+        "#7a6020",
+        "#b8902c",
+        "#ecd470"
+      ],
+      "cover": [
+        "#c8ac50",
+        "#f8eebc"
+      ],
+      "snow": 0.3,
+      "strata": 0.4,
+      "stones": {
+        "edge": 3,
+        "crimp": 3,
+        "sloper": 3
+      },
+      "sky": {
+        "top": "#6a5a22",
+        "horizon": "#e8cc68",
+        "fog": [
+          32,
+          260
+        ]
+      }
+    },
+    {
+      "fromM": 10200,
+      "name": "Metal-frost summit",
+      "temperatureC": 380,
+      "windKmh": 6,
+      "radiationUSvH": 0.01,
+      "rock": [
+        "#30321a",
+        "#8a7a40",
+        "#cab878",
+        "#f6f0c8"
+      ],
+      "cover": [
+        "#e0dcc0",
+        "#fffbe8"
+      ],
+      "snow": 0.6,
+      "strata": 0.2,
+      "stones": {
+        "edge": 3,
+        "crimp": 2,
+        "jug": 2
+      },
+      "sky": {
+        "top": "#706024",
+        "horizon": "#f0d878",
+        "fog": [
+          36,
+          280
+        ]
+      }
+    }
+  ],
+  "opening": "Ninety atmospheres. Four hundred and sixty degrees. The suit was built for this. I wasn’t.",
+  "ending": [
+    "Frost on the summit. Not ice: metal, lead and bismuth, frozen out of the air.",
+    "I couldn’t see the Sun, or anything else. I planted the flag by feel.",
+    "Half the worlds were behind me now. Everything left was outward, into the cold."
+  ],
+  "notes": "Maxwell Montes rises about 11 km above Venus's mean radius. Summit about 380 °C and 45 bar; the surface is 465 °C and 92 bar. The summit 'snow' is thought to be metal frost such as lead and bismuth sulphides."
+}

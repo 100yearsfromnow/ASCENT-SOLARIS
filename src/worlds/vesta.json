@@ -1,0 +1,167 @@
+{
+  "id": "vesta",
+  "world": "Vesta",
+  "peak": "Rheasilvia central peak",
+  "chapter": "VI  ·  The asteroid",
+  "summitM": 22000,
+  "gravity": 0.25,
+  "temperatureC": -110,
+  "side": -1,
+  "sunScale": 0.42,
+  "suit": {
+    "coldC": -200,
+    "heatC": 60
+  },
+  "radiationUSvH": 70,
+  "radiation": {
+    "hoursPerSecond": 0.25,
+    "limitMSv": 250
+  },
+  "danger": {
+    "icon": "leap",
+    "line": "Almost no gravity. A hard push off the gold launches you into space."
+  },
+  "weather": {
+    "windKmh": 0,
+    "gustKmh": 0
+  },
+  "sky": {
+    "top": "#030304",
+    "horizon": "#030304",
+    "stars": 2900,
+    "ground": "plains",
+    "fog": [
+      1250,
+      1800
+    ],
+    "sun": {
+      "color": "#fff4e2",
+      "intensity": 3.2,
+      "direction": [
+        -0.75,
+        0.12,
+        -0.75
+      ]
+    },
+    "ambient": {
+      "color": "#c8c0b4",
+      "intensity": 1.3
+    }
+  },
+  "palette": {
+    "rock": [
+      "#100e0d",
+      "#5a534c",
+      "#8e8072",
+      "#c9b8a0"
+    ],
+    "cover": [
+      "#a89a86",
+      "#e8dcc6"
+    ],
+    "holds": [
+      "#8a8072",
+      "#ffd481",
+      "#fff4dc"
+    ],
+    "stamp": "#a3a3b7"
+  },
+  "terrain": {
+    "size": 300,
+    "height": 800,
+    "roughness": 1.25,
+    "seed": 66
+  },
+  "hazard": {
+    "restSec": 2,
+    "energyCost": 4.5,
+    "staminaM": 0,
+    "checkpointSteps": 10
+  },
+  "climb": {
+    "metresPerRow": 440,
+    "exposure": 1,
+    "rowGap": 0.55
+  },
+  "zones": [
+    {
+      "fromM": 0,
+      "name": "Rheasilvia floor  ·  ejecta",
+      "temperatureC": -90,
+      "windKmh": 0,
+      "radiationUSvH": 70,
+      "rock": [
+        "#0c0b0a",
+        "#3e3832",
+        "#786c60",
+        "#b4a490"
+      ],
+      "cover": [
+        "#948876",
+        "#d8ccb6"
+      ],
+      "snow": 0.3,
+      "strata": 0.2,
+      "stones": {
+        "jug": 3,
+        "edge": 3,
+        "sloper": 3
+      }
+    },
+    {
+      "fromM": 8000,
+      "name": "Central mound  ·  eucrite",
+      "temperatureC": -100,
+      "windKmh": 0,
+      "radiationUSvH": 70,
+      "rock": [
+        "#100e0d",
+        "#5a534c",
+        "#8e8072",
+        "#c9b8a0"
+      ],
+      "cover": [
+        "#a89a86",
+        "#e8dcc6"
+      ],
+      "snow": 0.35,
+      "strata": 0.45,
+      "stones": {
+        "edge": 4,
+        "crimp": 2,
+        "sloper": 3
+      }
+    },
+    {
+      "fromM": 16000,
+      "name": "Upper peak  ·  diogenite",
+      "temperatureC": -110,
+      "windKmh": 0,
+      "radiationUSvH": 70,
+      "rock": [
+        "#121010",
+        "#625a50",
+        "#a09484",
+        "#dccab2"
+      ],
+      "cover": [
+        "#b8ab96",
+        "#f0e6d2"
+      ],
+      "snow": 0.4,
+      "strata": 0.3,
+      "stones": {
+        "edge": 3,
+        "crimp": 3,
+        "jug": 2
+      }
+    }
+  ],
+  "opening": "Vesta’s gravity wouldn’t hold a feather. Push too hard and I’d leave for good.",
+  "ending": [
+    "Twenty-two kilometres up, on a world you could drive around in a few days.",
+    "I held on to the flagpole so I wouldn’t drift off my own summit.",
+    "Jupiter was a bright star ahead. Io circles it, screaming radio."
+  ],
+  "notes": "Rheasilvia's central peak rises about 20–25 km above the basin floor. Surface gravity about 0.25 m/s². Dose is deep-space cosmic rays."
+}

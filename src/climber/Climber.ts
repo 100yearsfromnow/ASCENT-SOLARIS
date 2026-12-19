@@ -14,12 +14,12 @@ const BOOT_OUT = 0.04; // boots stand a little proud of the stone
 const UP = new THREE.Vector3(0, 1, 0);
 const DOWN = new THREE.Vector3(0, -1, 0);
 
-export type Motion = 'reach' | 'leap' | 'slip' | 'fall';
+export type Motion = 'reach' | 'leap' | 'slip' | 'fall' | 'drop';
 
 /**
- * A low-poly free solo climber with four independent limbs, in the order left
- * hand, right hand, left foot, right foot. Each limb rests on its own stone; the
- * body hangs between them. One limb moves at a time, so three stay on the rock.
+ * A low-poly free solo climber with four limbs, in the order left hand, right
+ * hand, left foot, right foot. Each limb rests on its own stone; the body hangs
+ * between them. A climb moves the hands first and the boots after them.
  */
 export class Climber {
   readonly object = new THREE.Group();
@@ -34,7 +34,9 @@ export class Climber {
   private readonly from = [0,1,2,3].map(() => new THREE.Vector3());
   private readonly to = [0,1,2,3].map(() => new THREE.Vector3());
   private readonly now = [0,1,2,3].map(() => new THREE.Vector3());
-  private limb = -1; // the limb moving, or -1 for all of them (a fall)
+  private limb = -1; // the limb moving, -1 for a fall, -2 for the whole body climbing
+  private readonly delay = [0, 0, 0, 0]; // when each limb starts in a climb, 0..1
+  private span = 1; // and how long it takes
   private motion: Motion = 'reach';
   private t = 1;
   private duration = 1;
@@ -157,14 +159,32 @@ export class Climber {
     this.t = 0;
   }
 
-  /** Come off the rock and drop onto a new stance. */
-  fallTo(points: THREE.Vector3[], duration: number): void {
+  /**
+   * Climb the whole body to new stones: `lead` (the hand on the tapped stone)
+   * first, then the other hand, then the boots. A leap moves everything at once.
+   */
+  climb(points: THREE.Vector3[], lead: number, motion: 'reach' | 'leap', duration: number): void {
+    for (let i = 0; i < 4; i++) {
+      this.from[i].copy(this.to[i]);
+      this.place(this.to[i], points[i], i);
+    }
+    const order = lead === 0 ? [0, 1, 2, 3] : [1, 0, 3, 2];
+    for (let k = 0; k < 4; k++) this.delay[order[k]] = motion === 'leap' ? 0 : [0, .16, .42, .55][k];
+    this.span = motion === 'leap' ? 1 : .45;
+    this.limb = -2;
+    this.motion = motion;
+    this.duration = duration;
+    this.t = 0;
+  }
+
+  /** Come off the rock and drop onto a new stance: a fall, or (`drop`) one row of a long slide. */
+  fallTo(points: THREE.Vector3[], duration: number, motion: 'fall' | 'drop' = 'fall'): void {
     for (let i = 0; i < 4; i++) {
       this.from[i].copy(this.now[i]);
       this.place(this.to[i], points[i], i);
     }
     this.limb = -1;
-    this.motion = 'fall';
+    this.motion = motion;
     this.duration = duration;
     this.t = 0;
   }
@@ -181,14 +201,20 @@ export class Climber {
     this.grip += ((this.gripping ? 1 : 0) - this.grip) * Math.min(1, dt * 10);
     const t = this.t;
     const smooth = t * t * (3 - 2 * t);
-    const fall = this.motion === 'fall' && t < 1;
+    const fall = (this.motion === 'fall' || this.motion === 'drop') && t < 1;
     const arc = this.motion === 'leap' ? 4*t*(1-t) : 0;
 
     // Limbs: the moving one arcs out from the wall and over to its stone.
     for (let i = 0; i < 4; i++) {
       const p = this.now[i];
-      if (fall) p.lerpVectors(this.from[i], this.to[i], t * t);
-      else if (i !== this.limb || t >= 1) p.copy(this.to[i]);
+      if (fall) p.lerpVectors(this.from[i], this.to[i], this.motion === 'drop' ? t : t * t);
+      else if (t >= 1) p.copy(this.to[i]);
+      else if (this.limb === -2) {
+        const u = THREE.MathUtils.clamp((t - this.delay[i])/this.span, 0, 1);
+        p.lerpVectors(this.from[i], this.to[i], this.motion === 'leap' ? t : u*u*(3 - 2*u));
+        if (this.motion !== 'leap') p.z += (i < 2 ? .16 : .22) * Math.sin(Math.PI*u);
+      }
+      else if (i !== this.limb) p.copy(this.to[i]);
       else if (this.motion === 'slip') {
         p.lerpVectors(this.from[i], this.slipAt, .85*Math.sin(Math.PI*t)); // reach, slide off, come back
         p.y -= .12*Math.max(0, t-.5);
@@ -197,7 +223,7 @@ export class Climber {
         p.z += (i < 2 ? .16 : .22) * Math.sin(Math.PI*t);
       }
     }
-    if (this.motion === 'leap' && t < 1) for (let i = 0; i < 4; i++) if (i !== this.limb) {
+    if (this.motion === 'leap' && t < 1) for (let i = 0; i < 4; i++) if (i !== this.limb || this.limb === -2) {
       this.now[i].z += arc*.32; // the whole body comes off the wall for a moment
       if (i >= 2) this.now[i].y += arc*.22;
     }

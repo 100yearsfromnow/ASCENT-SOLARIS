@@ -1,114 +1,63 @@
 import * as THREE from 'three';
-import { LF, LH, RF, RH, type Route, type Stone } from '../worlds/Route';
+import { HANDS_ABOVE, type Route, type Stone } from '../worlds/Route';
 
-/**
- * What a body can do with three limbs on the rock and one free. Distances are
- * game metres, on a climber about 1.8 m tall. A stance that is already outside
- * a limit (after a dyno, say) may stay there, but a move must not make it worse.
- */
-const SPAN = 2.45; // highest hand to lowest boot, fully stretched
-const CROUCH = .95; // lowest hand to highest boot, at least
-const HANDS_Y = 1.3, FEET_Y = 1.15; // between the two hands, the two boots
-const HANDS_X = 1.5, FEET_X = 1.3;
-const LEAN = .9; // hands over boots, sideways
-const CROSS = .25; // how far a limb may cross over its partner
-const STEP = 1.7; // the furthest one limb travels in a static move
-
+/** A tap on a stone: the hands go to it, the body and boots follow. */
 export interface Move {
-  limb: number;
   stone: Stone;
-  /** A jump: further than a static reach, both boots leave the rock. */
-  dyno: boolean;
-  /** 0 relaxed .. 1 fully stretched, after the move. */
-  stretch: number;
+  /** Rows the hands climb. */
+  rows: number;
+  /** Past a long reach the body jumps for it: only gold makes it. */
+  leap: boolean;
 }
 
-/** Extra reach for a dyno: low gravity gives far longer jumps. */
-export function dynoReach(gravity: number): number {
-  return .5*THREE.MathUtils.clamp(9.81/gravity, 1, 3);
+const REACH = 2; // rows a hand can reach without jumping
+const WIDE = 1.65; // furthest a stone can be to the side of the hands, game metres
+
+/** Extra rows a leap reaches: low gravity gives far longer jumps. */
+export function leapRows(gravity: number): number {
+  return THREE.MathUtils.clamp(Math.floor(1.2 * Math.sqrt(9.81 / gravity)), 1, 4);
 }
 
-const metrics = new Float32Array(9), before = new Float32Array(9);
-function measure(p: THREE.Vector3[], out: Float32Array) {
-  const top = Math.max(p[LH].y, p[RH].y), low = Math.min(p[LH].y, p[RH].y);
-  out[0] = top - Math.min(p[LF].y, p[RF].y) - SPAN;
-  out[1] = CROUCH - (low - Math.max(p[LF].y, p[RF].y));
-  out[2] = Math.abs(p[LH].y - p[RH].y) - HANDS_Y;
-  out[3] = Math.abs(p[LF].y - p[RF].y) - FEET_Y;
-  out[4] = Math.abs(p[LH].x - p[RH].x) - HANDS_X;
-  out[5] = Math.abs(p[LF].x - p[RF].x) - FEET_X;
-  out[6] = Math.abs((p[LH].x + p[RH].x - p[LF].x - p[RF].x)/2) - LEAN;
-  out[7] = p[LH].x - p[RH].x - CROSS;
-  out[8] = p[LF].x - p[RF].x - CROSS;
-}
-
-/** Works out the stones each limb can reach from where the limbs are now. */
+/** Works out the stones the hands can reach from where the body is now. */
 export class Reach {
-  /** Every legal move from the current stance. */
+  /** Every move from the current stance, nearest rows first. */
   readonly moves: Move[] = [];
-  private readonly points = [0,1,2,3].map(() => new THREE.Vector3());
+  private readonly leap: number;
+  /** Near-zero gravity: a long reach off the gold pushes you off the wall, so suggest short ones. */
+  private readonly light: boolean;
 
-  constructor(private readonly route: Route, private readonly gravity: number) {}
+  constructor(private readonly route: Route, gravity: number) {
+    this.leap = leapRows(gravity);
+    this.light = gravity < .5;
+  }
 
-  /** holds: the stone under each limb, [LH, RH, LF, RF]. Gone stones can't be used. */
-  update(holds: number[], gone: (index: number) => boolean): void {
-    const {stones, rows} = this.route;
+  /**
+   * step: the boots' row; x: between the hands; ledge: the next rest ledge,
+   * which no move may climb past (or the summit). Gone stones can't be used.
+   */
+  update(step: number, x: number, ledge: number, gone: (index: number) => boolean): void {
+    const {rows, last} = this.route;
     this.moves.length = 0;
-    for (let i = 0; i < 4; i++) this.points[i].copy(stones[holds[i]].pos);
-    measure(this.points, before);
-    const lowest = Math.min(stones[holds[LF]].row, stones[holds[RF]].row);
-    const dyno = dynoReach(this.gravity);
-    for (let r = Math.max(0, lowest - 2); r <= Math.min(rows.length - 1, lowest + 10); r++) {
-      for (const stone of rows[r]) for (let limb = 0; limb < 4; limb++) {
-        if (holds[limb] === stone.index || gone(stone.index)) continue;
-        if (limb >= 2 && stone.kind === 'summit') continue;
-        const from = stones[holds[limb]].pos;
-        const travel = from.distanceTo(stone.pos);
-        if (travel > STEP + (limb < 2 ? dyno : 0)) continue;
-        const saved = this.points[limb];
-        this.points[limb] = stone.pos;
-        measure(this.points, metrics);
-        this.points[limb] = saved;
-        let ok = true, jump = false;
-        for (let k = 0; k < 9 && ok; k++) {
-          if (metrics[k] <= 0 || metrics[k] <= before[k] + 1e-4) continue;
-          // Only the span may be pushed past a static reach, by a hand going up: a dyno.
-          if (k === 0 && limb < 2 && stone.pos.y > from.y && metrics[0] <= dyno) jump = true;
-          else ok = false;
-        }
-        if (!ok || (!jump && travel > STEP)) continue;
-        if (travel > STEP) jump = true;
-        this.moves.push({limb, stone, dyno: jump, stretch: THREE.MathUtils.clamp(1 + metrics[0]/.9, 0, 1.5)});
+    const hands = Math.min(step + HANDS_ABOVE, last - 1);
+    for (let r = hands + 1; r <= Math.min(last, hands + REACH + this.leap); r++) {
+      if (r < last && r - HANDS_ABOVE > ledge) break; // a rest ledge can't be skipped
+      for (const stone of rows[r]) {
+        if (gone(stone.index) || Math.abs(stone.pos.x - x) > WIDE) continue;
+        this.moves.push({stone, rows: r - hands, leap: r - hands > REACH});
       }
     }
   }
 
   /**
-   * The move a tap on this stone means: above the hips it takes a hand, below
-   * a foot, the one on the stone's side first.
+   * A good next move, to circle: height for the effort, solid stones, near the
+   * line. `avoid` marks stones about to be dangerous (lava, a geyser).
    */
-  pick(stone: Stone, center: THREE.Vector3): Move | undefined {
-    const high = stone.pos.y > center.y - .05;
-    const left = stone.pos.x < center.x;
-    const order = high ? (left ? [LH, RH, LF, RF] : [RH, LH, RF, LF]) : (left ? [LF, RF, LH, RH] : [RF, LF, RH, LH]);
-    for (const limb of order) {
-      const move = this.moves.find(m => m.limb === limb && m.stone === stone);
-      if (move) return move;
-    }
-  }
-
-  /**
-   * A good next move, to circle for a new climber: the most height for the
-   * effort, preferring solid stones and a relaxed body. Usually both hands go
-   * up, then both boots, as on real rock.
-   */
-  suggest(holds: number[]): Move | undefined {
-    const {stones} = this.route;
+  suggest(x: number, avoid?: (stone: Stone) => boolean): Move | undefined {
     let best: Move | undefined, score = -Infinity;
     for (const m of this.moves) {
-      const gain = m.stone.pos.y - stones[holds[m.limb]].pos.y;
-      if (m.dyno || gain < .25) continue;
-      const s = gain - .8*Math.max(0, m.stretch - .8) - PENALTY[m.stone.kind] - (m.limb < 2 ? .05 : 0);
+      if (m.leap) continue;
+      const s = m.rows*(m.rows > 1 && (this.light || PENALTY[m.stone.kind] > .1) ? .4 : 1) - PENALTY[m.stone.kind]
+        - .25*Math.abs(m.stone.pos.x - x) - (avoid?.(m.stone) ? 5 : 0);
       if (s > score) { score = s; best = m; }
     }
     return best;
@@ -116,5 +65,5 @@ export class Reach {
 }
 
 const PENALTY: Record<Stone['kind'], number> = {
-  jug: 0, edge: .05, ledge: 0, summit: -9, crimp: .15, sloper: .3, ice: .55, brittle: 1.6,
+  jug: 0, edge: .05, ledge: 0, summit: -9, crimp: .2, sloper: .35, ice: .7, brittle: 1.6,
 };

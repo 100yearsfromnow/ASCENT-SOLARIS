@@ -1,5 +1,50 @@
 import * as THREE from 'three';
 import type { Breath } from './Breath';
+import type { Icon } from '../hazards/Events';
+
+/** 8 × 8 pixel icons for the ring, one per danger. */
+const ICONS: Record<Icon, string> = {
+  gust:   '........ ######.. ......#. ..#####. ........ #######. .......# .####...',
+  frost:  '...#.... .#.#.#.. ..###... ####### ..###... .#.#.#.. ...#.... ........',
+  dust:   '.#...#.. ...#...# #...#... ..#...#. #...#... ..#...#. .#...#.. ...#....',
+  sun:    '#..#..#. .#.#.#.. ..###... ####### ..###... .#.#.#.. #..#..#. ........',
+  heat:   '...##... ...#.... ...##... ...#.... ...##... ..####.. ..####.. ...##...',
+  leap:   '...#.... ..###... .#.#.#.. ...#.... ...#.... ..#.#... .#...#.. #.....#.',
+  lava:   '...#.... ...##... ..###... ..####.. .#####.. .##.###. .#...##. ..###...',
+  rain:   '.#...#.. #...#... ......#. ..#..#.. .#..#... #......# ...#..#. ..#..#..',
+  drift:  '...#.... ..#.#... .#...#.. ...#.... ........ ...#.... ........ ...#....',
+  fall:   '...#.... ...#.... ...#.... ...#.... #..#..#. .#.#.#.. ..###... ...#....',
+  geyser: '.#.#.#.. ..#.#... .#.#.#.. ..###... ...#.... ...#.... ..###... #######.',
+  dark:   '..####.. .#....#. #..##..# #.####.# #..##..# .#....#. ..####.. ........',
+  flare:  '..###... .#####.. ##.#.##. #..#..#. ...#.... ..###... .#####.. ..###...',
+  crack:  '###.#### ..#..... ...#.... ..#.#... .#...#.. #.....#. ........ ........',
+};
+const NAMES = Object.keys(ICONS) as Icon[];
+
+/** One icon on its own 8 × 8 canvas, for the screens outside the climb. */
+export function iconImage(name: Icon): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 8;
+  const c = canvas.getContext('2d')!;
+  c.fillStyle = '#FFF0D6';
+  ICONS[name].split(' ').forEach((row, y) => { for (let x = 0; x < 8; x++) if (row[x] === '#') c.fillRect(x, y, 1, 1); });
+  return canvas;
+}
+
+function iconAtlas(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 8 * NAMES.length; canvas.height = 8;
+  const c = canvas.getContext('2d')!;
+  c.fillStyle = '#fff';
+  NAMES.forEach((name, i) => ICONS[name].split(' ').forEach((row, y) => {
+    for (let x = 0; x < 8; x++) if (row[x] === '#') c.fillRect(i*8 + x, y, 1, 1);
+  }));
+  const map = new THREE.CanvasTexture(canvas);
+  map.magFilter = map.minFilter = THREE.NearestFilter;
+  map.generateMipmaps = false;
+  map.repeat.set(1/NAMES.length, 1);
+  return map;
+}
 
 const DIM = new THREE.Color(0x7ba7bc);
 const LIT = new THREE.Color(0x7fe8f0);
@@ -20,13 +65,28 @@ export class SuitRing {
   private readonly track = makeRing(.022);
   private readonly dose = makeRing(.022,-Math.PI/2);
   private flash = 0;
+  /** The danger icon above the ring. */
+  private readonly badge = new THREE.Mesh(new THREE.PlaneGeometry(.3,.3),
+    new THREE.MeshBasicMaterial({map:iconAtlas(),transparent:true,depthTest:false,depthWrite:false,fog:false}));
+  private level = 0;
 
   constructor() {
     this.track.renderOrder=9;
     this.track.material.color.copy(TRACK);
     this.dose.material.color.copy(RAD);
     this.dose.geometry.setDrawRange(0,0);
-    this.object.add(this.track,this.dose,this.arc);
+    this.badge.position.set(0,-RADIUS-.26,0); // under the boots, clear of the stones in reach
+    this.badge.renderOrder=11;
+    this.badge.visible=false;
+    this.object.add(this.track,this.dose,this.arc,this.badge);
+  }
+
+  /** Show a danger above the ring: level 1 coming (blinks), 2 here (solid red); null hides it. */
+  icon(name: Icon | null, level = 1): void {
+    this.badge.visible = !!name;
+    if (!name) return;
+    this.badge.material.map!.offset.x = NAMES.indexOf(name)/NAMES.length;
+    this.level = level;
   }
 
   setHome(x:number,y:number,z:number) {
@@ -49,6 +109,10 @@ export class SuitRing {
     this.track.material.color.copy(TRACK).lerp(stress<0?FROST:HEAT,Math.min(1,Math.abs(stress)*1.15)*numb);
     this.dose.geometry.setDrawRange(0,6*Math.ceil(SEGMENTS*Math.min(1,dose)));
     this.dose.material.color.copy(RAD).multiplyScalar(exposed ? .6+.4*Math.sin(performance.now()/45) : dose>=1 ? 1 : .75);
+    if (this.badge.visible) {
+      const blink = this.level === 1 && Math.sin(performance.now()/110) < 0;
+      this.badge.material.color.copy(this.level === 0 ? FROST : DANGER).multiplyScalar(blink ? .45 : 1);
+    }
   }
 }
 

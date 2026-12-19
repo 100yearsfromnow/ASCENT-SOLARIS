@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { World } from '../worlds/World';
+import type { SkyBody, World } from '../worlds/World';
 
 // Simplified coastlines in longitude/latitude. The shader projects them onto
 // the sunlit globe, with an independent moving cloud layer.
@@ -29,7 +29,12 @@ function coastline() {
   return map;
 }
 
-export function earthrise(config: NonNullable<World['sky']['earth']>) {
+/** A planet or moon in the sky, as a camera-facing disc at the horizon. */
+export function globe(body: SkyBody) {
+  return body.kind === 'earth' ? earthrise(body) : giant(body);
+}
+
+export function earthrise(config: Pick<SkyBody, 'direction' | 'radius'>) {
   const material = new THREE.ShaderMaterial({
     uniforms: { land: {value:coastline()}, time:{value:0} },
     vertexShader: `
@@ -82,7 +87,8 @@ export function earthrise(config: NonNullable<World['sky']['earth']>) {
 /** A raking light picks out the near and far rims of impact basins. */
 export function mare(world: World) {
   const material=new THREE.ShaderMaterial({
-    uniforms:{seed:{value:world.terrain.seed}},
+    uniforms:{seed:{value:world.terrain.seed},
+      dark:{value:new THREE.Color(world.palette.rock[0])},light:{value:new THREE.Color(world.palette.cover[1])}},
     vertexShader:`
       varying vec2 ground;
       void main(){
@@ -91,6 +97,7 @@ export function mare(world: World) {
       }`,
     fragmentShader:`
       uniform float seed;
+      uniform vec3 dark, light;
       varying vec2 ground;
       float hash(vec2 p){return fract(sin(dot(p,vec2(42.6,91.7))+seed)*731.87);}
       float basin(vec2 p){
@@ -111,7 +118,7 @@ export function mare(world: World) {
         gray=mix(gray,.59,smoothstep(185.,660.,d));
         float check=mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.);
         gray=floor(clamp(gray+.055*check,.06,.96)*9.)/9.;
-        gl_FragColor=vec4(vec3(.055,.054,.088)+gray*vec3(.87,.87,.90),1.);
+        gl_FragColor=vec4(mix(dark,light,gray),1.);
       }`,
   });
   const ground = new THREE.PlaneGeometry(2000,2000);
@@ -119,7 +126,7 @@ export function mare(world: World) {
   return new THREE.Mesh(ground,material);
 }
 
-export function highlands(seed:number) {
+export function highlands(seed:number, color:string) {
   const geometry=new THREE.CylinderGeometry(690,425,125,768,6,true);
   const p=geometry.attributes.position;
   for(let i=0;i<p.count;i++) {
@@ -131,6 +138,70 @@ export function highlands(seed:number) {
   }
   geometry.computeVertexNormals();
   return new THREE.Mesh(geometry,new THREE.MeshLambertMaterial({
-    color:0x8b8991,side:THREE.DoubleSide,flatShading:true
+    color,side:THREE.DoubleSide,flatShading:true
   }));
+}
+
+/** A gas or ice giant with bands (and rings), or a cratered moon, in three tones. */
+function giant(body: SkyBody) {
+  const [dark, mid, light] = (body.colors ?? ['#333333', '#888888', '#cccccc']).map(c => new THREE.Color(c));
+  const span = body.rings ? 2.4 : 1; // the quad covers the rings too
+  const material = new THREE.ShaderMaterial({
+    uniforms: { dark: {value: dark}, mid: {value: mid}, light: {value: light}, time: {value: 0},
+      span: {value: span}, rock: {value: body.kind === 'rock' ? 1 : 0} },
+    vertexShader: `
+      varying vec2 v;
+      void main(){
+        v=uv*2.-1.;
+        vec4 center=modelViewMatrix*vec4(0.,0.,0.,1.);
+        center.xy+=position.xy*length(modelMatrix[0].xyz);
+        gl_Position=projectionMatrix*center;
+      }`,
+    fragmentShader: `
+      uniform vec3 dark, mid, light;
+      uniform float time, span, rock;
+      varying vec2 v;
+      float hash(vec2 p){return fract(sin(dot(p,vec2(38.37,67.2)))*7425.323);}
+      float crater(vec2 p){
+        vec2 i=floor(p);
+        vec2 d=fract(p)-.5+.26*(vec2(hash(i),hash(i+21.))-.5);
+        float r=length(d)/(.08+.25*hash(i+2.));
+        if(r>1.)return 0.;
+        return (r>.78?1.:-1.)*sign(d.y-d.x)*.18;
+      }
+      void main(){
+        vec2 p=v*span;
+        float check=mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.);
+        float r=length(p);
+        vec3 sun=normalize(vec3(-.76,.54,.36));
+        // Rings: a tilted ellipse; the near half passes in front of the planet.
+        vec2 q=mat2(.97,-.24,.24,.97)*p;
+        float e=length(vec2(q.x,q.y/.26));
+        bool band=span>1. && e>1.3 && e<2.3 && !(e>1.72 && e<1.8);
+        bool front=q.y<0.;
+        vec3 col;
+        if(r<1.+.025*check && !(band && front)){
+          vec3 n=vec3(p,sqrt(max(0.,1.-r*r)));
+          float shade=floor(clamp(dot(n,sun)+.08*check,0.,1.)*4.)/4.;
+          float t;
+          if(rock>.5) t=.55+crater(n.xy*3.)+crater(n.xy*9.)*.7;
+          else {
+            float lat=n.y+.06*sin(n.x*5.+time*.03);
+            t=.5+.5*sin(lat*17.+1.3*sin(lat*5.));
+          }
+          vec3 tone=t<.38?dark:t<.72?mid:light;
+          col=tone*(.18+.82*shade);
+          if(shade<.01) col=dark*.15;
+        } else if(band){
+          float shade=front?1.:.8;
+          vec3 tone=e<1.72?light:mid;
+          col=tone*shade*(.78+.22*check);
+        } else discard;
+        gl_FragColor=vec4(col,1.);
+      }`,
+  });
+  const diameter = 2*700*body.radius*span;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(diameter, diameter), material);
+  mesh.position.fromArray(body.direction).normalize().multiplyScalar(700);
+  return mesh;
 }

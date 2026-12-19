@@ -2,15 +2,20 @@ import * as THREE from 'three';
 import { earthrise } from './Lunar';
 
 import { rover } from './Rover';
+import type { World } from '../worlds/World';
 
+/** The destination world: a cratered or banded sphere in its own colours. */
 function moon(){
   const geo=new THREE.IcosahedronGeometry(1,5);
   return new THREE.Mesh(geo,new THREE.ShaderMaterial({
+    uniforms:{dark:{value:new THREE.Color()},light:{value:new THREE.Color()},banded:{value:0}},
     vertexShader:`
       varying vec3 n;
       void main(){ n=normal; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
     fragmentShader:`
       varying vec3 n;
+      uniform vec3 dark, light;
+      uniform float banded;
       float hash(vec2 p){return fract(sin(dot(p,vec2(38.37,67.2)))*7425.323);}
       float crater(vec2 p){
         vec2 i=floor(p);
@@ -23,9 +28,9 @@ function moon(){
         vec3 p=normalize(n);
         float day=dot(p,normalize(vec3(-.82,.43,.26)));
         float b=mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.);
-        float terrain=crater(p.xy*4.)+crater(p.xy*13.)*.7+crater(p.xy*32.)*.44;
+        float terrain=banded>.5 ? .12*sin(p.y*19.+sin(p.x*4.)) : crater(p.xy*4.)+crater(p.xy*13.)*.7+crater(p.xy*32.)*.44;
         float v=day>0.?floor((.33+day*.61+terrain+b*.06)*6.)/6.:.03;
-        gl_FragColor=vec4(.04+v,.05+v,.12+.92*v,1.);
+        gl_FragColor=vec4(mix(dark*.25,light,clamp(v,0.,1.)),1.);
       }`
   }));
 }
@@ -64,11 +69,17 @@ export class Transit {
     this.scene.add(streaks);
   }
 
-  begin(toMoon:boolean){
+  /** Fly to a world: Earth as itself, any other in its own colours. */
+  begin(to:World){
     this.elapsed=this.distance=0;
-    this.lunar.visible=toMoon;
-    this.earth.visible=!toMoon;
-    this.target=toMoon?this.lunar:this.earth;
+    const home=to.id==='earth';
+    this.lunar.visible=!home;
+    this.earth.visible=home;
+    this.target=home?this.earth:this.lunar;
+    const u=this.lunar.material.uniforms;
+    u.dark.value.set(to.palette.rock[1]);
+    u.light.value.set(to.palette.stamp);
+    u.banded.value=0;
   }
 
   get skippable(){return this.elapsed>.65;}

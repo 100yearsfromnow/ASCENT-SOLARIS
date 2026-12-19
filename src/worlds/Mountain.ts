@@ -24,7 +24,7 @@ export function createMountain(world: World, base: number) {
   const a = new THREE.Vector3(), b = new THREE.Vector3();
   function face(p: THREE.Vector3, q: THREE.Vector3, r: THREE.Vector3) {
     const n = a.subVectors(q,p).cross(b.subVectors(r,p)).normalize();
-    const light = -n.x * .85 + n.y * .55;
+    const light = -world.side * n.x * .85 + n.y * .55; // lit from the sun's side
     const band = Math.sin(4*p.y + p.x*1.5) * .15;
     // A ragged line between zones, so one rock gives way to the next.
     const metres = summitM * (p.y - base) / (height - base);

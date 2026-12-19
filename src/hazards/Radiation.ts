@@ -36,7 +36,7 @@ export class Radiation {
 
   constructor(private readonly world: World) {
     this.rules = world.radiation;
-    this.vacuum = world.weather.windKmh === 0;
+    this.vacuum = world.sky.ground === 'plains';
   }
 
   /** 0 .. 1 of the dose budget, and more past it. */

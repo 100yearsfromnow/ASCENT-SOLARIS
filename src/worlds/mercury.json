@@ -1,0 +1,175 @@
+{
+  "id": "mercury",
+  "world": "Mercury",
+  "peak": "Southern high point",
+  "chapter": "IV  ·  Ahead of the dawn",
+  "summitM": 4480,
+  "gravity": 3.7,
+  "temperatureC": -150,
+  "side": -1,
+  "sunScale": 2.6,
+  "suit": {
+    "coldC": -200,
+    "heatC": 60
+  },
+  "radiationUSvH": 300,
+  "radiation": {
+    "hoursPerSecond": 0.25,
+    "limitMSv": 250
+  },
+  "danger": {
+    "icon": "sun",
+    "line": "Dawn climbs the face behind you. Stay above the sunlight.",
+    "event": {
+      "kind": "sunline",
+      "everySec": 1,
+      "warnSec": 0,
+      "lastsSec": 0,
+      "speed": 0.8,
+      "lead": 6
+    }
+  },
+  "weather": {
+    "windKmh": 0,
+    "gustKmh": 0
+  },
+  "sky": {
+    "top": "#020203",
+    "horizon": "#020203",
+    "stars": 2600,
+    "ground": "plains",
+    "fog": [
+      1250,
+      1800
+    ],
+    "sun": {
+      "color": "#fff4e0",
+      "intensity": 2.2,
+      "direction": [
+        -0.72,
+        0.02,
+        -0.8
+      ]
+    },
+    "ambient": {
+      "color": "#a8a4b4",
+      "intensity": 1.1
+    }
+  },
+  "palette": {
+    "rock": [
+      "#0e0c0b",
+      "#4a3426",
+      "#8f8a85",
+      "#e8e4dc"
+    ],
+    "cover": [
+      "#b5aea6",
+      "#f4f0e8"
+    ],
+    "holds": [
+      "#8a8078",
+      "#ffd481",
+      "#fff6e4"
+    ],
+    "stamp": "#b99c88"
+  },
+  "terrain": {
+    "size": 300,
+    "height": 800,
+    "roughness": 1.2,
+    "seed": 47
+  },
+  "hazard": {
+    "restSec": 2,
+    "energyCost": 5,
+    "staminaM": 0,
+    "checkpointSteps": 12
+  },
+  "climb": {
+    "metresPerRow": 94,
+    "exposure": 1,
+    "rowGap": 0.55
+  },
+  "zones": [
+    {
+      "fromM": 0,
+      "name": "Night plains  ·  frozen regolith",
+      "temperatureC": -170,
+      "windKmh": 0,
+      "radiationUSvH": 250,
+      "rock": [
+        "#0a0908",
+        "#2e241e",
+        "#6a625c",
+        "#b8b0a8"
+      ],
+      "cover": [
+        "#8a847c",
+        "#d4cec6"
+      ],
+      "snow": 0.25,
+      "strata": 0.15,
+      "stones": {
+        "jug": 3,
+        "edge": 4,
+        "crimp": 2
+      }
+    },
+    {
+      "fromM": 1600,
+      "name": "Lobate scarp",
+      "temperatureC": -160,
+      "windKmh": 0,
+      "radiationUSvH": 280,
+      "rock": [
+        "#0e0c0b",
+        "#4a3426",
+        "#8f8a85",
+        "#e8e4dc"
+      ],
+      "cover": [
+        "#b5aea6",
+        "#f4f0e8"
+      ],
+      "snow": 0.3,
+      "strata": 0.5,
+      "stones": {
+        "edge": 4,
+        "crimp": 3,
+        "sloper": 2
+      }
+    },
+    {
+      "fromM": 3400,
+      "name": "Hollows  ·  bright crest",
+      "temperatureC": -150,
+      "windKmh": 0,
+      "radiationUSvH": 300,
+      "rock": [
+        "#100e0c",
+        "#54402e",
+        "#a8a29a",
+        "#f4f0e8"
+      ],
+      "cover": [
+        "#d0cac2",
+        "#fffaf0"
+      ],
+      "snow": 0.45,
+      "strata": 0.25,
+      "stones": {
+        "edge": 3,
+        "crimp": 3,
+        "jug": 2
+      }
+    }
+  ],
+  "opening": "On Mercury, dawn moves at walking pace. Stay ahead of it or burn.",
+  "ending": [
+    "I reached the top a step ahead of sunrise.\nThe Sun came over the horizon, nearly three times the size it is at home.",
+    "I had never been this close to it. I had never felt so small.",
+    "Venus next. Under its clouds, the rock glows."
+  ],
+  "notes": "The highest point is about 4.48 km above Mercury's mean radius, in the southern hemisphere. Surface temperatures run from about -180 °C at night to 430 °C by day."
+}

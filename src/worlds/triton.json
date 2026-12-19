@@ -1,0 +1,186 @@
+{
+  "id": "triton",
+  "world": "Triton",
+  "peak": "Cantaloupe ridges",
+  "chapter": "XI  ·  Where the ice breathes",
+  "summitM": 1000,
+  "gravity": 0.78,
+  "temperatureC": -235,
+  "side": 1,
+  "sunScale": 0.033,
+  "suit": {
+    "coldC": -250,
+    "heatC": 60
+  },
+  "radiationUSvH": 5,
+  "radiation": {
+    "hoursPerSecond": 0.25,
+    "limitMSv": 250
+  },
+  "danger": {
+    "icon": "geyser",
+    "line": "Geysers erupt under the stones. Let go of the one that shakes.",
+    "event": {
+      "kind": "geyser",
+      "everySec": 5.5,
+      "warnSec": 2,
+      "lastsSec": 1.2
+    }
+  },
+  "weather": {
+    "windKmh": 0,
+    "gustKmh": 0
+  },
+  "sky": {
+    "top": "#03040a",
+    "horizon": "#03040a",
+    "stars": 3100,
+    "ground": "plains",
+    "fog": [
+      1250,
+      1800
+    ],
+    "body": {
+      "kind": "banded",
+      "colors": [
+        "#16245a",
+        "#3a5ab0",
+        "#8aa8e8"
+      ],
+      "direction": [
+        -0.68,
+        0.3,
+        -0.75
+      ],
+      "radius": 0.11
+    },
+    "sun": {
+      "color": "#f0f2ff",
+      "intensity": 2,
+      "direction": [
+        -0.75,
+        0.12,
+        -0.75
+      ]
+    },
+    "ambient": {
+      "color": "#c0b0c8",
+      "intensity": 1.3
+    }
+  },
+  "palette": {
+    "rock": [
+      "#101830",
+      "#3a5478",
+      "#a08e98",
+      "#f0dede"
+    ],
+    "cover": [
+      "#d6bcc4",
+      "#fff0ec"
+    ],
+    "holds": [
+      "#9a8a94",
+      "#ffd481",
+      "#fff4f0"
+    ],
+    "stamp": "#91b6ee"
+  },
+  "terrain": {
+    "size": 300,
+    "height": 800,
+    "roughness": 1.0,
+    "seed": 115
+  },
+  "hazard": {
+    "restSec": 2,
+    "energyCost": 5,
+    "staminaM": 0,
+    "checkpointSteps": 11
+  },
+  "climb": {
+    "metresPerRow": 23,
+    "exposure": 1,
+    "rowGap": 0.55
+  },
+  "zones": [
+    {
+      "fromM": 0,
+      "name": "Cantaloupe terrain",
+      "temperatureC": -235,
+      "windKmh": 0,
+      "radiationUSvH": 5,
+      "rock": [
+        "#0c1428",
+        "#30486a",
+        "#8a7a88",
+        "#d8c8cc"
+      ],
+      "cover": [
+        "#c0a8b0",
+        "#f0e0e0"
+      ],
+      "snow": 0.4,
+      "strata": 0.3,
+      "stones": {
+        "jug": 3,
+        "edge": 4,
+        "sloper": 2
+      }
+    },
+    {
+      "fromM": 400,
+      "name": "Nitrogen frost ridges",
+      "temperatureC": -236,
+      "windKmh": 0,
+      "radiationUSvH": 5,
+      "rock": [
+        "#101830",
+        "#3a5478",
+        "#a08e98",
+        "#f0dede"
+      ],
+      "cover": [
+        "#d6bcc4",
+        "#fff0ec"
+      ],
+      "snow": 0.5,
+      "strata": 0.4,
+      "stones": {
+        "edge": 4,
+        "crimp": 2,
+        "ice": 2
+      }
+    },
+    {
+      "fromM": 800,
+      "name": "Ridge crest",
+      "temperatureC": -237,
+      "windKmh": 0,
+      "radiationUSvH": 5,
+      "rock": [
+        "#121a34",
+        "#42608a",
+        "#b4a2ac",
+        "#fceaea"
+      ],
+      "cover": [
+        "#e2cad0",
+        "#fff8f4"
+      ],
+      "snow": 0.6,
+      "strata": 0.2,
+      "stones": {
+        "edge": 3,
+        "crimp": 3,
+        "ice": 2
+      }
+    }
+  ],
+  "opening": "Triton orbits backwards. Its ice breathes out nitrogen in dark plumes, kilometres high.",
+  "ending": [
+    "Neptune hung in the sky, the blue I had left behind.",
+    "One more mountain. The farthest one anyone has given a name."
+  ],
+  "notes": "Triton's relief is low: ridges reach up to about 1 km. Its geysers throw nitrogen gas and dark dust about 8 km high."
+}

@@ -2,7 +2,7 @@ import type { World } from '../worlds/World';
 
 const FIRST = Date.UTC(2026, 11, 19); // the day of Daily Summit #1
 const DAY = 864e5;
-const MOVES = 20; // a summit push: about the last 20 rows of stones
+const MOVES = 20; // a summit push: the last 20 or so rows of stones, from a rest ledge
 const KEY = 'solaris:daily:';
 
 type Cell = 'perfect' | 'good' | 'fall';
@@ -41,10 +41,10 @@ export class Daily {
     return !!this.result;
   }
 
-  /** The first row: the rest ledge about MOVES rows below the summit. */
+  /** The first row: the rest ledge at least MOVES rows below the summit. */
   startStep(last: number, interval: number): number {
     this.last = last;
-    this.start = Math.max(0, Math.ceil((last - MOVES) / interval) * interval);
+    this.start = Math.max(0, Math.floor((last - MOVES) / interval) * interval);
     this.cells = Array(last - this.start).fill(undefined);
     this.time = 0;
     return this.start;
