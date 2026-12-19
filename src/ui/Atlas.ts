@@ -1,3 +1,5 @@
+import { CREAM, ORANGE } from './brand';
+
 // Schematic flight path in campaign order. Planet positions are not to scale.
 const stops = [
   ['Earth', '#438cf4'], ['Moon', '#c0c2cb'], ['Mars', '#f16b46'],
@@ -6,21 +8,40 @@ const stops = [
   ['Miranda', '#80bdb7'], ['Triton', '#91b6ee'], ['Pluto', '#eeb899'],
 ] as const;
 
+const W=240, H=474, TOP=36; // TOP: room for the logo above the header
+
 export class Atlas {
   readonly canvas=document.createElement('canvas');
-  constructor(container: HTMLElement) {
-    this.canvas.width=240;
-    this.canvas.height=438;
+  /** logo: the brand image, placed over the canvas above its header. */
+  constructor(container: HTMLElement, private readonly logo: HTMLImageElement) {
+    this.canvas.width=W;
+    this.canvas.height=H;
+    addEventListener('resize',()=>{ if(!this.canvas.hidden) this.place(); });
     this.canvas.className='atlas';
     this.canvas.hidden=true;
     this.canvas.setAttribute('aria-label','Solar system expedition route');
     container.appendChild(this.canvas);
   }
 
+  hide() {
+    this.canvas.hidden=true;
+    this.logo.hidden=true;
+  }
+
+  /** Centre the logo in the room at the top of the canvas as it is fitted to the screen. */
+  private place() {
+    const scale=Math.min(innerWidth/W,innerHeight/H);
+    const size=Math.min(56,TOP*1.45*scale);
+    const top=(innerHeight-H*scale)/2+(TOP+8)*scale/2;
+    Object.assign(this.logo.style,{top:Math.round(top-size/2)+'px',width:size+'px',height:size+'px'});
+  }
+
   show(flags:Set<string>, destination:number) {
     this.canvas.hidden=false;
+    this.logo.hidden=false;
+    this.place();
     const c=this.canvas.getContext('2d')!;
-    const cream='#fff1d1', cyan='#86edff';
+    const cream=CREAM, cyan='#86edff';
     const fill=(color:string,x:number,y:number,w=1,h=1)=>{
       c.fillStyle=color;c.fillRect(x,y,w,h);
     };
@@ -28,15 +49,22 @@ export class Atlas {
       c.fillStyle=color;c.font='bold '+px+'px "DejaVu Sans Mono",monospace';
       c.textAlign='center';c.fillText(str,x,y);
     };
-    fill('#070b1c',0,0,240,438);
+    c.save();
+    fill('#070b1c',0,0,W,H);
     let seed=237;
     const random=()=> (seed=seed*16807%2147483647)/2147483647;
-    for(let i=0;i<900;i++) {
-      const x=random()*240, y=random()*438;
-      const bright=Math.abs(y-1.6*x-46)<35;
+    for(let i=0;i<970;i++) {
+      const x=random()*W, y=random()*H;
+      const bright=Math.abs(y-TOP-1.6*x-46)<35;
       fill(bright?'#526189':i%9?'#202844':'#8d96a9',Math.floor(x),Math.floor(y));
     }
-    label('A S C E N T   / /   S O L A R I S',120,24,cyan,7);
+    c.translate(0,TOP);
+    // The wordmark under the logo: cream, with an orange "//".
+    c.font='bold 7px "DejaVu Sans Mono",monospace';
+    c.textAlign='left';
+    const words:[string,string][]=[['A S C E N T   ',cream],['/ /',ORANGE],['   S O L A R I S',cream]];
+    let wx=120-words.reduce((sum,[t])=>sum+c.measureText(t).width,0)/2;
+    for(const [t,color] of words){ c.fillStyle=color; c.fillText(t,wx,24); wx+=c.measureText(t).width; }
     label('SOLAR ATLAS',120,47,cream,19);
     label(flags.size+' / 12  FLAGS PLANTED',120,63,'#a7b6d0');
     const pos=(i:number)=>[40+80*(Math.floor(i/3)%2 ? 2-i%3 : i%3),100+74*Math.floor(i/3)];
@@ -80,5 +108,6 @@ export class Atlas {
     label('ROVER   /   '+(destination?'EARTH → MOON':'MOON → EARTH'),120,384,cyan,9);
     label(destination?'TAP TO LAUNCH':'TAP TO RETURN',120,406,cream,12);
     label('Mars and beyond coming later',120,426,'#afb9d0',7);
+    c.restore();
   }
 }

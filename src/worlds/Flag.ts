@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { drawMark, NIGHT } from '../ui/brand';
 
 /** A rigid crossbar keeps the mission pennant open even in vacuum. */
 export function summitFlag(summit: THREE.Vector3, wind: number) {
@@ -12,12 +13,8 @@ export function summitFlag(summit: THREE.Vector3, wind: number) {
   const canvas=document.createElement('canvas');
   canvas.width=64; canvas.height=40;
   const ctx=canvas.getContext('2d')!;
-  ctx.fillStyle='#fa5722';ctx.fillRect(0,0,64,40);
-  ctx.fillStyle='#fff5d6';
-  ctx.beginPath();ctx.arc(41,14,8,0,Math.PI*2);ctx.fill();
-  ctx.beginPath();ctx.moveTo(4,34);ctx.lineTo(25,7);ctx.lineTo(46,34);ctx.fill();
-  ctx.fillStyle='#171833';
-  ctx.beginPath();ctx.moveTo(15,34);ctx.lineTo(25,20);ctx.lineTo(35,34);ctx.fill();
+  ctx.fillStyle=NIGHT;ctx.fillRect(0,0,64,40); // night-blue cloth with the logo
+  drawMark(ctx,32,20,44);
   const map=new THREE.CanvasTexture(canvas);
   map.colorSpace=THREE.SRGBColorSpace;
   map.magFilter=THREE.NearestFilter;

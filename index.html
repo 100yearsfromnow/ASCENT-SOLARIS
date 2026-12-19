@@ -6,7 +6,8 @@
       name="viewport"
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#0B1023" />
+    <link rel="icon" type="image/svg+xml" href="/brand/ascent-mark.svg" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -43,7 +44,7 @@
         z-index: 1;
         letter-spacing: .14em;
         text-transform: uppercase;
-        color: #fff4d6;
+        color: #FFF0D6;
         text-shadow: 0 2px 2px #101637, 0 0 8px #101637;
         pointer-events: none;
       }
@@ -54,11 +55,25 @@
         white-space: pre;
       }
       .caption .unit { text-transform: none; }
+      /* The logo above the caption on the briefing and atlas screens. */
+      .brand {
+        position: fixed;
+        top: calc(7% + env(safe-area-inset-top) - 20px);
+        left: 50%;
+        width: 56px;
+        height: 56px;
+        transform: translateX(-50%);
+        z-index: 4;
+        pointer-events: none;
+      }
+      .brand[hidden] { display: none; }
+      .branded .caption { top: calc(7% + env(safe-area-inset-top) + 34px); }
+      .branded .card:not(.daily) { top: calc(7% + env(safe-area-inset-top) + 72px); }
       .story {
         position: fixed;
         inset: auto 0 0;
         padding: 15vh 7% calc(6vh + 7vh + env(safe-area-inset-bottom));
-        color: #fff4d6;
+        color: #FFF0D6;
         font: 500 clamp(16px,4.5vw,22px)/1.32 Georgia,"DejaVu Serif","DejaVu Sans Mono",serif;
         z-index: 1;
         text-align: center;
@@ -82,7 +97,7 @@
         top: calc(6px + env(safe-area-inset-top));
         display:grid; place-items:center;
         width:44px; height:44px;
-        border:0; background:transparent; color:#fff4d6;
+        border:0; background:transparent; color:#FFF0D6;
         filter:drop-shadow(0 1px 2px #070a18);
         z-index:5;
       }
@@ -95,18 +110,16 @@
         font:bold 11px "DejaVu Sans Mono",monospace;
         text-transform:uppercase;
         text-decoration:none;
-        color:#fff4d6;
+        color:#FFF0D6;
         background:#101637bc;
         padding:10px 14px;
         white-space:nowrap;
-        border:1px solid #fff4d677;
+        border:1px solid #FF5500;
       }
       button.card { cursor:pointer; }
       .card.daily {
         top:auto;
         bottom:calc(7% + 40px + env(safe-area-inset-bottom));
-        color:#ffdf81;
-        border-color:#ffdf8188;
       }
       .target {
         position:fixed; top:0; left:0; pointer-events:none;
