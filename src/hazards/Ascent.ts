@@ -132,7 +132,8 @@ export class Ascent {
     }
   }
 
-  tick(dt:number,busy:boolean): Risk | undefined {
+  /** `rest` scales how fast hanging still recovers: the body's stance and the holds (1 = relaxed). */
+  tick(dt:number,busy:boolean,rest=1): Risk | undefined {
     this.remaining-=dt;
     if (this.step===this.last) return;
     if(this.resting) {
@@ -160,7 +161,7 @@ export class Ascent {
     if(this.altitude()>=(this.rules.gustM ?? Infinity)) this.windClock=(this.windClock+dt)%this.period;
     if (busy) return;
     this.idle+=dt;
-    if (this.idle>1.4) this.energy=Math.min(100,this.energy+dt*(this.high?16:24));
+    if (this.idle>1.4) this.energy=Math.min(100,this.energy+dt*(this.high?16:24)*rest);
   }
 
   recover(step:number, caught:boolean) {

@@ -275,12 +275,15 @@ export class Score {
     }
   }
 
-  contact(heavy:boolean,pan:number){
+  /** A glove or boot meeting the rock. Ice rings glassy, crumbling rock grinds, shelves thud. */
+  contact(heavy:boolean,pan:number,texture:'rock'|'ice'|'crumble'|'shelf'='rock'){
     if(!this.ctx || this.muted) return;
-    const t=this.ctx.currentTime;
+    const t=this.ctx.currentTime, out=this.grip??this.output;
     this.grip?.pan.setTargetAtTime(Math.max(-.85,Math.min(.85,pan)),t,.006);
-    this.hiss(t,heavy?.14:.065,heavy?.14:.055,1800,this.grip??this.output);
-    if(heavy) this.tone(124,t,.16,.105,'sine',47,this.grip??this.output);
+    this.hiss(t,heavy?.14:.065,heavy?.14:.055,texture==='ice'?4200:texture==='crumble'?700:1800,out);
+    if(texture==='ice') this.tone(2350,t,.09,.03,'sine',2100,out);
+    if(texture==='crumble') this.hiss(t+.05,.22,.07,380,out);
+    if(heavy || texture==='shelf') this.tone(124,t,.16,heavy?.105:.06,'sine',47,out);
   }
 
   play(cue:Cue){
