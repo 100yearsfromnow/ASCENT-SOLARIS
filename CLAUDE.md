@@ -5,7 +5,7 @@ every world in the solar system, under each world's real gravity, temperature,
 weather and radiation.
 
 Stack: Three.js + TypeScript + Vite. Portrait, phone-first, touch only.
-Deployed to GitHub Pages from `main` (Vite `base` is `/ascent-solaris/`).
+Deployed to GitHub Pages from `main` (Vite `base` is `/ASCENT-SOLARIS/`; Pages paths are case-sensitive).
 
 ## Rules
 
