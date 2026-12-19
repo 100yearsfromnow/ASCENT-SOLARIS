@@ -18,6 +18,9 @@ Deployed to GitHub Pages from `main` (Vite `base` is `/ascent-solaris/`).
   it carries all status (breath, grip, heat, radiation).
 - **Pixel-3D look.** Render at low resolution, upscale with sharp pixels
   (nearest neighbour, no smoothing), limited palette per world.
+- **Assets can come from any 3D tool** (Tripo, Blender or another advanced
+  modeler/renderer). Export models as `.glb` into `public/models`, low poly and
+  phone-friendly; the pixel renderer and world palette give them the final look.
 - **Keep code simple and in these folders.** Only change what each prompt asks.
 - **Must run smoothly on a phone browser.** Low poly counts, few draw calls,
   no post-processing chains, no per-frame allocations.
