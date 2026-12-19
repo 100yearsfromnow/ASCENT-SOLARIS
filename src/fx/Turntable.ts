@@ -74,7 +74,7 @@ export class Turntable {
   }
 
   /** Matches the climb camera's lens so the model fits a portrait screen. */
-  update(dt: number, lens: THREE.PerspectiveCamera,vivid:boolean): void {
+  update(dt: number, lens: THREE.PerspectiveCamera): void {
     this.time += dt;
     this.model.rotation.y = this.time * SPIN;
 
@@ -90,7 +90,7 @@ export class Turntable {
     this.backdrop.position.copy(cam.position);
     this.stage.material.uniforms.aspect.value = cam.aspect;
     this.stage.material.uniforms.time.value=this.time;
-    this.stage.material.uniforms.strength.value=vivid?.82:0;
+    this.stage.material.uniforms.strength.value=1;
   }
 
   dispose(): void {

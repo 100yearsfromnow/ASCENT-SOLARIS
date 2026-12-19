@@ -1,6 +1,7 @@
+import { paths, notes, journalStats } from '../game/Branches';
 import {read,store,type Difficulty} from '../game/Session';
 
-type Screen='home'|'intro'|'settings'|'pause'|'confirm'|'report'|'training'|'play';
+type Screen='fork'|'journal'|'home'|'intro'|'settings'|'pause'|'confirm'|'report'|'training'|'play';
 const lines=[
   'I spent my life climbing mountains.',
   'I thought the highest point on Earth would be enough.',
@@ -58,8 +59,20 @@ export class Expedition {
     const saved=read('active');
     const actions=[['start','Start expedition']];
     if(saved) actions.push(['continue','Continue · '+saved]);
-    actions.push(['atlas','Solar atlas'],['daily','Daily summit'],['train','Training'],['settings','Settings']);
+    actions.push(['journal','Expedition journal'],['atlas','Solar atlas'],['daily','Daily summit'],['train','Training'],['settings','Settings']);
     this.page('home','01 — 12   /   SOLAR EXPEDITION','ASCENT // SOLARIS','One climber. Twelve summits.',actions);
+  }
+  fork(index:number,metres:number,found:Set<string>,id:string){
+    const labels=['Safe · No gaps · Less effort','Technical · 1 gap per ledge','Extreme · 2 gaps per ledge'];
+    this.page('fork','ROUTE '+index+' / 3   ·   '+metres.toLocaleString('en-GB')+' M','Choose your line',
+      'Reach the next ledge to find a note. More gaps mean fewer moves and higher stamina costs.',
+      paths.map((path,i)=>[path,labels[i]+(found.has(id+'/'+path)?'  ✓':'  +'+(i+1))]).concat([['home','Save and return to menu']]));
+  }
+  journal(id:string,world:string,found:Set<string>){
+    const {rank,points}=journalStats(found);
+    const entries=paths.map((path,i)=>path.toUpperCase()+'   /   '+(found.has(id+'/'+path)?'+'+(i+1)+'\n'+notes[id][i]:'Undiscovered'));
+    this.page('journal',rank+'  ·  '+points+' / 72 PTS  ·  '+found.size+' / 36',world,
+      entries.join('\n\n'),[['previous','‹ Previous'],['next','Next ›'],['home','Main menu']]);
   }
   film(){
     this.intro=0;this.line=-1;
@@ -80,7 +93,7 @@ export class Expedition {
   settings(){
     if(this.screen!=='settings') this.back=this.screen;
     this.page('settings','PREFERENCES','Settings',
-      'Use the speaker and circle above for sound and visual intensity.\n'+
+      'Use the speaker above to mute sound.\n'+
       (this.assist?'Assistance braces and clears gaps with a tap.':
       this.difficulty==='Extreme'?'Missed leaps can cause falls.':this.difficulty==='Relaxed'?'Leap at any time. Longer catches.':'Wide leap timing. Misses allow a retry.'),
       [['difficulty','Difficulty · '+this.difficulty],['assist','Assistance · '+(this.assist?'On':'Off')],['back','Done']]);

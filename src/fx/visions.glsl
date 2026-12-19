@@ -39,7 +39,7 @@ vec3 apparition(vec3 ink,vec2 uv){
     float seed=fract(sin(dot(cell,vec2(47.1,31.7)))*4181.);
     float star=step(.91,seed)*(1.-smoothstep(.015,.105,length(fract(v*26.)-.5)));
     float fade=smoothstep(.1,.9,.5+.5*cos(t*.47+seed*5.));
-    return mix(ink,A+D*star*fade*(1.-.98*vision*(.5+.5*sin(.47*t))),night*vision);
+    return mix(ink,A+D*star*fade*(1.-.98*vision*(.5+.5*sin(.47*t))),night*vision*.78);
   }
   float sky=smoothstep(.53,.63,uv.y)*(1.-smoothstep(.86,.96,uv.y));
   if(sky<=0.) return ink;

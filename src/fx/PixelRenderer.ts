@@ -2,11 +2,9 @@ import * as THREE from 'three';
 
 import { stage } from './Turntable';
 import { NIGHT } from '../ui/brand';
-import { TripMode } from './TripMode';
 import type { TripPreset } from '../worlds/tripPresets';
 import trip from './trip.frag?raw';
 import visions from './visions.glsl?raw';
-import { visionStrength } from './Vision';
 const fragmentShader=trip.replace('#include <visions>',visions);
 
 const modes=['fallback','aurora_shear','phosphor_solarize','chromatic_echo','corona_kaleido',
@@ -23,7 +21,6 @@ const SHORT_SIDE = 240;
 export class PixelRenderer {
   readonly renderer: THREE.WebGLRenderer;
 
-  readonly trip:TripMode;
   private readonly target=new THREE.WebGLRenderTarget(1,1,{
     minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,
     type:THREE.UnsignedByteType,generateMipmaps:false
@@ -49,7 +46,6 @@ export class PixelRenderer {
   constructor(container: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(1);
-    this.trip=new TripMode(container);
     container.appendChild(this.renderer.domElement);
   }
 
@@ -74,41 +70,36 @@ export class PixelRenderer {
       this.atlasId=preset.id;
       preset.palette.forEach((hex,i)=>u.ink.value[i].set(hex));
     }
-    u.time.value+=dt;
-    u.strength.value=vivid?.26:0;
+    if(vivid) u.time.value+=dt;
+    u.strength.value=1;
     u.aspect.value=aspect;
     this.renderer.render(this.atlas,this.screen);
   }
 
   sync=false;
-  climb(scene:THREE.Scene,camera:THREE.Camera,preset:TripPreset,progress:number,
-        dt:number,breath:number,gust:number,shadow:boolean,flash:number,hazard:boolean){
+  climb(scene:THREE.Scene,camera:THREE.Camera,preset:TripPreset,
+        dt:number,breath:number,gust:number,shadow:boolean,flash:number){
     const r=this.renderer, u=this.uniforms;
     const background=scene.background, mask=camera.layers.mask, clear=r.autoClear;
     camera.layers.set(0);
-    if(this.trip.value==='poster-0') r.render(scene,camera);
-    else {
-      if(this.preset!==preset){
-        this.preset=preset;
-        preset.palette.forEach((hex,i)=>u.palette.value[i].set(hex));
-        u.mode.value=Math.max(0,modes.indexOf(preset.shader));
-      }
-      u.time.value+=dt*(this.sync ? .5+breath : 1);
-      u.vision.value=visionStrength(progress,u.time.value,hazard,this.trip.value==='full-psych');
-      u.arrival.value=this.arrival;
-      u.finale.value=this.finale;
-      u.breath.value=breath;
-      u.gust.value=gust;
-      u.shadowFlip.value=Number(shadow);
-      u.flash.value=flash;
-      const {baseIntensity,maxIntensity}=preset;
-      u.intensity.value=this.trip.value==='full-psych' ? maxIntensity :
-        Math.min(maxIntensity,THREE.MathUtils.lerp(baseIntensity,maxIntensity,progress)+(hazard?.22:0));
-      r.setRenderTarget(this.target);
-      r.render(scene,camera);
-      r.setRenderTarget(null);
-      r.render(this.quad,this.screen);
+    if(this.preset!==preset){
+      this.preset=preset;
+      preset.palette.forEach((hex,i)=>u.palette.value[i].set(hex));
+      u.mode.value=Math.max(0,modes.indexOf(preset.shader));
     }
+    u.time.value+=dt*(this.sync ? .5+breath : 1);
+    u.vision.value=1;
+    u.arrival.value=this.arrival;
+    u.finale.value=this.finale;
+    u.breath.value=breath;
+    u.gust.value=gust;
+    u.shadowFlip.value=Number(shadow);
+    u.flash.value=flash;
+    u.intensity.value=preset.maxIntensity;
+    r.setRenderTarget(this.target);
+    r.render(scene,camera);
+    r.setRenderTarget(null);
+    r.render(this.quad,this.screen);
     // A Color background forces a clear even with autoClear disabled.
     scene.background=null;
     r.autoClear=false;

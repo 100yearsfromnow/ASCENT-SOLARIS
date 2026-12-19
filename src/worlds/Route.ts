@@ -109,10 +109,10 @@ export function placeRoute(world: World, mountain: THREE.Mesh, summit: THREE.Vec
  * A safe relaxed stance with the feet on `row`: [LH, RH, LF, RF] stone indices.
  * Used to start, to resume and to land after a fall. Avoids crumbling stones.
  */
-export function stance(route: Route, row: number): number[] {
+export function stance(route: Route, row: number, offset=0): number[] {
   const handRow = Math.min(row + HANDS_ABOVE, route.last - 1);
   const pair = (r: number) => {
-    const x = route.spine[r];
+    const x = route.spine[r]+offset;
     const good = route.rows[r].filter(s => s.kind !== 'brittle');
     const list = good.length ? good : route.rows[r];
     const near = (to: number) => list.reduce((a, b) => Math.abs(b.pos.x - to) < Math.abs(a.pos.x - to) ? b : a);
