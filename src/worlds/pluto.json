@@ -2,184 +2,200 @@
   "id": "pluto",
   "world": "Pluto",
   "peak": "Tenzing Montes",
-  "chapter": "XII  ·  The edge",
   "summitM": 6200,
-  "gravity": 0.62,
-  "temperatureC": -230,
-  "side": -1,
-  "sunScale": 0.025,
-  "suit": {
-    "coldC": -250,
-    "heatC": 60
-  },
-  "radiationUSvH": 10,
+  "gravity": 0.5886,
+  "temperatureC": -228,
   "radiation": {
     "hoursPerSecond": 0.25,
     "limitMSv": 250
-  },
-  "danger": {
-    "icon": "dark",
-    "line": "Darkness. Only your suit light shows the stones, and the ice cracks."
   },
   "weather": {
     "windKmh": 0,
     "gustKmh": 0
   },
   "sky": {
-    "top": "#010104",
-    "horizon": "#010104",
-    "stars": 3300,
-    "ground": "plains",
+    "top": "#060617",
+    "horizon": "#8A2BFF",
+    "stars": 1700,
     "fog": [
-      1250,
-      1800
+      220,
+      690
     ],
-    "body": {
-      "kind": "rock",
-      "colors": [
-        "#2e2c34",
-        "#7a7680",
-        "#c4c0c8"
-      ],
-      "direction": [
-        -0.68,
-        0.3,
-        -0.75
-      ],
-      "radius": 0.05
-    },
     "sun": {
-      "color": "#e8ecff",
-      "intensity": 0.55,
+      "color": "#FFF6B0",
+      "intensity": 2.15,
       "direction": [
-        -0.75,
-        0.12,
-        -0.75
+        -1,
+        0.24,
+        -0.35
       ]
     },
     "ambient": {
-      "color": "#6a7898",
-      "intensity": 0.32
+      "color": "#d6deff",
+      "intensity": 2.4
     }
   },
   "palette": {
     "rock": [
-      "#06070c",
-      "#141c3a",
-      "#8a94a8",
-      "#bcd8f0"
+      "#020206",
+      "#8A2BFF",
+      "#00FFC6",
+      "#FFF6B0"
     ],
     "cover": [
-      "#9cc0de",
-      "#e8f4ff"
+      "#00FFC6",
+      "#FFF6B0"
     ],
     "holds": [
-      "#6a7898",
+      "#a0c1de",
       "#ffd481",
-      "#f0f6ff"
-    ],
-    "stamp": "#eeb899"
+      "#fff9dc"
+    ]
   },
   "terrain": {
-    "size": 300,
-    "height": 800,
-    "roughness": 1.15,
-    "seed": 126
+    "size": 263,
+    "height": 277,
+    "roughness": 0.98,
+    "seed": 1076,
+    "slope": 0.16
   },
+  "hazards": [
+    {
+      "kind": "shadow",
+      "delay": 4.27,
+      "warning": 1.65,
+      "duration": 1.5099999999999998,
+      "label": "Lamp failure"
+    },
+    {
+      "kind": "tremor",
+      "delay": 5.27,
+      "warning": 1.65,
+      "duration": 1.5099999999999998
+    }
+  ],
   "hazard": {
-    "restSec": 2.4,
-    "energyCost": 5.5,
+    "type": "vacuum",
     "staminaM": 0,
-    "brittleM": 0,
-    "brittleChance": 0.18,
-    "breakSec": 2.6,
-    "checkpointSteps": 11
+    "energyCost": 5.74,
+    "checkpointSteps": 11,
+    "recoverySec": 1.05,
+    "restSec": 2.3
   },
   "climb": {
-    "metresPerRow": 113,
+    "metresPerRow": 47,
     "exposure": 1,
     "rowGap": 0.55
   },
   "zones": [
     {
+      "name": "Tenzing Montes · Approach",
       "fromM": 0,
-      "name": "Sputnik shore  ·  nitrogen ice",
-      "temperatureC": -230,
+      "temperatureC": -210,
       "windKmh": 0,
-      "radiationUSvH": 10,
+      "radiationUSvH": 55,
       "rock": [
-        "#05060a",
-        "#101830",
-        "#6a7690",
-        "#a8c4e0"
+        "#020206",
+        "#8A2BFF",
+        "#00FFC6",
+        "#FFF6B0"
       ],
       "cover": [
-        "#8aaed0",
-        "#dcecfc"
+        "#00FFC6",
+        "#FFF6B0"
       ],
-      "snow": 0.45,
-      "strata": 0.15,
+      "snow": 0.5,
+      "strata": 0.22,
+      "stones": {
+        "jug": 5,
+        "edge": 3,
+        "crimp": 1,
+        "sloper": 1,
+        "ice": 1
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#00FFC6",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    },
+    {
+      "name": "Tenzing Montes · Traverse",
+      "fromM": 2066,
+      "temperatureC": -219,
+      "windKmh": 0,
+      "radiationUSvH": 68.75,
+      "rock": [
+        "#020206",
+        "#8A2BFF",
+        "#00FFC6",
+        "#FFF6B0"
+      ],
+      "cover": [
+        "#00FFC6",
+        "#FFF6B0"
+      ],
+      "snow": 0.72,
+      "strata": 0.44,
       "stones": {
         "jug": 3,
         "edge": 3,
+        "crimp": 2,
+        "sloper": 1,
         "ice": 2
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#8A2BFF",
+        "fog": [
+          220,
+          690
+        ]
       }
     },
     {
-      "fromM": 2000,
-      "name": "Water-ice blocks",
-      "temperatureC": -232,
+      "name": "Tenzing Montes · Crown",
+      "fromM": 4133,
+      "temperatureC": -228,
       "windKmh": 0,
-      "radiationUSvH": 10,
+      "radiationUSvH": 82.5,
       "rock": [
-        "#06070c",
-        "#141c3a",
-        "#8a94a8",
-        "#bcd8f0"
+        "#020206",
+        "#8A2BFF",
+        "#00FFC6",
+        "#FFF6B0"
       ],
       "cover": [
-        "#9cc0de",
-        "#e8f4ff"
+        "#00FFC6",
+        "#FFF6B0"
       ],
-      "snow": 0.3,
-      "strata": 0.5,
+      "snow": 0.94,
+      "strata": 0.66,
       "stones": {
-        "edge": 4,
-        "crimp": 3,
-        "ice": 2
-      }
-    },
-    {
-      "fromM": 4500,
-      "name": "Upper Tenzing",
-      "temperatureC": -233,
-      "windKmh": 0,
-      "radiationUSvH": 10,
-      "rock": [
-        "#08090e",
-        "#182244",
-        "#9aa4b8",
-        "#cce4f8"
-      ],
-      "cover": [
-        "#acccea",
-        "#f0f8ff"
-      ],
-      "snow": 0.5,
-      "strata": 0.3,
-      "stones": {
+        "jug": 1,
         "edge": 3,
         "crimp": 3,
+        "sloper": 1,
         "ice": 3
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#00FFC6",
+        "fog": [
+          220,
+          690
+        ]
       }
     }
   ],
-  "opening": "Tenzing Montes. Named for a man who climbed with someone, not alone.",
+  "opening": "One light remained. I switched off my lamp. It stayed.",
   "ending": [
-    "The Sun was a star. A bright one, but just a star.",
-    "Twelve flags. Every one of them said the same thing: I was here.",
-    "For the first time, I didn’t need to say it.",
-    "I turned the rover around. There was one place left I had never really reached.\nHome."
+    "There was already a flag here.",
+    "The name stitched into it was mine.",
+    "YOU HAVE BEEN HERE BEFORE."
   ],
-  "notes": "Tenzing Montes rise about 6.2 km above Sputnik Planitia. Sunlight at Pluto is about 1/1500 of Earth's."
+  "notes": "Fictional expedition. Heights, climate, radiation and event timings are gameplay parameters."
 }

@@ -1,175 +1,200 @@
 {
   "id": "mercury",
   "world": "Mercury",
-  "peak": "Southern high point",
-  "chapter": "IV  ·  Ahead of the dawn",
+  "peak": "Caloris Heights",
   "summitM": 4480,
-  "gravity": 3.7,
-  "temperatureC": -150,
-  "side": -1,
-  "sunScale": 2.6,
-  "suit": {
-    "coldC": -200,
-    "heatC": 60
-  },
-  "radiationUSvH": 300,
+  "gravity": 3.7278000000000002,
+  "temperatureC": 340,
   "radiation": {
     "hoursPerSecond": 0.25,
     "limitMSv": 250
-  },
-  "danger": {
-    "icon": "sun",
-    "line": "Dawn climbs the face behind you. Stay above the sunlight.",
-    "event": {
-      "kind": "sunline",
-      "everySec": 1,
-      "warnSec": 0,
-      "lastsSec": 0,
-      "speed": 0.8,
-      "lead": 6
-    }
   },
   "weather": {
     "windKmh": 0,
     "gustKmh": 0
   },
   "sky": {
-    "top": "#020203",
-    "horizon": "#020203",
-    "stars": 2600,
-    "ground": "plains",
+    "top": "#060617",
+    "horizon": "#7A00FF",
+    "stars": 1700,
     "fog": [
-      1250,
-      1800
+      220,
+      690
     ],
     "sun": {
-      "color": "#fff4e0",
-      "intensity": 2.2,
+      "color": "#FFB800",
+      "intensity": 2.15,
       "direction": [
-        -0.72,
-        0.02,
-        -0.8
+        -1,
+        0.24,
+        -0.35
       ]
     },
     "ambient": {
-      "color": "#a8a4b4",
-      "intensity": 1.1
+      "color": "#d6deff",
+      "intensity": 2.4
     }
   },
   "palette": {
     "rock": [
-      "#0e0c0b",
-      "#4a3426",
-      "#8f8a85",
-      "#e8e4dc"
+      "#120D0A",
+      "#7A00FF",
+      "#FF1766",
+      "#FFB800"
     ],
     "cover": [
-      "#b5aea6",
-      "#f4f0e8"
+      "#FF1766",
+      "#FFB800"
     ],
     "holds": [
-      "#8a8078",
+      "#a0c1de",
       "#ffd481",
-      "#fff6e4"
-    ],
-    "stamp": "#b99c88"
+      "#fff9dc"
+    ]
   },
   "terrain": {
-    "size": 300,
-    "height": 800,
-    "roughness": 1.2,
-    "seed": 47
+    "size": 207,
+    "height": 173,
+    "roughness": 0.82,
+    "seed": 252,
+    "slope": 0.25
   },
+  "hazards": [
+    {
+      "kind": "ray",
+      "delay": 5.63,
+      "warning": 1.65,
+      "duration": 0.32,
+      "label": "Solar recoil"
+    },
+    {
+      "kind": "tremor",
+      "delay": 6.63,
+      "warning": 1.65,
+      "duration": 1.19
+    }
+  ],
   "hazard": {
-    "restSec": 2,
-    "energyCost": 5,
+    "type": "vacuum",
     "staminaM": 0,
-    "checkpointSteps": 12
+    "energyCost": 4.46,
+    "checkpointSteps": 11,
+    "recoverySec": 1.05,
+    "restSec": 2.3
   },
   "climb": {
-    "metresPerRow": 94,
+    "metresPerRow": 54,
     "exposure": 1,
     "rowGap": 0.55
   },
   "zones": [
     {
+      "name": "Caloris Heights · Approach",
       "fromM": 0,
-      "name": "Night plains  ·  frozen regolith",
-      "temperatureC": -170,
+      "temperatureC": 358,
       "windKmh": 0,
-      "radiationUSvH": 250,
+      "radiationUSvH": 55,
       "rock": [
-        "#0a0908",
-        "#2e241e",
-        "#6a625c",
-        "#b8b0a8"
+        "#120D0A",
+        "#7A00FF",
+        "#FF1766",
+        "#FFB800"
       ],
       "cover": [
-        "#8a847c",
-        "#d4cec6"
+        "#FF1766",
+        "#FFB800"
       ],
-      "snow": 0.25,
-      "strata": 0.15,
+      "snow": 0.07,
+      "strata": 0.22,
+      "stones": {
+        "jug": 5,
+        "edge": 3,
+        "crimp": 1,
+        "sloper": 1,
+        "ice": 0
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#FF1766",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    },
+    {
+      "name": "Caloris Heights · Traverse",
+      "fromM": 1493,
+      "temperatureC": 349,
+      "windKmh": 0,
+      "radiationUSvH": 68.75,
+      "rock": [
+        "#120D0A",
+        "#7A00FF",
+        "#FF1766",
+        "#FFB800"
+      ],
+      "cover": [
+        "#FF1766",
+        "#FFB800"
+      ],
+      "snow": 0.16,
+      "strata": 0.44,
       "stones": {
         "jug": 3,
-        "edge": 4,
-        "crimp": 2
+        "edge": 3,
+        "crimp": 2,
+        "sloper": 1,
+        "ice": 0
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#7A00FF",
+        "fog": [
+          220,
+          690
+        ]
       }
     },
     {
-      "fromM": 1600,
-      "name": "Lobate scarp",
-      "temperatureC": -160,
+      "name": "Caloris Heights · Crown",
+      "fromM": 2986,
+      "temperatureC": 340,
       "windKmh": 0,
-      "radiationUSvH": 280,
+      "radiationUSvH": 82.5,
       "rock": [
-        "#0e0c0b",
-        "#4a3426",
-        "#8f8a85",
-        "#e8e4dc"
+        "#120D0A",
+        "#7A00FF",
+        "#FF1766",
+        "#FFB800"
       ],
       "cover": [
-        "#b5aea6",
-        "#f4f0e8"
+        "#FF1766",
+        "#FFB800"
       ],
-      "snow": 0.3,
-      "strata": 0.5,
+      "snow": 0.25,
+      "strata": 0.66,
       "stones": {
-        "edge": 4,
-        "crimp": 3,
-        "sloper": 2
-      }
-    },
-    {
-      "fromM": 3400,
-      "name": "Hollows  ·  bright crest",
-      "temperatureC": -150,
-      "windKmh": 0,
-      "radiationUSvH": 300,
-      "rock": [
-        "#100e0c",
-        "#54402e",
-        "#a8a29a",
-        "#f4f0e8"
-      ],
-      "cover": [
-        "#d0cac2",
-        "#fffaf0"
-      ],
-      "snow": 0.45,
-      "strata": 0.25,
-      "stones": {
+        "jug": 1,
         "edge": 3,
         "crimp": 3,
-        "jug": 2
+        "sloper": 1,
+        "ice": 0
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#FF1766",
+        "fog": [
+          220,
+          690
+        ]
       }
     }
   ],
-  "opening": "On Mercury, dawn moves at walking pace. Stay ahead of it or burn.",
+  "opening": "My watch lost a minute. The Sun went back for it.",
   "ending": [
-    "I reached the top a step ahead of sunrise.\nThe Sun came over the horizon, nearly three times the size it is at home.",
-    "I had never been this close to it. I had never felt so small.",
-    "Venus next. Under its clouds, the rock glows."
+    "My footprints were waiting above me.",
+    "Next stop · Venus"
   ],
-  "notes": "The highest point is about 4.48 km above Mercury's mean radius, in the southern hemisphere. Surface temperatures run from about -180 °C at night to 430 °C by day."
+  "notes": "Fictional expedition. Heights, climate, radiation and event timings are gameplay parameters."
 }

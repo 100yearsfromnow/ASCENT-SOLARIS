@@ -1,7 +1,8 @@
+import { returnField } from '../fx/Return';
 import { horizon } from '../fx/Horizon';
 import * as THREE from 'three';
-import { createSky, ranges, spindrift, sunDisc } from '../fx/Sky';
-import { globe as skyBody, highlands, mare } from '../fx/Lunar';
+import { createSky, ranges, spindrift } from '../fx/Sky';
+import { earthrise, highlands, mare } from '../fx/Lunar';
 import { createStarfield } from '../fx/Starfield';
 import { createMountain } from './Mountain';
 import { placeRoute, routeSpan, zoneAt } from './Route';
@@ -19,18 +20,14 @@ export function buildLevel(world: World) {
   backdrop.add(createStarfield(sky.stars));
   const landscape = new THREE.Group();
   scene.add(backdrop,landscape);
-  // Airless worlds: a cratered plain far below and the bare Sun. With air: a sky dome and ranges.
-  const plains = sky.ground === 'plains';
-  const globe = sky.body ? skyBody(sky.body) : null;
-  if (globe) backdrop.add(globe);
+  const globe = sky.earth ? earthrise(sky.earth) : null;
   let dome: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | null = null;
-  const rain = world.danger.event?.kind === 'rain';
-  const ice = world.weather.particles ? spindrift(world.weather.particles, rain ? 5.5 : .52) : null;
-  if (plains) {
-    backdrop.add(sunDisc(sky.sun.direction, world.sunScale));
-    landscape.add(mare(world),highlands(terrain.seed, palette.rock[2]));
+  const ice = world.weather.windKmh > 0 ? spindrift() : null;
+  if (globe) {
+    backdrop.add(globe);
+    landscape.add(mare(world),highlands(terrain.seed));
   } else {
-    dome = createSky(sky, world.sunScale) as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+    dome = createSky(sky) as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
     backdrop.add(dome);
     const peaks=ranges(world);
     peaks.position.y=-terrain.height;
@@ -48,7 +45,7 @@ export function buildLevel(world: World) {
     stone.scale(1.25,1,.46); // shallow: the body climbs past it
     const shelf=new THREE.InstancedMesh(stone,new THREE.MeshLambertMaterial({color:palette.rock[3],flatShading:true}),count);
     const rim=new THREE.InstancedMesh(new THREE.CylinderGeometry(.82,.82,.045,8).scale(1.25,1,.46),
-      new THREE.MeshBasicMaterial({color:0xfff0d6}),count);
+      new THREE.MeshBasicMaterial({color:0x56caff}),count);
     const place=new THREE.Matrix4();
     for(let j=0;j<count;j++){
       const [l,r]=ledges[j];
@@ -58,6 +55,8 @@ export function buildLevel(world: World) {
     }
     scene.add(shelf,rim);
   }
+  const field=world.id==='pluto'?returnField(mountain.summit):undefined;
+  if(field) scene.add(field.group);
   const flag=summitFlag(mountain.summit,world.weather.windKmh);
   const cap=new THREE.CylinderGeometry(.92,1.4,1.05,12,3);
   const pos=cap.attributes.position;
@@ -73,7 +72,10 @@ export function buildLevel(world: World) {
   crown.position.y-=.325;
   crown.receiveShadow=true;
   scene.add(mountain.mesh,stones.object,flag.object,crown);
-  const updateHorizon=horizon(plains,backdrop,landscape,world.gravity,!!sky.storms,!plains && sky.stars>0);
+  flag.object.traverse(node=>node.layers.set(1));
+  stones.rings.layers.set(1);
+  scene.traverse(node=>{ if(node instanceof THREE.Light) node.layers.enable(1); });
+  const updateHorizon=world.id==='earth'||globe ? horizon(!!globe,backdrop,landscape,world.gravity) : ()=>{};
   // The sky by altitude: hazy and warm low down, a cloud layer to climb through,
   // then thin dark air near the summit. Blends into each zone over its last 250 m.
   const zones=world.zones;
@@ -98,18 +100,6 @@ export function buildLevel(world: World) {
     // Inside the cloud, the far ranges and the stars are gone.
     landscape.visible=stars.visible=fog.far>120;
   }
-  /** Free the GPU memory once the climb is over. Take shared objects out of the scene first. */
-  function dispose(){
-    scene.traverse(o=>{
-      const m=o as THREE.Mesh;
-      m.geometry?.dispose();
-      for(const mat of ([] as THREE.Material[]).concat(m.material ?? [])){
-        for(const value of Object.values(mat)) if(value instanceof THREE.Texture) value.dispose();
-        if(mat instanceof THREE.ShaderMaterial) for(const u of Object.values(mat.uniforms)) if(u.value instanceof THREE.Texture) u.value.dispose();
-        mat.dispose();
-      }
-    });
-  }
-  return { updateHorizon,updateSky,scene, backdrop, landscape, ice, globe, plains, route, stones, dome, summit:mountain.summit,
-    cliff: mountain.mesh, flag, dispose };
+  return { field,updateHorizon,updateSky,scene, backdrop, landscape, ice, globe, route, stones, dome, summit:mountain.summit,
+    cliff: mountain.mesh, flag };
 }

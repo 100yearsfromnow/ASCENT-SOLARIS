@@ -1,476 +1,756 @@
-import * as THREE from 'three';
-import { Target } from '../ui/Target';
+import { Branches, branchStep, routes, paths, notes, journalStats, type Path } from './Branches';
+import { Chalk } from '../fx/Chalk';
+import { Expedition } from '../ui/Expedition';
+import { Launch } from '../fx/Launch';
+import { Session,settings,read,store,clock } from './Session';
+import { Hud } from '../ui/hud';
+import { Echoes } from '../fx/Echoes';
+import { Encounter, nextStep, catchSeconds } from '../hazards/Encounter';
+import { trips } from '../worlds/tripPresets';
+const params=new URLSearchParams(location.search);
+const hint='Tap to climb · Hold to brace · Swipe up to leap';
+import { Target, holdRadius } from '../ui/Target';
 import { postcard } from '../ui/Postcard';
 import { Score } from '../audio/Score';
 import { Ascent, type Risk } from '../hazards/Ascent';
 import { Atlas } from '../ui/Atlas';
-import { Menu, type Choice } from '../ui/Menu';
-import { Iris } from '../ui/Iris';
-import { Tape } from '../ui/Tape';
 import { Transit } from '../fx/Transit';
 import { Turntable } from '../fx/Turntable';
 import { Daily, share } from './Daily';
 import { logo } from '../ui/brand';
 import { cliffWindow } from '../worlds/Mountain';
+import * as THREE from 'three';
 import { Climber } from '../climber/Climber';
 import { PixelRenderer } from '../fx/PixelRenderer';
 import { Touch } from '../input/Touch';
 import { Breath } from '../suit/Breath';
-import { SuitRing, iconImage } from '../suit/SuitRing';
+import { SuitRing } from '../suit/SuitRing';
 import { buildLevel } from '../worlds/Level';
-import { HANDS_ABOVE, body, stance, type Stone } from '../worlds/Route';
+import { LF, RF, stance, type Stone } from '../worlds/Route';
 import type { StoneKind, World } from '../worlds/World';
 import { Reach, type Move } from '../climber/Reach';
 import { Climate } from '../hazards/Climate';
 import { Radiation } from '../hazards/Radiation';
-import { Event, type Icon } from '../hazards/Events';
 import { Flashes } from '../fx/Flashes';
-import { geyserPlume, lavaCurtain, suitLamp, sunGlare } from '../fx/Danger';
 
-/** How hard each kind of stone is to hold. */
-const GRIP: Record<StoneKind, number> = { jug: .75, edge: 1, crimp: 1.35, sloper: 1.25, ice: 1.15, brittle: 1, ledge: .8, summit: .5 };
-const CAMERA = new THREE.Vector3(3.9, 1.05, 5.3); // from the climber, on the wall's open side
+/** How hard each kind of stone is to hold, for a hand and for a boot. */
+const HAND: Record<StoneKind, number> = { jug: .75, edge: 1, crimp: 1.35, sloper: 1.25, ice: 1.15, brittle: 1, ledge: .8, summit: .5 };
+const BOOT: Record<StoneKind, number> = { jug: .9, edge: .95, crimp: 1.15, sloper: 1.1, ice: 1.1, brittle: 1, ledge: .8, summit: 1 };
+const CAMERA = new THREE.Vector3(3.9, 1.05, 5.3); // from the climber
 const DIM = new THREE.Color(0x9fc3d4), CYAN = new THREE.Color(0x7fe8f0), GOLD = new THREE.Color(0xffdf81);
-const DUST = new THREE.Color(0xd8986e);
-// Saves. Route and stats keys changed with the one-tap climb: older saves start the climb again.
-const KEY = { route: 'solaris:route3:', stats: 'solaris:stats3:', dose: 'solaris:dose3:', flag: 'solaris:flag:', stars: 'solaris:stars:' };
-
-type Screen = 'menu' | 'brief' | 'climb' | 'passport' | 'transit' | 'result';
-
-function store(key: string, value?: string): string | null {
-  try {
-    if (value === undefined) return localStorage.getItem(key);
-    localStorage.setItem(key, value);
-  } catch { /* The game still runs if storage is disabled. */ }
-  return null;
-}
 
 export class Game {
-  // On-screen elements: the few there are.
-  private readonly caption = document.createElement('div');
-  private readonly hint = document.createElement('div');
-  private readonly story = document.createElement('div');
-  private readonly danger = document.createElement('div');
-  private readonly back = document.createElement('button');
-  private readonly card = document.createElement('a');
-  private readonly shareButton = document.createElement('button');
-  private readonly menu: Menu;
-  private readonly atlas: Atlas;
-  private readonly iris: Iris;
-  private readonly tape: Tape;
-  private readonly target: Target;
-  private readonly logo: HTMLImageElement;
+  private readonly ui:Expedition;
+  private readonly launch=new Launch();
+  private run=new Session();
+  private branches?:Branches;
+  private journalIndex=0;
+  private found=new Set(Object.keys(notes).flatMap(id=>paths.map(path=>id+'/'+path))
+    .filter(key=>read('note:'+key)==='1'));
+  private discovery='';
+  private get line(){return this.branches?.active;}
+  private get offset(){return this.line ? routes[this.line].offset : 0;}
+  private checkpointChoice(){
+    const b=this.branches;
+    if(!b || this.current===this.last) return false;
+    const reward=b.rewardAt(this.current);
+    if(reward){
+      const key=this.world.id+'/'+reward;
+      if(!this.found.has(key)){
+        this.found.add(key);
+        store('note:'+key,'1');
+        this.discovery='New field note · '+reward+' +'+routes[reward].points;
+        this.score.play('arrive');
+      }
+    }
+    if(this.current!==b.next) return false;
+    this.braced=false;
+    this.run.take();
+    this.ui.fork(b.choices.length+1,Math.round(this.metres()),this.found,this.world.id);
+    return true;
+  }
+  private training=false;
+  private lesson=0;
+  private holdTime=0;
+  private get classic(){return !this.training && params.get('controls')==='classic';}
+  private get difficulty(){return this.daily?'Standard':this.ui.difficulty;}
+  private get assisted(){return !this.daily && !this.training && !this.classic && this.ui.assist;}
+  private get guided(){return !this.classic && !this.daily && this.world.id==='earth' && this.current<12;}
+  private preview=Object.values(trips).find(p=>p.id===params.get('tripPreview'));
+  private encounter=new Encounter([]);
+  private braced=false;
+  private get gravity(){return trips[this.world.id].gravity;}
+  private get step(){
+    if(this.training || this.guided) return {gap:this.training && this.lesson===2,row:this.current+(this.training && this.lesson===2?2:1)};
+    if(this.line) return branchStep(this.line,this.current,this.last,this.challenge!.rules.checkpointSteps);
+    return nextStep(this.current,this.last,this.challenge?.rules.checkpointSteps??12);}
+  private readonly card=document.createElement('a');
   private readonly score: Score;
-
-  // The 3D side.
-  private readonly pixel: PixelRenderer;
-  private readonly camera = new THREE.PerspectiveCamera(50, 1, 0.3, 2000);
-  private readonly sun = new THREE.DirectionalLight();
-  private readonly clock = new THREE.Clock();
-  private readonly breath = new Breath();
-  private readonly ring = new SuitRing();
-  private readonly climber = new Climber();
-  private readonly flashes = new Flashes();
-  private readonly lamp = suitLamp();
-  private readonly lava = lavaCurtain();
-  private readonly glare = sunGlare();
-  private readonly plume = geyserPlume();
+  private challenge?: Ascent;
+  private practice=location.hash==='#practice';
+  private falling?: { target:number; checkpoint:number; caught:boolean; final:boolean; reason:Risk };
+  private readonly target:Target;
+  private feedback='';
+  private feedbackLeft=0;
+  private readonly atlas: Atlas;
+  private readonly logo: HTMLImageElement;
   private transit?: Transit;
-  private briefing?: Turntable;
-
-  // Where we are.
-  private screen: Screen = 'menu';
-  private index = 0;
+  private travelling=false;
+  private briefing?: Turntable; // the spinning model shown before each climb
+  private climbText: string[] = [];
   private daily?: Daily; // today's Daily Summit, while climbing it
   private result?: Daily; // a finished Daily Summit, while showing its result
-  private readonly flags = new Set<string>();
-  private readonly stars = new Map<string, number>();
+  private home = 0; // the expedition's world, to return to after the Daily Summit
+  private readonly dailyButton = document.createElement('button');
+  private readonly shareButton = document.createElement('button');
+  private readonly flags=new Set<string>();
+  private readonly echoes=new Echoes();
+  private readonly callsign=document.createElement('input');
+  private readonly reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  private get vivid(){return !this.reduced.matches;}
+  private strain=0;
+  private time=0;
+  private reveal=0;
+  private destination=0;
+  private readonly atlasButton=document.createElement('button');
   private level!: ReturnType<typeof buildLevel>;
-  private levelKey = '';
-  private challenge!: Ascent;
+  private index = 0;
+  private get world() { return this.daily?.world ?? this.worlds[this.index]; }
+  private get route() { return this.level.route; }
+  private get last() { return this.level.route.last; }
+  /** The stone under each limb: left hand, right hand, left foot, right foot. */
+  private grips = [0, 0, 0, 0];
   private reach!: Reach;
   private climate!: Climate;
   private radiation!: Radiation;
-  private event?: Event;
-
-  // The climb.
-  /** The stone under each limb: left hand, right hand, left foot, right foot. */
-  private grips = [0, 0, 0, 0];
-  /** The hand on the last stone tapped: 0 left, 1 right. */
-  private lead = 0;
-  private current = 0; // the boots' row
+  private readonly flashes = new Flashes();
   private suggested?: Move;
   private reachDirty = true;
   private readonly ringStones: Stone[] = [];
   private readonly ringFeet: boolean[] = [];
-  private readonly ringLeap: boolean[] = [];
-  private falling?: { row: number; checkpoint: number; caught: boolean; final: boolean; reason: Risk; since: number };
+  private readonly ringDyno: boolean[] = [];
   private best = 0; // the highest row reached on this climb, for the Daily grid
   private cleanRow = true; // every move since then was gold
-  private summitTime = -1; // seconds since the summit, or -1 while climbing
+  private readonly broken = (i: number) => this.level.stones.isBroken(i);
+  private get next() { return (this.index + 1) % this.worlds.length; }
+  private readonly camera = new THREE.PerspectiveCamera(50, 1, 0.3, 2000);
+  private readonly pixel: PixelRenderer;
+  private readonly sun: THREE.DirectionalLight;
+  private readonly clock = new THREE.Clock();
+  private readonly breath = new Breath();
+  private readonly ring = new SuitRing();
+  private readonly chalk=new Chalk();
+  private contact?:{limb:number;heavy:boolean;gold:boolean};
+  private readonly climber = new Climber();
+  private readonly story = document.createElement('div');
   private page = 0;
   private saved = -1;
-  private feedback = '';
-  private feedbackLeft = 0;
-  private dust = 0; // 0..1: how thick the dust storm is
+  private readonly hud:Hud;
+  private readonly summitTitle=document.createElement('div');
+  private readonly caption = document.createElement('div');
+  private readonly hint = document.createElement('div');
+  private current = 0;
+
+  private summitTime = -1; // seconds since the summit, or -1 while climbing
   private snapCamera = true;
 
   private readonly camPos = new THREE.Vector3();
   private readonly camLook = new THREE.Vector3();
   private readonly look = new THREE.Vector3();
   private readonly tmp = new THREE.Vector3();
-  private readonly broken = (i: number) => this.level.stones.isBroken(i);
 
-  private get world(): World { return this.daily?.world ?? this.worlds[this.index]; }
-  private get route() { return this.level.route; }
-  private get last() { return this.level.route.last; }
-
-  constructor(private readonly container: HTMLElement, private readonly worlds: World[]) {
+  constructor(
+    container: HTMLElement,
+    private readonly worlds: World[],
+  ) {
     this.pixel = new PixelRenderer(container);
-    this.score = new Score(container);
-    this.target = new Target(container);
-    this.tape = new Tape(container);
-    for (const [el, name] of [[this.story, 'story'], [this.caption, 'caption'], [this.hint, 'hint'], [this.danger, 'danger']] as const) {
-      el.className = name;
-      container.appendChild(el);
-    }
-    this.hint.setAttribute('role', 'status');
-    this.card.className = 'card';
-    this.card.textContent = 'Save postcard ↓';
-    this.card.hidden = true;
-    this.shareButton.className = 'card share';
-    this.shareButton.hidden = true;
-    this.shareButton.textContent = 'Share result';
-    this.shareButton.onclick = async () => {
-      const d = this.result ?? this.daily;
-      if (!d?.done) return;
-      if (await share(d.shareText())) {
-        this.shareButton.textContent = 'Copied  ✓';
-        setTimeout(() => { this.shareButton.textContent = 'Share result'; }, 1600);
-      }
-    };
-    this.back.className = 'back';
-    this.back.setAttribute('aria-label', 'Menu');
-    this.back.textContent = '‹';
-    this.back.hidden = true;
-    this.back.onclick = () => { this.score.unlock(); this.toMenu(); };
-    container.append(this.card, this.shareButton, this.back);
+    this.score=new Score(container);
+    this.target=new Target(this.camera);
+    this.card.className='card';
+    this.card.textContent='Save postcard ↓';
+    this.card.hidden=true;
+    container.appendChild(this.card);
     this.logo = logo(container);
     this.atlas = new Atlas(container, this.logo);
-    this.menu = new Menu(container);
-    this.iris = new Iris(container);
-
-    for (const w of worlds) {
-      if (store(KEY.flag + w.id)) this.flags.add(w.id);
-      const s = Number(store(KEY.stars + w.id));
-      if (s) this.stars.set(w.id, s);
-    }
+    this.atlasButton.className='sound atlas-button';
+    this.atlasButton.textContent='Atlas';
+    this.atlasButton.hidden=true;
+    this.atlasButton.onclick=()=>this.openAtlas();
+    this.callsign.className='callsign';
+    this.callsign.placeholder='Your callsign';
+    this.callsign.setAttribute('aria-label','Name on your expedition flag');
+    this.callsign.maxLength=12;
+    this.callsign.hidden=true;
+    container.append(this.atlasButton,this.callsign);
+    try {
+      for(const world of worlds) if(localStorage.getItem('solaris:flag:'+world.id)) this.flags.add(world.id);
+    } catch { /* Track flags in memory only. */ }
+    const sun = new THREE.DirectionalLight();
     this.pixel.renderer.shadowMap.enabled = true;
-    this.sun.castShadow = true;
-    Object.assign(this.sun.shadow.camera, {left: -4, right: 4, top: 4, bottom: -4, near: .1, far: 32});
-    this.sun.shadow.camera.updateProjectionMatrix();
-    this.sun.shadow.bias = -.0006;
+    sun.castShadow = true;
+    Object.assign(sun.shadow.camera,{left:-4,right:4,top:4,bottom:-4,near:.1,far:32});
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.bias = -.0006;
+    sun.layers.enable(1);
+    this.ring.object.traverse(node=>node.layers.set(1));
+    this.sun = sun;
     this.camera.add(this.ring.object, this.flashes.object);
-    new Touch(this.pixel.renderer.domElement, (x, y) => this.tap(x, y));
-    window.addEventListener('pagehide', () => {
-      if (this.screen === 'climb' && !this.climber.busy && !this.falling) { this.saved = -1; this.save(); }
+    this.story.className = 'story';
+    container.appendChild(this.story);
+    this.caption.className = 'caption';
+    container.appendChild(this.caption);
+    this.hint.className = 'hint';
+    this.hint.setAttribute('role', 'status');
+    container.appendChild(this.hint);
+    new Touch(this.pixel.renderer.domElement,()=>this.classic,
+      (x,y,swipe,beat)=>this.tap(x,y,swipe,beat),on=>{ this.braced=on; },()=>this.breath.value);
+
+    window.addEventListener('pagehide',()=>{
+      if(this.ui.screen==='play' && this.challenge && !this.travelling && this.atlas.canvas.hidden && !this.briefing && !this.climber.busy && !this.falling){
+        this.saved=-1;
+        this.save();
+      }
     });
     window.addEventListener('resize', () => this.resize());
+    this.dailyButton.className='card daily';
+    this.dailyButton.hidden=true;
+    this.dailyButton.onclick=()=>{
+      this.score.unlock();
+      this.home=this.index;
+      this.openDaily();
+    };
+    this.shareButton.className='card';
+    this.shareButton.hidden=true;
+    this.shareButton.textContent='Share result';
+    this.shareButton.onclick=async()=>{
+      const d=this.result ?? this.daily;
+      if(!d?.done) return;
+      if(await share(d.shareText())) {
+        this.shareButton.textContent='Copied  ✓';
+        setTimeout(()=>{ this.shareButton.textContent='Share result'; },1600);
+      }
+    };
+    container.append(this.dailyButton,this.shareButton);
+    this.summitTitle.className='summit-title';
+    this.summitTitle.textContent='SUMMIT';
+    this.summitTitle.hidden=true;
+    container.append(this.summitTitle);
+    this.hud=new Hud(container);
+    this.ui=new Expedition(container,key=>this.action(key));
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden && this.ui.screen==='play' && this.level && !this.briefing &&
+        !this.travelling && this.atlas.canvas.hidden && this.summitTime<0) this.action('pause');
+    });
+    const motion=()=>document.body.classList.toggle("quiet",this.reduced.matches);
+    motion();
+    this.reduced.addEventListener("change",motion);
     this.resize();
-
-    // #daily opens today's Daily Summit, #passport the passport, #<world id> that world's briefing.
-    const hash = location.hash.slice(1);
-    const linked = worlds.findIndex(w => w.id === hash);
-    if (hash === 'daily') this.openDaily();
-    else if (hash === 'passport' || hash === 'atlas') this.openPassport(false);
-    else if (linked >= 0) this.enter(linked, true);
-    else this.showMenu();
+    const dailyLink = location.hash==='#daily';
+    let active = dailyLink ? '' : location.hash.slice(1);
+    try { active ||= localStorage.getItem('solaris:active') ?? ''; } catch { /* Private mode */ }
+    this.home = Math.max(0,worlds.findIndex(w => w.id === active));
+    if(this.preview) this.enter(worlds.findIndex(w=>w.id===this.preview?.id));
+    else if(dailyLink) this.action('daily');
+    else if(active==='atlas') this.openAtlas();
+    else if(location.hash) this.enter(this.home,true);
+    else this.ui.home();
     if (import.meta.env.DEV) Object.assign(window, { game: this }); // for testing in a browser
+  }
+
+  private showHome(){
+    this.atlas.hide();
+    this.briefing?.dispose();
+    this.briefing=undefined;
+    this.brand(false);
+    this.travelling=this.training=this.practice=false;
+    this.preview=undefined;
+    this.result=this.daily=undefined;
+    this.dailyButton.hidden=this.shareButton.hidden=this.card.hidden=true;
+    this.hint.textContent=this.caption.textContent=this.story.textContent='';
+    this.summitTitle.hidden=true;
+    this.score.pause(false);
+    this.score.mode='earth';
+    this.score.destination('earth',0);
+    this.score.flow=false;
+    this.score.strain=0;
+    this.ui.home();
+  }
+
+  private action(key:string){
+    const ui=this.ui;
+    if(key==='resume' || key==='home') this.score.pause(false);
+    if(key!=='pause' && !this.paused) this.score.unlock();
+    if(ui.screen==='fork' && this.branches && paths.includes(key as Path)){
+      this.branches.choices.push(key as Path);
+      this.saved=-1;
+      this.save();
+      this.reachDirty=true;
+      this.clock.getDelta();
+      ui.play('climb');
+      return;
+    }
+    switch(key){
+      case 'previous': case 'next': case 'journal': {
+        const count=this.worlds.length;
+        this.journalIndex=key==='journal'?this.index:(this.journalIndex+(key==='next'?1:-1)+count)%count;
+        const w=this.worlds[this.journalIndex];
+        ui.journal(w.id,w.world,this.found);
+        break;
+      }
+      case 'home': this.showHome(); break;
+      case 'start': this.training=false; this.score.play('launch'); ui.film(); break;
+      case 'skip': this.enter(0); break;
+      case 'continue': this.enter(Math.max(0,this.worlds.findIndex(w=>w.id===read('active'))),true); break;
+      case 'atlas': this.openAtlas(); break;
+      case 'daily': ui.play('none'); this.openDaily(); break;
+      case 'train': this.training=true; this.enter(0); break;
+      case 'begin': this.endBriefing(); break;
+      case 'settings': ui.settings(); break;
+      case 'difficulty':
+        ui.difficulty=ui.difficulty==='Standard'?'Extreme':ui.difficulty==='Extreme'?'Relaxed':'Standard';
+        ui.settings();break;
+      case 'assist': ui.assist=!ui.assist;ui.settings();break;
+      case 'back': if(ui.fromPause) ui.pause(!!this.daily,this.training);else ui.home();break;
+      case 'pause':
+        if(!this.climber.busy && !this.falling){ this.saved=-1;this.save(); }
+        this.braced=false;
+        this.run.take();
+        this.score.pause(true);
+        ui.pause(!!this.daily,this.training);
+        break;
+      case 'resume':
+        this.run.grace=.75;
+        this.clock.getDelta();
+        ui.play('climb');break;
+      case 'restart': {
+        const a=this.challenge!;
+        this.falling=undefined;
+        this.current=a.checkpoint;
+        a.recover(this.current,false);
+        a.energy=100;
+        this.level.stones.reset();
+        this.encounter=new Encounter(this.classic?[]:this.world.hazards);
+        this.setStance(this.current);
+        this.run.move(false);this.run.flow=0;
+        this.climate.at(this.metres());
+        this.caption.textContent=this.altitude();
+        this.snapCamera=true;
+        this.saved=-1;
+        this.action('resume');
+        break;
+      }
+      case 'confirm':ui.confirm();break;
+      case 'abandon':
+        if(!this.preview && !this.practice && !this.daily && !this.training){
+          for(const prefix of ['route2:','stats:','dose:','run:','lines:']) store(prefix+this.world.id,null);
+          if(read('active')===this.world.id) store('active',null);
+        }
+        this.showHome();break;
+    }
+  }
+
+  private get paused(){
+    return this.ui.screen==='pause' || this.ui.screen==='confirm' ||
+      (this.ui.screen==='settings' && this.ui.fromPause);
+  }
+
+  private report(){
+    const a=this.challenge!, r=this.run;
+    const key='record:'+this.world.id+':'+this.difficulty+':'+(r.assisted?'assist':this.classic?'classic':'solo');
+    const previous=Number(read(key));
+    const best=previous>0?Math.min(previous,r.seconds):r.seconds;
+    if(!this.preview && !this.practice && !this.training) store(key,String(best));
+    this.ui.report(this.world.peak,[
+      this.world.summitM.toLocaleString('en-GB')+' m  ·  '+clock(r.seconds),
+      a.perfect+' perfect moves  ·  '+r.longest+'× best flow',
+      a.falls+' falls  ·  '+r.catches+' catches',
+      'Personal best  '+clock(best),
+      this.branches ? this.branches.choices.join(' · ')+'\nJournal · '+journalStats(this.found).points+' pts' : ''
+    ].join('\n'),this.card.getAttribute('href')??'',this.card.download);
   }
 
   start(): void {
     this.pixel.renderer.setAnimationLoop(() => this.frame());
   }
 
-  // ---------- Progress ----------
-
-  private unlocked(i: number): boolean {
-    return i === 0 || this.flags.has(this.worlds[i].id) || this.flags.has(this.worlds[i - 1].id);
-  }
-
-  /** The world to carry on with: the last one played if it's unfinished, else the first without a flag. */
-  private get frontier(): number {
-    const active = this.worlds.findIndex(w => w.id === store('solaris:active'));
-    if (active >= 0 && this.unlocked(active) && !this.flags.has(this.worlds[active].id)) return active;
-    const open = this.worlds.findIndex(w => !this.flags.has(w.id));
-    return open < 0 ? this.worlds.length - 1 : open;
-  }
-
   private save(): void {
-    if (this.saved === this.current) return;
-    this.saved = this.current;
-    if (this.daily) return; // the Daily Summit never touches the expedition's save
-    const id = this.world.id;
-    store(KEY.stats + id, this.challenge.snapshot());
-    store('solaris:active', id);
-    store(KEY.route + id, String(this.current === this.last ? 0 : this.current));
-    store(KEY.dose + id, this.radiation.dose.toFixed(3));
+    if (this.saved===this.current) return;
+    this.saved=this.current;
+    if(this.training || this.preview || this.practice || this.daily) return; // neither touches the expedition's save
+    if(this.current===this.last) this.flags.add(this.world.id);
+    try {
+      if(this.branches) store('lines:'+this.world.id,this.branches.choices.join(','));
+      store('run:'+this.world.id,this.run.snapshot());
+      if(this.challenge) localStorage.setItem('solaris:stats:'+this.world.id,this.challenge.snapshot());
+      store('active',this.current===this.last ? null : this.world.id);
+      localStorage.setItem('solaris:route2:'+this.world.id,String(this.current));
+      localStorage.setItem('solaris:dose:'+this.world.id,this.radiation.dose.toFixed(3));
+      if (this.current===this.last) localStorage.setItem('solaris:flag:'+this.world.id,'1');
+    } catch { /* The game still runs if storage is disabled. */ }
   }
 
-  // ---------- Screens ----------
+  private metres(row = this.current): number {
+    return this.world.summitM*row/this.last;
+  }
 
-  /** Hide everything that belongs to one screen. */
-  private clear(): void {
-    this.caption.textContent = this.story.textContent = this.hint.textContent = '';
-    this.danger.replaceChildren();
-    this.card.hidden = this.shareButton.hidden = true;
-    this.menu.hide();
-    this.atlas.hide();
-    this.tape.hide();
-    this.target.hide();
+  /** Altitude and, on the line below, the temperature (and wind chill). */
+  private altitude(): string {
+    const metres = Math.round(this.metres());
+    return metres.toLocaleString('en-GB')+' / '+this.world.summitM.toLocaleString('en-GB')+' m\n'+this.climate.label();
+  }
+
+  /** Stand relaxed with the boots on a row. */
+  private setStance(row: number): void {
+    this.contact=undefined;
+    this.chalk.reset();
+    this.grips = stance(this.route, row,this.offset);
+    this.climber.setStance(this.grips.map(i => this.route.stones[i].pos));
+    this.reachDirty = true;
+  }
+
+  /** Recompute the stones in reach, the suggested one and the rings. */
+  private updateReach(): void {
+    if(!this.classic){
+      const {row,gap}=this.step;
+      const pair=stance(this.route,row,this.offset);
+      const index=row>=this.last-3 ? this.route.rows[this.last][0].index : pair[row%2];
+      this.suggested={limb:row%2,stone:this.route.stones[index],dyno:gap,stretch:0};
+      return;
+    }
+    this.reach.update(this.grips, this.broken);
+    this.suggested = this.reach.suggest(this.grips);
+    let n = 0;
+    for (const m of this.reach.moves) {
+      const seen = this.ringStones.indexOf(m.stone);
+      if (m.stone === this.suggested?.stone || (seen >= 0 && seen < n)) continue;
+      const limb = this.reach.pick(m.stone, this.climber.center)?.limb ?? m.limb;
+      this.ringStones[n] = m.stone;
+      this.ringFeet[n] = limb >= 2;
+      this.ringDyno[n] = m.dyno;
+      n++;
+    }
+    this.level.stones.mark(this.ringStones, this.ringFeet, this.ringDyno, n);
+  }
+
+  private enter(index: number, resume=false, daily?: Daily): void {
     this.brand(false);
-    this.back.hidden = true;
-  }
-
-  /** The logo above the caption, on the briefing. */
-  private brand(on: boolean): void {
-    this.logo.hidden = !on;
-    this.logo.removeAttribute('style'); // the passport places it by hand
-    this.container.classList.toggle('branded', on);
-  }
-
-  private spin(world: World, progress: number): void {
-    this.briefing?.dispose();
-    this.briefing = new Turntable(world, progress);
-  }
-
-  private toMenu(): void {
-    if (this.screen === 'climb' && !this.falling && !this.climber.busy) { this.saved = -1; this.save(); }
-    this.iris.wipe(() => this.showMenu());
-  }
-
-  private showMenu(): void {
-    this.clear();
-    this.screen = 'menu';
-    this.daily = this.result = undefined;
-    this.travelling = false;
-    const next = this.frontier, w = this.worlds[next];
-    this.spin(w, this.flags.has(w.id) ? 1 : 0);
-    const started = this.flags.size > 0 || !!store(KEY.route + w.id);
-    const today = new Daily(this.worlds);
-    const choices: Choice[] = [
-      { label: this.flags.size === this.worlds.length ? 'Expedition complete' : started ? 'Continue' : 'Begin the expedition',
-        note: this.flags.size === this.worlds.length ? 'Climb any world again' : w.world + '  ·  ' + w.peak, primary: true,
-        action: () => this.flags.size === this.worlds.length ? this.iris.wipe(() => this.openPassport(false)) : this.iris.wipe(() => this.enter(next, true)) },
-      { label: 'Daily Summit #' + today.number + (today.done ? '  ✓' : ''), note: today.world.world + '  ·  the same climb for everyone',
-        action: () => this.iris.wipe(() => this.openDaily()) },
-      { label: 'Passport', note: this.flags.size + ' / ' + this.worlds.length + ' flags',
-        action: () => this.iris.wipe(() => this.openPassport(false)) },
-    ];
-    this.menu.show(choices, 'Tap a lit stone when the ring glows');
-  }
-
-  /** Get a world ready to climb: its mountain, route, hazards and the climber on the rock. */
-  private enter(index: number, resume = false, daily?: Daily): void {
-    this.clear();
-    this.daily = daily;
-    this.result = undefined;
+    this.daily=daily;
+    this.result=undefined;
+    this.shareButton.hidden=this.dailyButton.hidden=true;
+    this.card.hidden=true;
     this.index = index;
+    this.score.mode=this.world.hazard?.type==='vacuum'?'moon':'earth';
+    this.score.destination(this.world.id,this.index);
+    this.falling=undefined;
+    this.climber.gripping=false;
     const world = this.world;
-    this.score.mode = world.sky.ground === 'plains' ? 'moon' : 'earth';
-    this.score.reset();
-    this.falling = undefined;
-    this.climber.gripping = false;
-    this.load(world);
+    const previous=this.level;
+    this.lesson=this.holdTime=0;
+    this.level=buildLevel(world);
+    this.strain=this.time=this.reveal=0;
+    this.score.flow=false;
+    this.score.strain=0;
+    this.echoes.reset();
+    this.level.scene.add(this.echoes.object,this.chalk.object);
+    // Reparent shared objects so repeat trips use one renderer, model and input listener.
+    this.level.scene.add(this.camera, this.climber.object, this.sun, this.sun.target);
+    // Shared objects have been reparented. Release the old mountain before the next flight.
+    previous?.scene.traverse(node=>{
+      if(node instanceof THREE.InstancedMesh) node.dispose();
+      if(node instanceof THREE.Mesh || node instanceof THREE.Points || node instanceof THREE.Line){
+        node.geometry.dispose();
+        for(const material of Array.isArray(node.material)?node.material:[node.material]){
+          material.map?.dispose();
+          material.dispose();
+        }
+      }
+    });
+    this.sun.color.set(world.sky.sun.color);
+    this.sun.intensity = world.sky.sun.intensity;
+    this.level.flag.object.visible=false;
+    this.level.stones.reset();
     this.reach = new Reach(this.route, world.gravity);
     this.climate = new Climate(world);
     this.radiation = new Radiation(world);
-    this.event = world.danger.event ? new Event(world.danger.event) : undefined;
-    this.page = 0;
-    this.saved = -1;
-    this.current = 0;
+    this.page=0;
+    this.saved=-1;
     this.ring.object.visible = true;
-    if (resume && !daily) {
-      const step = Number(store(KEY.route + world.id));
-      if (Number.isInteger(step) && step > 0 && step < this.last) this.current = step;
+    this.current = 0;
+    if(resume){
+      try {
+        const step=Number(localStorage.getItem('solaris:route2:'+world.id));
+        if (Number.isInteger(step) && step>=0 && step<this.last) this.current=step;
+      } catch { /* Start at the foot of the peak. */ }
+    } else if(location.hash) {
+      history.replaceState(null,'',location.pathname+location.search);
     }
-    if (location.hash && location.hash !== '#daily') history.replaceState(null, '', location.pathname + location.search);
-    this.challenge = new Ascent(world.hazard, world.summitM, this.last);
-    if (daily) this.current = daily.startStep(this.last, world.hazard.checkpointSteps);
-    this.challenge.resume(this.current, this.current && !daily ? store(KEY.stats + world.id) : null);
-    if (this.current && !daily) this.radiation.dose = Math.max(0, Number(store(KEY.dose + world.id)) || 0);
-    if (this.current) this.challenge.energy = Math.max(12, this.challenge.energy); // a safe start after resuming
+    this.encounter=new Encounter(this.classic?[]:world.hazards);
+    this.braced=false;
+    // In simple mode the encounter clock owns wind timing.
+    const rules=this.classic?world.hazard:{...world.hazard!,gustM:undefined,everySec:undefined};
+    this.challenge=rules ? new Ascent(rules,world.summitM,this.last) : undefined;
+    let snapshot=null;
+    if(this.daily) this.current=this.daily.startStep(this.last,world.hazard?.checkpointSteps ?? 12);
+    else if(this.practice && this.challenge) this.current=Math.ceil((world.hazard?.gustM??0)/this.world.summitM*this.last);
+    else if(resume && this.current>0 && this.challenge) {
+      try {snapshot=localStorage.getItem('solaris:stats:'+world.id);} catch { /* session only */ }
+    }
+    this.run=new Session(snapshot?read('run:'+world.id):null);
+    this.discovery='';
+    this.branches=this.classic || this.preview || this.practice || this.training || this.daily ? undefined :
+      new Branches(this.last,this.challenge!.rules.checkpointSteps,this.current,
+        resume && this.current>0 ? read('lines:'+world.id) : null);
+    this.challenge?.resume(this.current,snapshot);
     this.climate.at(this.metres());
-    this.event?.place(this.current);
+    if (resume && this.current>0 && !this.practice && !this.daily) {
+      try { this.radiation.dose = Math.max(0, Number(localStorage.getItem('solaris:dose:'+world.id)) || 0); } catch { /* a fresh dose */ }
+    }
     this.best = this.current;
     this.cleanRow = true;
-    this.feedbackLeft = 0;
+    this.feedbackLeft=0;
+    this.target.hide();
+    this.story.textContent=this.current===0 ? world.opening : '';
+    this.hint.textContent = this.classic?'Tap a lit stone when the ring glows':hint;
+    this.caption.textContent = world.world + '  /  ' + world.peak;
+    // Allow a safe rest after resuming without starting a wind or rock timer.
+    if (resume && this.challenge && this.current>0) this.challenge.energy=Math.max(12,this.challenge.energy);
+    if(this.current) this.caption.textContent += '\n'+this.altitude();
+    if(this.practice && this.challenge) {
+      this.caption.textContent='EVEREST  /  PRACTICE';
+      this.story.textContent=this.classic?'Get off red stones quickly. Pause when the wind rises.':hint;
+    }
+    if(this.daily) {
+      this.caption.textContent='DAILY SUMMIT #'+this.daily.number+'\n'+this.altitude();
+      this.story.textContent='';
+    }
     this.summitTime = -1;
     this.setStance(this.current);
     this.snapCamera = true;
-    if (!daily) this.save();
-    this.brief();
+    if (!this.practice) this.brief();
+    else this.ui.play('climb');
   }
 
-  /** Build (or reuse) the world's level and move the shared objects into it. */
-  private load(world: World): void {
-    const key = world.id + ':' + world.terrain.seed; // a Daily Summit has its own seed
-    if (key !== this.levelKey) {
-      if (this.level) {
-        this.level.scene.remove(this.camera, this.climber.object, this.sun, this.sun.target, this.lava, this.glare, this.plume);
-        this.level.dispose(); // one mountain in memory at a time
-      }
-      this.level = buildLevel(world);
-      this.levelKey = key;
-    }
-    const scene = this.level.scene;
-    scene.add(this.camera, this.climber.object, this.sun, this.sun.target, this.lava, this.glare, this.plume);
-    this.sun.color.set(world.sky.sun.color);
-    this.sun.intensity = world.sky.sun.intensity;
-    this.lava.visible = this.plume.visible = false;
-    this.glare.visible = world.danger.event?.kind === 'sunline';
-    if (world.danger.icon === 'dark') this.climber.object.add(this.lamp);
-    else this.climber.object.remove(this.lamp);
-    this.level.flag.object.visible = false;
-    this.level.stones.reset();
-  }
-
-  /** The spinning model of the peak, the story so far and what this world will throw at you. */
+  /** Spin a model of the peak before the climb, with its real height. */
   private brief(): void {
-    this.screen = 'brief';
-    const w = this.world;
-    this.spin(w, this.current / this.last);
     this.brand(true);
-    this.back.hidden = false;
-    const g = w.gravity / 9.81;
-    this.caption.textContent = (this.daily ? 'Daily Summit #' + this.daily.number : w.chapter) + '\n' + w.world + '  /  ' + w.peak + '\n';
-    // Its own span: uppercase would turn "g" into "G".
-    const stats = document.createElement('span');
-    stats.className = 'unit';
-    stats.textContent = w.summitM.toLocaleString('en-GB') + ' m  ·  ' + (g < .1 ? g.toFixed(3) : g.toFixed(2)) + ' g  ·  ' + this.climate.label();
-    this.caption.append(stats);
-    this.story.textContent = this.daily ? 'The last pitch of ' + w.peak + '. Scored once a day.' :
-      this.current ? 'Carry on from ' + Math.round(this.metres()).toLocaleString('en-GB') + ' m.' : w.opening;
-    this.danger.replaceChildren(icon(w.danger.icon), document.createTextNode(w.danger.line));
-    this.hint.textContent = this.current ? 'Tap to carry on' : 'Tap to climb';
-  }
-
-  private beginClimb(): void {
-    this.iris.wipe(() => {
-      this.clear();
-      this.screen = 'climb';
-      this.briefing?.dispose();
-      this.briefing = undefined;
-      this.back.hidden = false;
-      this.caption.textContent = this.altitude();
-      this.hint.textContent = 'Tap a lit stone when the ring glows';
-      this.snapCamera = true;
-    });
+    this.briefing?.dispose();
+    this.briefing = new Turntable(this.world, this.current / this.last);
+    this.climbText = [this.caption.textContent ?? '', this.story.textContent ?? '', this.hint.textContent ?? ''];
+    this.caption.textContent = this.world.world + '  /  ' + this.world.peak + '\n' +
+      this.world.summitM.toLocaleString('en-GB') + ' m';
+    this.story.textContent = '';
+    this.hint.textContent='';
+    this.atlasButton.hidden=true;
+    this.dailyButton.hidden=true;
+    const event=this.world.hazards[0];
+    const risk=event.label??(event.kind==='gust'?'Wind gusts':'Black shadows');
+    const details=this.training?'Training  /  No penalties\nTap, hold, leap and recover':[
+      this.gravity+' G   ·   '+this.world.temperatureC+'°C   ·   '+this.difficulty,
+      risk+'   /   '+trips[this.world.id].shader.replaceAll('_',' '),
+      this.current?'Resume at '+Math.round(this.metres()).toLocaleString('en-GB')+' m':this.daily?'Daily summit · One score':Number(read('route2:'+this.world.id))>0 && Number(read('route2:'+this.world.id))<this.last?'Begin replaces the saved climb':'Rest every '+this.challenge?.rules.checkpointSteps+' rows'
+    ].join('\n');
+    this.ui.play('brief',details);
   }
 
   /** Today's Daily Summit: climb it, or see today's result if it's done. */
   private openDaily(): void {
     const today = new Daily(this.worlds);
-    if (!today.done) { this.enter(today.base, false, today); return; }
-    this.clear();
-    this.screen = 'result';
+    if (!today.done) {
+      this.enter(today.base, false, today);
+      return;
+    }
     this.daily = undefined;
     this.result = today;
-    this.spin(today.world, 1);
-    this.back.hidden = false;
+    this.briefing?.dispose();
+    this.briefing = new Turntable(today.world, 1);
+    this.brand(true);
+    this.dailyButton.hidden = true;
     this.shareButton.hidden = false;
     this.caption.textContent = 'Daily Summit #' + today.number + '  ✓\n' + today.world.peak;
     this.story.textContent = today.summary();
-    this.hint.textContent = 'Next summit in ' + Daily.nextIn();
+    this.hint.textContent = 'Next summit in ' + Daily.nextIn() + '  ·  Tap to go back';
   }
 
-  /** The passport; `launch` offers the flight to the next world. */
-  private openPassport(launch: boolean): void {
-    this.clear();
-    this.screen = 'passport';
-    this.back.hidden = false;
-    const next = Math.min(this.worlds.length - 1, this.index + 1);
-    const go = launch && this.index + 1 < this.worlds.length;
-    this.atlas.show(this.worlds, this.flags, this.stars, go ? next : this.frontier, go);
+  /** The logo above the caption, on the title screens only. */
+  private brand(on: boolean): void {
+    this.callsign.hidden=!on || !!this.daily || !!this.result || !this.level?.field;
+    this.atlasButton.hidden=!on || !!this.daily || !!this.result || !!this.preview;
+    this.logo.hidden = !on;
+    this.logo.removeAttribute('style'); // the atlas places it by hand
+    this.logo.parentElement?.classList.toggle('branded', on);
   }
 
-  private travelling = false;
-  private launch(): void {
-    this.clear();
-    this.screen = 'transit';
-    const to = this.worlds[this.index + 1];
-    this.transit ??= new Transit();
-    this.transit.begin(to);
-    this.travelling = true;
-    this.score.mode = 'flight';
-    this.score.play('launch');
-    this.caption.textContent = 'Rover  /  ' + this.world.world + '  →  ' + to.world;
-    this.hint.textContent = 'Tap to skip';
+  private endBriefing(): void {
+    this.ui.play('climb');
+    this.level?.field?.sign(this.callsign.value.trim().toUpperCase()||'PILOT 01');
+    this.brand(false);
+    this.dailyButton.hidden = true;
+    this.briefing?.dispose();
+    this.briefing = undefined;
+    [this.caption.textContent, this.story.textContent, this.hint.textContent] = this.climbText;
+    this.snapCamera = true;
+  }
+
+  private openAtlas(): void {
+    if(this.briefing) this.endBriefing();
+    this.ui.play('atlas');
+    this.destination=this.next;
+    this.caption.textContent=this.hint.textContent=this.story.textContent='';
+    this.card.hidden=true;
+    this.atlas.show(this.flags,this.next);
   }
 
   private arrive(): void {
-    this.travelling = false;
+    this.travelling=false;
     this.score.play('arrive');
-    this.iris.wipe(() => this.enter(this.index + 1, true));
+    this.enter(this.destination,true);
+    if(location.hash==='#atlas') history.replaceState(null,'',location.pathname+location.search);
   }
 
-  // ---------- Input ----------
+  private land(limb:number,heavy:boolean,gold:boolean){
+    const x=(i:number)=>this.toScreen(this.climber.rests(i)).x;
+    const contactX=limb<0 ? (x(0)+x(1))*.5 : x(limb);
+    this.score.contact(heavy,2*contactX/innerWidth-1);
+    if(!this.vivid) return;
+    const amount=heavy?12:gold?8:4;
+    if(limb<0){
+      this.chalk.puff(this.climber.rests(0),amount);
+      this.chalk.puff(this.climber.rests(1),amount);
+    }else this.chalk.puff(this.climber.rests(limb),amount);
+    this.climber.land(heavy?1:gold?.55:.36);
+    navigator.vibrate?.(heavy?22:gold?12:6);
+  }
 
-  private tap(x: number, y: number): void {
-    this.score.unlock();
-    if (this.iris.busy) return;
-    switch (this.screen) {
-      case 'menu': return;
-      case 'result': this.toMenu(); return;
-      case 'brief': this.beginClimb(); return;
-      case 'transit': if (this.transit?.skippable) this.arrive(); return;
-      case 'passport': {
-        const pick = this.atlas.hit(x, y);
-        if (pick === 'launch') this.launch();
-        else if (pick) this.iris.wipe(() => this.enter(pick.world, true));
+  private feedbackGrip(beat:boolean,heavy:boolean,limb=-1){
+    this.contact={limb,heavy,gold:beat};
+    if(!this.vivid) return;
+    this.hud.fire(beat?'gold':this.classic?'slip':'tap');
+    if(beat) this.target.burst();
+  }
+
+  private stride(swipe:boolean,timing=this.breath.value){
+    const {gap,row}=this.step;
+    const r=this.run;
+    if(this.training && (this.lesson===1 || this.lesson===3)) return;
+    if(this.encounter.force || this.encounter.active==='shadow' || this.braced) return;
+    if(gap && !swipe && !this.assisted && !r.flow) return;
+    const beat=timing>=.82;
+    const config=settings[this.difficulty];
+    if(gap && !this.training && !this.assisted && !r.flow && timing<config.leap){
+      if(this.difficulty==='Extreme') return this.fall('slip');
+      this.feedbackLeft=1;
+      this.feedback='Almost · Swipe again on cyan or gold';
+      this.score.play('miss');
+      return;
+    }
+    const scale=this.climate.cost*this.radiation.cost*config.cost*(this.line?routes[this.line].cost:1);
+    const risk=this.challenge?.attempt(beat,gap,this.training || r.flow ? 0:scale);
+    if(risk){
+      if(risk==='exhausted' && this.difficulty!=='Extreme'){
+        this.feedback='Rest a moment · Release to recover';
+        this.feedbackLeft=1;
         return;
       }
+      return this.fall(risk);
     }
-    this.climbTap(x, y);
+    r.move(beat);
+    if(this.training && gap) this.lesson=3;
+    this.target.hide();
+    this.story.textContent='';
+    this.grips=stance(this.route,row,this.offset);
+    if(row>=this.last-3){
+      const top=this.route.rows[this.last][0].index;
+      this.grips[0]=this.grips[1]=top;
+      this.grips[2]=this.route.rows[this.last-3][0].index;
+      this.grips[3]=this.route.rows[this.last-3][1].index;
+      this.current=this.last;
+    } else this.current=row;
+    this.reachDirty=true;
+    this.climber.stride(this.grips.map(i=>this.route.stones[i].pos),
+      gap?Math.min(1.75,.48/Math.sqrt(this.gravity)):
+      (beat?.27:.39)*(r.streak>=5 || r.flow?.82:1),gap,true);
+    for(;this.best<this.current;this.best++) this.daily?.move(this.best+1,beat);
+    this.climate.moved();
+    this.caption.textContent=this.altitude();
+    this.feedbackGrip(beat,gap);
+    this.score.groove(beat);
+    this.score.play(gap?'jump':beat?'perfect':'grab');
+    this.ring.steady();
   }
 
-  private climbTap(x: number, y: number): void {
+  private tap(x:number,y:number,swipe:boolean,press=this.breath.value): void {
+    const timing=Math.max(press,this.breath.value);
+    if(swipe && (this.falling || this.briefing || this.travelling || this.summitTime>=0)) return;
+    if(this.ui.screen!=='play') return;
+    this.hud.fire('tap');
+    this.score.unlock();
+    if(!this.atlas.canvas.hidden){
+      const selected=this.atlas.pick(x,y);
+      if(selected>=0) this.destination=selected;
+      this.atlas.hide();
+      this.ui.play('none');
+      this.transit ??= new Transit();
+      const destination=this.worlds[this.destination];
+      this.transit.begin(this.destination,destination.palette.rock[2]);
+      this.travelling=true;
+      this.score.mode='flight';
+      this.score.play('launch');
+      this.caption.textContent='SOLARIS   /   '+ destination.world;
+      this.hint.textContent='Tap to skip';
+      return;
+    }
+    if(this.travelling) {
+      if(this.transit?.skippable) this.arrive();
+      return;
+    }
+    if (this.result) {
+      this.showHome();
+      return;
+    }
+    if (this.briefing) {
+      return;
+    }
     if (this.summitTime >= 0) {
       if (this.summitTime < 1.8) return;
-      if (this.daily) { this.toMenu(); return; }
+      if (this.daily) { this.showHome(); return; }
+      if(this.practice) { this.enter(0); return; }
       if (++this.page < this.world.ending.length) this.tellStory();
-      else this.iris.wipe(() => this.openPassport(true));
+      else this.report();
       return;
     }
-    if (this.falling) {
-      // A rescue tap lands anywhere, on the breath.
-      if (this.falling.final || this.falling.caught || this.falling.since < .3) return;
-      if (this.breath.open) {
-        this.falling.caught = true;
+    if(this.falling){
+      if(!this.falling.final && !this.falling.caught){
+        this.falling.caught=true;
+        this.run.catches++;
         this.score.play('catch');
-        this.hint.textContent = 'Caught!';
-      } else {
-        this.target.miss();
-        this.hint.textContent = 'Wait for the breath  ·  then grab';
+        this.hint.textContent='Caught!';
+        if(!this.classic) this.climber.fallTo(this.stanceAt(this.falling.target),.16);
       }
       return;
     }
-    const a = this.challenge;
-    if (a.resting || this.current === this.last || this.climber.busy || this.reachDirty) return;
-    const move = this.pickAt(x, y);
-    const gust = this.event?.kind === 'gust' && this.event.active;
-    if (!move || (!this.breath.open && !gust)) {
+    if (this.challenge?.resting || this.current === this.last) return;
+    if(!this.classic && (this.climber.busy || this.reachDirty)){
+      this.run.queue(swipe,timing);
+      return;
+    }
+    if(this.climber.busy || this.reachDirty) return;
+    const a=this.challenge;
+    if(!this.classic) return this.stride(swipe,timing);
+    const move=this.pickAt(x,y);
+    if (!move || (!this.breath.open && !a?.gust)) {
       this.target.miss();
-      this.feedback = move ? 'Wait for the bright ring' : 'Tap a lit stone';
-      this.feedbackLeft = .8;
+      this.hud.fire('slip');
+      this.feedback=move?'Wait for the bright ring':this.nearStone(x,y)?'Out of reach':'Tap a lit stone';
+      this.feedbackLeft=.8;
       this.score.play('miss');
-      if (a.started && !a.brittle) {
-        a.energy = Math.max(1, a.energy - 3);
-        a.idle = 0;
+      if(a && a.started && !a.warning && !a.brittle) {
+        a.energy=Math.max(1,a.energy-3);
+        a.idle=0;
       }
       return;
     }
-    this.feedbackLeft = 0;
+    if(a?.warning && !a.gust) return;
+    this.feedbackLeft=0;
     this.target.hide();
     this.advance(move);
   }
@@ -478,413 +758,431 @@ export class Game {
   /** Screen position of a point, in CSS pixels, into `tmp`. */
   private toScreen(p: THREE.Vector3): THREE.Vector3 {
     this.tmp.copy(p).project(this.camera);
-    return this.tmp.set((1 + this.tmp.x) * innerWidth / 2, (1 - this.tmp.y) * innerHeight / 2, 0);
+    return this.tmp.set((1+this.tmp.x)*innerWidth/2,(1-this.tmp.y)*innerHeight/2,0);
   }
 
   private get tapRadius(): number {
-    return 1.15 * Math.max(29, Math.min(41, innerWidth * .087));
+    return 1.15*holdRadius(innerWidth);
   }
 
-  /** The move meant by a tap: the nearest stone in reach under the finger. */
+  /** The move meant by a tap: the nearest stone in reach under the finger, and the limb for it. */
   private pickAt(x: number, y: number): Move | undefined {
-    let best: Move | undefined, distance = this.tapRadius;
+    let best: Stone | undefined, distance = this.tapRadius;
     for (const m of this.reach.moves) {
-      if (this.hidden(m)) continue;
       const p = this.toScreen(m.stone.pos);
       const d = Math.hypot(p.x - x, p.y - y);
-      if (d < distance) { distance = d; best = m; }
+      if (d < distance) { distance = d; best = m.stone; }
     }
-    return best;
+    if (best === this.suggested?.stone) return this.suggested;
+    return best && this.reach.pick(best, this.climber.center);
   }
 
-  /** In a dust storm, only the suggested stone can be seen. */
-  private hidden(m: Move): boolean {
-    return this.event?.kind === 'dust' && this.event.alert && m.stone !== this.suggested?.stone;
-  }
-
-  // ---------- The climb ----------
-
-  private metres(row = this.current): number {
-    return this.world.summitM * row / this.last;
-  }
-
-  /** Altitude and, on the line below, the temperature (and wind chill). */
-  private altitude(): string {
-    return Math.round(this.metres()).toLocaleString('en-GB') + ' / ' + this.world.summitM.toLocaleString('en-GB') + ' m\n' + this.climate.label();
-  }
-
-  private stanceAt(row: number): THREE.Vector3[] {
-    return stance(this.route, row).map(i => this.route.stones[i].pos);
-  }
-
-  /** Stand relaxed with the boots on a row. */
-  private setStance(row: number): void {
-    this.grips = stance(this.route, row);
-    this.lead = 0;
-    this.climber.setStance(this.grips.map(i => this.route.stones[i].pos));
-    this.reachDirty = true;
-  }
-
-  private get handsX(): number {
-    const s = this.route.stones;
-    return (s[this.grips[0]].pos.x + s[this.grips[1]].pos.x) / 2;
-  }
-
-  /** Which side of the line a stone is on: -1 left, 1 right. */
-  private lane(stone: Stone): number {
-    return stone.pos.x < this.route.spine[Math.min(stone.row, this.last - 1)] ? -1 : 1;
-  }
-
-  /** About to be dangerous: on the side the lava will burst, or over the vent. */
-  private readonly risky = (s: Stone): boolean => {
-    const e = this.event;
-    if (!e?.alert) return s.kind === 'brittle';
-    if (e.kind === 'lava') return this.lane(s) === e.target;
-    if (e.kind === 'geyser') return s.index === e.target;
-    return s.kind === 'brittle';
-  };
-
-  /** Recompute the stones in reach, the suggested one and the rings. */
-  private updateReach(): void {
-    const every = this.world.hazard.checkpointSteps;
-    this.reach.update(this.current, this.handsX, Math.min(this.last, this.current - this.current % every + every), this.broken);
-    this.suggested = this.reach.suggest(this.handsX, this.risky);
-    let n = 0;
-    for (const m of this.reach.moves) {
-      if (m.stone === this.suggested?.stone || this.hidden(m)) continue;
-      this.ringStones[n] = m.stone;
-      this.ringFeet[n] = false;
-      this.ringLeap[n] = m.leap;
-      n++;
+  /** Whether a tap landed on a stone, in reach or not. */
+  private nearStone(x: number, y: number): boolean {
+    const {rows} = this.route;
+    const low = this.route.stones[this.grips[LF]].row;
+    for (let r = Math.max(0, low - 3); r < Math.min(rows.length, low + 12); r++) for (const s of rows[r]) {
+      const p = this.toScreen(s.pos);
+      if (Math.hypot(p.x - x, p.y - y) < this.tapRadius && !this.broken(s.index)) return true;
     }
-    this.level.stones.mark(this.ringStones, this.ringFeet, this.ringLeap, n);
+    return false;
+  }
+
+  private tellStory(): void {
+    if(this.daily){
+      this.story.textContent=this.daily.summary();
+      this.hint.textContent='Tap to return to the expedition';
+      this.shareButton.hidden=false;
+      return;
+    }
+    if(this.practice){
+      this.story.textContent='Practice complete. Your expedition is still where you left it.';
+      this.hint.textContent='Tap to practise again';
+      return;
+    }
+    this.story.textContent=this.world.ending[this.page];
+    const more = this.page+1 < this.world.ending.length;
+    this.hint.textContent=more ? 'Tap to continue' : 'Tap for expedition report';
+    if(this.vivid) this.story.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],600);
   }
 
   /**
-   * Climb to a stone: the hands take it and the boots follow. Small, slick or
-   * far stones cost more; ice, numb hands, rain and sweaty slopers hold only
-   * with gold timing; a leap must be gold; in near-zero gravity, so must a long reach.
+   * Move one limb to a stone. Small, slick or far stones cost more; ice, numb
+   * hands and sweaty slopers hold only with gold timing; a dyno must be gold.
    */
-  private advance(move: Move, beat = this.breath.onBreath): void {
+  private advance(move: Move, beat=this.breath.onBreath): void {
     this.story.textContent = '';
-    const {stone, rows, leap} = move;
-    const c = this.climate, e = this.event, a = this.challenge;
-    if (e?.kind === 'gust' && e.active) { this.fall('gust'); return; }
-    if (e?.active && e.kind === 'lava' && this.lane(stone) === e.target) { this.fall('burn'); return; }
-    if (e?.active && e.kind === 'geyser' && stone.index === e.target) { this.fall('geyser'); return; }
-    const risk = a.attempt(beat, rows, leap, GRIP[stone.kind] * c.cost * this.radiation.cost);
-    if (risk) { this.fall(risk); return; }
-    if (leap && !beat) { this.fall('slip'); return; }
-    if (this.world.gravity < .5 && rows > 1 && !beat) { this.fall('launch'); return; }
-    const wet = e?.kind === 'rain' && e.active;
-    const slick = stone.kind === 'ice' || wet || c.numb || (stone.kind === 'sloper' && c.temperature > 15);
-    if (slick && !beat) {
-      this.climber.reach(this.lane(stone) < 0 ? 0 : 1, stone.pos, 'slip', .55);
+    this.hint.textContent = '';
+    const {limb, stone, dyno} = move;
+    const hand = limb < 2;
+    const from = this.route.stones[this.grips[limb]].pos;
+    const distance = from.distanceTo(stone.pos);
+    const c = this.climate;
+    const scale = (hand ? HAND : BOOT)[stone.kind] * (1 + .6*Math.max(0, move.stretch - .7)) * c.cost * this.radiation.cost;
+    const risk=this.challenge?.attempt(beat,dyno,scale);
+    if(risk) { this.fall(risk); return; }
+    if(dyno && !beat) { this.fall('slip'); return; }
+    const slick = stone.kind==='ice' || (hand && (c.numb || (stone.kind==='sloper' && c.temperature>15)));
+    if(slick && !beat) {
+      this.climber.reach(limb, stone.pos, 'slip', .55);
       this.score.groove(false);
       this.score.play('miss');
-      this.feedback = wet ? 'Wet stone  ·  Grip it on gold' : stone.kind === 'ice' ? 'Ice  ·  Grip it on gold' :
-        c.numb ? (c.stress < 0 ? 'Numb hands  ·  Grip on gold' : 'Suit overheating  ·  Grip on gold') : 'Wet sloper  ·  Grip it on gold';
+      this.feedback = stone.kind==='ice' ? 'Ice  ·  Grip it on gold' : c.numb ? (c.stress<0 ? 'Numb hands  ·  Grip on gold' : 'Suit overheating  ·  Grip on gold') : 'Wet sloper  ·  Grip it on gold';
       this.feedbackLeft = 1.6;
       this.cleanRow = false;
       return;
     }
-    const from = this.route.stones[this.grips[this.lead]].pos;
-    // The other hand and the boots keep off broken stones and an erupting vent.
-    const vent = e?.kind === 'geyser' && e.alert ? e.target : -1;
-    this.grips = body(this.route, stone, i => i === vent || this.broken(i));
-    this.lead = this.grips[0] === stone.index ? 0 : 1;
+    this.grips[limb] = stone.index;
     this.reachDirty = true;
-    this.current = stone.kind === 'summit' ? this.last : Math.max(0, stone.row - HANDS_ABOVE);
+    this.current = stone.kind==='summit' ? this.last :
+      Math.min(this.route.stones[this.grips[LF]].row, this.route.stones[this.grips[RF]].row);
     if (!beat) this.cleanRow = false;
     if (this.current > this.best) {
-      for (; this.best < this.current; this.best++) this.daily?.move(this.best + 1, this.cleanRow);
+      for (; this.best < this.current; this.best++) this.daily?.move(this.best+1, this.cleanRow);
       this.cleanRow = true;
     }
     c.moved();
-    this.caption.textContent = this.altitude();
+    this.caption.textContent=this.altitude();
+    this.feedbackGrip(beat,dyno,limb);
     this.score.groove(beat);
-    this.score.play(leap ? 'jump' : beat ? 'perfect' : 'grab');
-    // Timed gold leaps restore enough energy for another move.
-    if (leap) a.energy = Math.min(100, a.energy + 8);
-    const flight = .8 * Math.sqrt(2 * from.distanceTo(stone.pos) / this.world.gravity);
-    const seconds = leap ? THREE.MathUtils.clamp(flight, .4, 2.6) : (beat ? .42 : .5) + (rows > 1 ? .12 : 0);
-    this.climber.climb(this.grips.map(i => this.route.stones[i].pos), this.lead, leap ? 'leap' : 'reach', seconds);
-    if (a.moves === 1 && this.index === 0 && !this.daily) { this.feedback = 'Gold ring  ·  perfect timing, less effort'; this.feedbackLeft = 3; }
+    this.run.move(beat);
+    this.score.play(dyno?'jump':beat?'perfect':'grab');
+    const flight = .8 * Math.sqrt(2 * distance / this.world.gravity);
+    // Timed gold dynos restore enough energy for another reach.
+    if (dyno && beat && this.challenge) this.challenge.energy=Math.min(100,this.challenge.energy+8);
+    const seconds = dyno ? THREE.MathUtils.clamp(flight, .35, 2.5) : (beat ? .30 : .40) + (hand ? 0 : .04);
+    this.climber.reach(limb, stone.pos, dyno ? 'leap' : 'reach', seconds);
+    if (this.challenge?.moves === 1) { this.feedback = 'High stones take a hand  ·  low ones a boot'; this.feedbackLeft = 3.5; }
     this.ring.steady();
   }
 
-  /** Rows the body slides per second in a fall: slow in low gravity. */
-  private get slide(): number {
-    return THREE.MathUtils.clamp(7 * Math.sqrt(this.world.gravity / 9.81), .55, 7);
+  private stanceAt(row: number): THREE.Vector3[] {
+    return stance(this.route, row,this.offset).map(i => this.route.stones[i].pos);
   }
 
-  private fall(reason: Risk): void {
-    const a = this.challenge;
+  private fall(reason: Risk) {
+    this.contact=undefined;
+    if(this.vivid) navigator.vibrate?.([10,40,10]);
+    const a=this.challenge!;
+    this.run.take();
+    this.run.move(false);
+    this.run.flow=0;
     this.target.hide();
-    this.climber.gripping = false;
-    this.feedbackLeft = 0;
+    this.climber.gripping=false;
+    this.feedbackLeft=0;
+    this.encounter=new Encounter(this.classic?[]:this.world.hazards);
     a.falls++;
-    this.daily?.fall(this.current + 1);
-    if (reason === 'crumble') for (const i of this.grips) if (this.route.stones[i].kind === 'brittle') this.level.stones.crack(i, 1);
-    const checkpoint = a.checkpoint;
-    // Exhaustion and dawn take you back to the ledge; anything else, grab the wall on the way down.
-    const final = reason === 'exhausted' || reason === 'sun' || this.current <= checkpoint;
-    this.falling = {row: this.current, checkpoint, caught: false, final, reason, since: 0};
+    this.daily?.fall(this.current+1);
+    const checkpoint=a.checkpoint;
+    let target=Math.max(checkpoint,this.current-2);
+    if(reason==='crumble') for (const i of this.grips) if (this.route.stones[i].kind==='brittle') this.level.stones.crack(i,1);
+    const final=(this.classic && (reason==='exhausted' || target===checkpoint));
+    if(final) target=checkpoint;
+    this.falling={target,checkpoint,caught:false,final,reason};
+    this.hud.fire('slip');
     this.score.play('fall');
-    if (reason === 'crumble') this.score.play('break');
-    const why: Record<Risk, string> = {
-      gust: 'Blown off', crumble: 'Stone crumbled', exhausted: 'Exhausted', slip: 'Leap missed', burn: 'Lava',
-      geyser: 'Geyser', sun: 'Caught by the dawn', launch: 'Pushed too hard',
-    };
-    this.hint.textContent = why[reason] + '  ·  ' + (final ? 'Back to the ledge' : 'Tap on the breath to grab');
-    this.reachDirty = true;
-    if (final) this.climber.fallTo(this.stanceAt(checkpoint), .85);
-    else this.climber.fallTo(this.stanceAt(this.current - 1), 1 / this.slide + .25, 'drop');
+    if(reason==='crumble') this.score.play('break');
+    this.hint.textContent=final ? (reason==='exhausted'?'Exhausted  ·  Returning':'Back to ledge') : 'Falling  ·  Tap to catch!';
+    if(reason==='slip') this.hint.textContent='Dyno missed  ·  '+this.hint.textContent;
+    this.reachDirty=true;
+    this.climber.fallTo(this.stanceAt(target),final?.85:this.classic?a.rules.recoverySec:catchSeconds(a.rules.recoverySec,this.gravity)*settings[this.difficulty].catch);
   }
 
-  /** One row of the slide is done: hold on, keep sliding, or land on the ledge. */
-  private finishDrop(): void {
-    const f = this.falling!;
-    if (!f.final) {
-      f.row--; // one row further down
-      if (!f.caught && f.row > f.checkpoint) {
-        this.climber.fallTo(this.stanceAt(f.row - 1), 1 / this.slide, 'drop');
-        return;
-      }
+  private finishDrop() {
+    const f=this.falling!;
+    if(this.training && this.lesson===4){
+      if(!f.caught){ this.climber.fallTo(this.stanceAt(f.target),1.4);return; }
+      this.falling=undefined;
+      this.ui.training();
+      return;
     }
-    this.current = f.final ? f.checkpoint : Math.max(f.row, f.checkpoint);
-    this.challenge.recover(this.current);
-    this.falling = undefined;
+    if(!f.final && !f.caught) {
+      f.final=true;
+      f.target=f.checkpoint;
+      this.hint.textContent='Missed  ·  Returning to ledge';
+      this.climber.fallTo(this.stanceAt(f.target),.85);
+      return;
+    }
+    this.current=f.target;
+    this.challenge!.recover(this.current,f.caught);
+    this.falling=undefined;
     this.setStance(this.current);
-    if (this.event?.kind === 'sunline') this.event.place(this.current);
-    else if (this.event) this.event.clock = 0;
+    if(f.caught) this.land(-1,true,false);
     this.climate.at(this.metres());
-    this.caption.textContent = this.altitude();
-    this.hint.textContent = f.caught ? 'Caught  ·  Climb on' : 'Back at the ledge';
-    this.snapCamera = true;
-    this.saved = -1;
+    this.caption.textContent=this.altitude();
+    this.snapCamera=true;
+    this.saved=-1;
     this.save();
   }
 
-  /** The world's timed danger, the stamina and stones, climate and radiation. */
-  private hazards(dt: number): void {
-    const a = this.challenge;
-    if (this.summitTime >= 0) return;
-    if (this.falling) {
-      this.falling.since += dt;
-      if (!this.climber.busy) this.finishDrop();
+  private hazards(dt:number) {
+    const a=this.challenge;
+    if(!a || this.summitTime>=0) return;
+    if(this.falling){
+      if(!this.climber.busy) this.finishDrop();
       return;
     }
-    const busy = this.climber.busy;
-    if (!busy && this.current !== a.step) {
+    const busy=this.climber.busy;
+    if(!busy && this.current!==a.step){
       a.land(this.current);
-      if (a.resting) { this.target.hide(); this.score.play('rest'); }
+      if(a.resting) {
+        this.target.hide();
+        this.score.play('rest');
+        if(!this.classic && (this.encounter.warning || this.encounter.active))
+          this.encounter=new Encounter(this.world.hazards);
+      }
     }
-    // A hand on a crumbling stone starts its clock; it shakes as it gives.
-    const s = this.route.stones;
-    const brittle = s[this.grips[0]].kind === 'brittle' || s[this.grips[1]].kind === 'brittle';
+    // A limb on a crumbling stone starts its clock; it shakes as it gives.
+    let brittle=false;
+    for (const i of this.grips) if (this.route.stones[i].kind==='brittle') brittle=true;
+    if(!this.classic) brittle=false;
     if (brittle && !a.brittle) this.score.play('break');
-    a.brittle = brittle;
-    if (this.current === this.last) return;
-    const rested = a.resting;
-    const risk = a.tick(dt, busy);
-    if (rested && !a.resting) { this.saved = -1; this.score.play('catch'); }
-    if (risk) { this.fall(risk); return; }
-
-    // The world's own danger.
-    const e = this.event;
-    if (e) {
-      const on = a.started && !a.resting && (e.kind === 'sunline' || !a.brittle);
-      const edge = e.update(dt, this.metres(), on, this.current);
-      if (edge === 'caught') { this.fall('sun'); return; }
-      if (edge === 'warn') {
-        if (e.kind === 'lava') e.target = Math.random() < .7 ? this.lane(s[this.grips[this.lead]]) : -this.lane(s[this.grips[this.lead]]);
-        if (e.kind === 'geyser') {
-          // Usually the stone in your hand, sometimes one you might reach for. Never a ledge.
-          const options = this.reach.moves.filter(m => m.stone.kind !== 'ledge' && m.stone.kind !== 'summit');
-          const held = s[this.grips[this.lead]];
-          e.target = (Math.random() < .6 && held.kind !== 'ledge') || !options.length ? held.index : options[Math.floor(Math.random() * options.length)].stone.index;
-        }
-        this.score.play(e.kind === 'gust' || e.kind === 'dust' ? 'wind' : 'flare');
-        this.reachDirty = true; // re-suggest around the danger once the body is still
+    a.brittle=brittle;
+    if(this.current===this.last) return;
+    const warned=a.warning;
+    const rested=a.resting;
+    if(this.training && !busy && !a.resting){
+      if(this.current===12 && this.lesson===0) this.lesson=1;
+      if(this.lesson===1){
+        this.holdTime=this.braced?this.holdTime+dt:0;
+        if(this.holdTime>=1.1){ this.lesson=2;this.reachDirty=true;this.score.play('catch'); }
+      }else if(this.lesson===3){
+        this.lesson=4;
+        this.fall('slip');
+        a.falls=0;
+        this.hint.textContent='Practice fall · Tap anywhere to catch';
+        return;
       }
-      if (edge === 'start') {
-        if (e.kind === 'lava' && this.lane(s[this.grips[this.lead]]) === e.target) { this.fall('burn'); return; }
-        if (e.kind === 'geyser' && (this.grips[0] === e.target || this.grips[1] === e.target)) { this.fall('geyser'); return; }
-        if (e.kind === 'lava' || e.kind === 'geyser') this.score.play('break');
-      }
-      if (!e.alert && this.dust > 0 && e.kind === 'dust' && !busy) this.reachDirty = true; // the storm clears
     }
-
+    if(!this.classic && !a.resting && !this.training && !this.guided){
+      const e=this.encounter, warned=e.warning;
+      if(this.braced || !e.force) this.run.grace=Math.max(this.run.grace,settings[this.difficulty].grace);
+      if(a.started && e.tick(dt,this.braced || this.assisted || this.run.flow>0 || this.run.grace>0)) return this.fall('gust');
+      if(!warned && e.warning) this.score.warn(e.event.kind);
+      if(this.braced && !this.run.flow){
+        a.energy=Math.max(0,a.energy-dt*(e.force?6+12*this.current/this.last:4));
+        if(!a.energy && this.difficulty==='Extreme') return this.fall('exhausted');
+      }
+    }
+    if(!busy && !this.braced && !this.classic && !a.resting && a.idle>.32){
+      a.energy=Math.min(100,a.energy+dt*14);
+    }
+    const risk=a.tick(dt,busy || this.braced);
+    if(rested && !a.resting) {
+      this.discovery='';
+      this.saved=-1;
+      this.score.play('catch');
+    }
+    if(risk) { this.fall(risk); return; }
+    if(!warned && a.warning) this.score.play('wind');
     // Radiation: background dose, and solar flares to sit out braced or on a ledge.
-    const rad = this.radiation, alerted = rad.warning, over = rad.over;
+    const rad=this.radiation, alerted=rad.warning, over=rad.over;
     rad.update(dt, this.metres(), a.started, busy, a.resting);
-    if (!alerted && rad.warning) this.score.play('flare');
-    if (!over && rad.over) { this.feedback = 'Dose limit  ·  Moves cost more'; this.feedbackLeft = 3.2; }
-    const gusty = e?.kind === 'gust' && e.alert;
-    this.climber.gripping = (gusty || rad.warning || rad.flaring) && !busy;
+    if(!alerted && rad.warning) this.score.play('flare');
+    if(!over && rad.over) { this.feedback='Dose limit  ·  Moves cost more'; this.feedbackLeft=3.2; }
+    this.climber.gripping=this.braced || (a.warning || rad.warning || rad.flaring) && !busy;
     // Weather where the climber is: gusts add wind chill; the suit soaks up cold or heat.
-    const w = this.world.weather;
-    const c = this.climate;
-    const t = Math.round(c.temperature), f = Math.round(c.feels);
-    if (c.at(this.metres(), gusty ? (e!.active ? 1 : .4) * (w.gustKmh - w.windKmh) : 0)) {
-      this.feedback = c.current.name;
-      this.feedbackLeft = 3.2;
+    const w=this.world.weather;
+    const gust=this.encounter.force ? (.4+.6*this.current/this.last)*(w.gustKmh-w.windKmh) : a.gust ? w.gustKmh-w.windKmh : a.warning ? .4*(w.gustKmh-w.windKmh) : 0;
+    const c=this.climate;
+    const t=Math.round(c.temperature), f=Math.round(c.feels);
+    if (c.at(this.metres(), gust)) {
+      this.feedback=c.current.name;
+      this.feedbackLeft=3.2;
     }
-    if ((t !== Math.round(c.temperature) || f !== Math.round(c.feels)) && !busy) this.caption.textContent = this.altitude();
+    if ((t!==Math.round(c.temperature) || f!==Math.round(c.feels)) && !busy) this.caption.textContent=this.altitude();
     c.update(dt, a.resting);
-    if (a.brittle) for (const i of this.grips) if (s[i].kind === 'brittle') this.level.stones.crack(i, a.crack / a.breakSec);
-    this.feedbackLeft = Math.max(0, this.feedbackLeft - dt);
-    if (busy) return;
-    const msg = this.message();
-    if (this.hint.textContent !== msg) this.hint.textContent = msg;
-  }
-
-  /** The one line of text during a climb, most urgent first. */
-  private message(): string {
-    const a = this.challenge, e = this.event, rad = this.radiation, c = this.climate;
-    if (rad.warning && !a.brittle) return 'Solar flare in ' + rad.countdown + 's  ·  Hold still';
-    if (rad.flaring && !a.brittle) return a.resting ? 'Solar flare  ·  Sheltered' : 'Solar flare  ·  Hold still';
-    if (a.resting || a.brittle) return a.message();
-    if (e?.alert) {
-      const now = e.active;
-      switch (e.kind) {
-        case 'gust': return now ? 'Gust  ·  Hold still' : 'Wind rising  ·  Get set';
-        case 'dust': return 'Dust storm  ·  Follow the circle';
-        case 'lava': return now ? 'Lava!' : 'Lava ' + (e.target < 0 ? 'left' : 'right') + '  ·  Move across';
-        case 'rain': return now ? 'Methane rain  ·  Grip on gold' : 'Rain coming';
-        case 'geyser': return now ? 'Geyser!' : 'Vent shaking  ·  Climb off it';
-      }
-    }
-    if (e?.kind === 'sunline' && e.lead(this.current) < 3) return 'Dawn below  ·  Keep climbing';
-    if (this.feedbackLeft > 0) return this.feedback;
-    if (!a.started) return 'Tap a lit stone when the ring glows';
-    if (c.numb) return c.stress < 0 ? 'Hands numb  ·  Keep moving' : 'Suit overheating  ·  Reach the ledge';
-    return a.message();
-  }
-
-  /** The danger icon over the ring: 2 here now, 1 coming. */
-  private alarm(): [Icon | null, number] {
-    const a = this.challenge, e = this.event, rad = this.radiation;
-    if (this.falling) return [this.world.danger.icon === 'fall' ? 'fall' : null, 2];
-    if (rad.flaring || rad.warning) return ['flare', rad.flaring ? 2 : 1];
-    if (e?.alert) return [this.world.danger.icon, e.active ? 2 : 1];
-    if (e?.kind === 'sunline' && e.lead(this.current) < 3) return ['sun', e.lead(this.current) < 1.5 ? 2 : 1];
-    if (a.brittle) return ['crack', 2];
-    if (this.climate.numb) return [this.climate.stress < 0 ? 'frost' : 'heat', 1];
-    if (this.world.danger.icon === 'dark') return ['dark', 0];
-    return [null, 0];
-  }
-
-  private tellStory(): void {
-    if (this.daily) {
-      this.story.textContent = this.daily.summary();
-      this.hint.textContent = 'Tap to return';
-      this.shareButton.hidden = false;
+    if(!this.classic){
+      const e=this.encounter;
+      this.feedbackLeft=Math.max(0,this.feedbackLeft-dt);
+      const guide=this.training && this.lesson===1 ? (this.braced?'Keep holding…':'Hold anywhere to brace against wind'):
+        this.training && this.lesson===2 ? 'Release, then swipe up to leap':
+        this.guided ? (this.current<5?'Tap anywhere to climb':'Tap on gold for a faster, cheaper move'):'';
+      const msg=a.resting?(this.discovery || a.message()):guide || [e.message,rad.warning?'Solar flare · Hold still':''].filter(Boolean).join(' · ') || (
+        rad.flaring?'Solar flare · Shelter':this.braced?'Braced':this.feedbackLeft>0 && this.feedback.startsWith('Almost')?this.feedback:
+        a.energy<12?'Release to restore stamina':this.step.gap?(this.assisted||this.run.flow?'Tap to leap':this.difficulty==='Extreme'?'Swipe up on gold':this.difficulty==='Relaxed'?'Swipe up to leap':'Swipe up on cyan or gold'):
+        a.energy<26?'Low stamina · Pause to recover':hint);
+      if(this.hint.textContent!==msg) this.hint.textContent=msg;
       return;
     }
-    this.story.textContent = this.world.ending[this.page];
-    const more = this.page + 1 < this.world.ending.length;
-    this.hint.textContent = more ? 'Tap to continue' : this.index + 1 < this.worlds.length ? 'Tap for the passport' : 'Tap to close the passport';
+    if (busy && !a.warning) return;
+    if(a.brittle) for (const i of this.grips) if (this.route.stones[i].kind==='brittle') this.level.stones.crack(i,a.crack/a.breakSec);
+    this.feedbackLeft=Math.max(0,this.feedbackLeft-dt);
+    const urgent=a.warning || a.resting || (a.started && a.brittle);
+    const cold=c.numb ? (c.stress<0 ? 'Hands numb  ·  Keep moving' : 'Suit overheating  ·  Keep moving') : '';
+    const flare=rad.warning ? 'Solar flare in '+rad.countdown+'s  ·  Hold still' :
+      rad.flaring ? (a.resting ? 'Solar flare  ·  Sheltered' : 'Solar flare  ·  Hold still') : '';
+    const msg=flare && !a.brittle ? flare : urgent ? a.message() : this.feedbackLeft>0 ? this.feedback :
+      !a.started ? 'Tap a lit stone when the ring glows' : cold || a.message();
+    if(this.hint.textContent!==msg) this.hint.textContent=msg;
   }
-
-  private summit(): void {
-    this.summitTime = 0;
-    this.daily?.finish(this.world.summitM);
-    this.score.play('summit');
-    this.story.textContent = this.hint.textContent = '';
-    this.back.hidden = true;
-    this.tape.hide();
-    this.caption.textContent = this.world.peak + '  /  ' + this.world.summitM.toLocaleString('en-GB') + ' m';
-    // Past the dose budget, the summit is worth two stars at most.
-    const stars = Math.min(this.challenge.stars, this.radiation.over ? 2 : 3);
-    this.caption.textContent += '\n' + '★'.repeat(stars) + '☆'.repeat(3 - stars);
-    if (this.world.radiation) {
-      // Its own span: uppercase would turn µSv and mSv into "MSV".
-      const dose = document.createElement('span');
-      dose.className = 'unit';
-      dose.textContent = '  ·  ' + this.radiation.label();
-      this.caption.append(dose);
-    }
-    if (!this.daily) {
-      const id = this.world.id;
-      this.flags.add(id);
-      this.stars.set(id, Math.max(stars, this.stars.get(id) ?? 0));
-      store(KEY.flag + id, '1');
-      store(KEY.stars + id, String(this.stars.get(id)));
-      store(KEY.route + id, '0');
-      if (this.index + 1 < this.worlds.length) store('solaris:active', this.worlds[this.index + 1].id);
-    }
-    this.ring.object.visible = false;
-    this.ring.steady();
-  }
-
-  // ---------- Frame ----------
 
   private resize(): void {
-    const w = window.innerWidth, h = window.innerHeight;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
     this.camera.aspect = w / h;
-    this.camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(25)) * Math.max(1, .46 / this.camera.aspect)));
+    this.camera.fov = THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(25)) * Math.max(1,.46/this.camera.aspect)));
     this.camera.updateProjectionMatrix();
+    this.target.resize(this.camera);
     this.pixel.resize(w, h);
+    this.hud.resize(w/this.pixel.renderer.domElement.width);
   }
 
   private frame(): void {
-    const dt = Math.min(this.clock.getDelta(), 0.1);
-    if (this.screen === 'passport') return;
-    if (this.screen === 'transit' && this.transit) {
-      if (this.travelling && this.transit.update(dt, this.camera.aspect)) this.arrive();
-      this.pixel.render(this.transit.scene, this.transit.camera);
+    const elapsed=this.clock.getDelta();
+    const dt = Math.min(elapsed, 0.1);
+    if(this.ui.screen!=='play'){
+      if(this.paused || this.ui.screen==='fork' || this.ui.screen==='report' || this.ui.screen==='training') return;
+      const film=this.ui.screen==='intro';
+      this.launch.update(dt,this.camera.aspect,film?this.ui.intro:-1,this.vivid);
+      this.pixel.render(this.launch.scene,this.launch.camera);
+      if(film) this.ui.advance(dt);
       return;
     }
-    if (this.screen !== 'climb') {
-      if (!this.briefing) return;
-      this.briefing.update(dt, this.camera);
+    const menu=!!this.briefing || this.travelling || !this.atlas.canvas.hidden;
+    const summit=!menu && this.summitTime>=0;
+    const showTitle=summit && this.summitTime<1.8;
+    if(this.summitTitle.hidden===showTitle) this.summitTitle.hidden=!showTitle;
+    this.caption.classList.toggle('summit',summit);
+    this.hud.update(dt,this.vivid,!menu && !summit,1);
+    this.target.tick(dt,this.vivid);
+    if(!this.atlas.canvas.hidden){
+      this.atlas.update(dt,this.vivid);
+      this.pixel.menu(this.atlas.background,this.camera.aspect,dt,this.vivid);
+      return;
+    }
+    if(this.travelling && this.transit){
+      if(this.transit.update(dt,this.camera.aspect)) this.arrive();
+      else this.pixel.render(this.transit.scene,this.transit.camera);
+      return;
+    }
+    if (this.briefing) {
+      this.briefing.update(this.vivid?dt:0, this.camera);
       this.pixel.render(this.briefing.scene, this.briefing.camera);
       return;
     }
+    this.time+=dt;
+    this.pixel.arrival=this.vivid?Math.max(0,1-this.time/.85):0;
+    this.pixel.finale=this.vivid?this.reveal:0;
+    const fatigue=1-(this.challenge?.energy??100)/100;
+    const stress=Math.min(1,.86*fatigue+.32*Math.abs(this.climate.stress)+.18*this.radiation.load+
+      (this.encounter.warning || this.encounter.active ? .35:0));
+    this.strain+=(stress-this.strain)*(1-Math.exp(-dt*4));
+    this.score.strain=this.strain;
+    this.climber.react(this.vivid?this.strain:0,this.vivid?this.climate.stress:0,this.vivid?this.radiation.load:0);
     this.breath.update(dt, this.score.pulse()); // the breath rides the music's beat
+    this.climber.expressive=this.vivid;
+    this.climber.slowDrop=this.vivid && !!this.falling && !this.falling.final && !this.falling.caught;
     this.climber.update(dt, this.breath.value);
-    const a = this.challenge;
-    if (a.resting) this.climber.rest(this.breath.value);
-    if (!this.climber.busy && !this.falling && this.reachDirty) {
+    if(this.vivid) this.chalk.update(dt,this.gravity);
+    else if(this.chalk.object.visible) this.chalk.reset();
+    if(this.contact && !this.climber.busy){
+      const {limb,heavy,gold}=this.contact;
+      this.contact=undefined;
+      this.land(limb,heavy,gold);
+    }
+    if(this.challenge?.resting) this.climber.rest(this.breath.value);
+    if(!this.climber.busy && !this.falling && this.reachDirty) {
       this.updateReach();
-      this.reachDirty = false;
+      this.reachDirty=false;
+    }
+
+    if(this.summitTime<0){
+      this.run.tick(dt);
+      this.run.assisted ||= this.assisted;
+      this.ui.badge([this.line,this.run.badge].filter(Boolean).join(' · '));
+      this.score.flow=this.run.streak>=3 || this.run.flow>0;
     }
     this.hazards(dt);
-    if (this.daily && a.started && this.summitTime < 0) this.daily.time += dt;
-    if (!this.climber.busy && !this.falling) this.save();
+    const audioDanger=this.encounter.warning || !!this.encounter.active || this.radiation.warning ||
+      this.radiation.flaring || !!this.challenge?.warning || !!this.falling;
+    this.score.mix(this.current/this.last,this.current<this.last && audioDanger,!!this.challenge?.resting);
+    if(this.ui.screen!=='play') return;
+    if (!this.climber.busy && !this.falling){
+      this.save();
+      if(this.checkpointChoice()) return;
+    }
+    if(this.run.queued && !this.climber.busy && !this.falling && !this.reachDirty){
+      const q=this.run.take()!;
+      if(!this.challenge?.resting && this.current<this.last) this.stride(q.swipe,q.timing);
+    }
+    if (this.daily && this.challenge?.started && this.summitTime < 0) this.daily.time += dt;
     const last = this.last;
-    if (this.summitTime < 0 && this.current === last && !this.climber.busy) this.summit();
+    if (this.summitTime < 0 && this.current === last && !this.climber.busy) {
+      this.summitTime = 0;
+      this.daily?.finish(this.world.summitM);
+      this.ui.play('none');
+      this.score.play('summit');
+      this.hud.fire('summit');
+      this.story.textContent='';
+      this.hint.textContent='';
+      this.caption.textContent = this.world.peak + '  /  ' + this.world.summitM.toLocaleString('en-GB') + ' m';
+      if(this.challenge) {
+        // Past the dose budget, the summit is worth two stars at most.
+        const stars=Math.min(this.challenge.stars,this.radiation.over?2:3);
+        this.caption.textContent+='\n'+'★'.repeat(stars)+'☆'.repeat(3-stars);
+        if(this.world.radiation) {
+          // Its own span: uppercase would turn µSv and mSv into "MSV".
+          const dose=document.createElement('span');
+          dose.className='unit';
+          dose.textContent='  ·  '+this.radiation.label();
+          this.caption.append(dose);
+        }
+      }
+      this.ring.object.visible = false;
+      this.ring.steady();
+    }
     if (this.summitTime >= 0) {
       const previous = this.summitTime;
       this.summitTime += dt;
-      this.climber.plant(this.level.summit, this.summitTime);
+      this.climber.plant(this.level.summit,this.summitTime);
       this.level.flag.plant(this.summitTime);
+      if(this.level.field && !this.daily){
+        this.level.flag.object.visible=false;
+        if(this.page>=1) this.reveal=this.reduced.matches?1:Math.min(1,this.reveal+dt/6);
+        this.level.field.reveal(this.reveal);
+      }
       if (previous < 1.8 && this.summitTime >= 1.8) this.tellStory();
     }
 
-    // Camera: out from the face, off to the wall's open side, across the valley. At the summit it circles.
-    const c = this.climber.center, side = this.world.side;
+    // Camera: out from the face, off to one side to open the view across the valley.
+    // At the summit it circles.
+    const c = this.climber.center;
     if (this.summitTime >= 0) {
-      const t = 1.16 + .085 * Math.sin(this.summitTime * .41);
-      this.tmp.set(side * Math.sin(t) * 8.7, 1.7, Math.cos(t) * 8.7).add(this.level.summit);
+      const a = 1.16 + .085*Math.sin(this.summitTime*.41);
+      const pull=this.reveal*this.reveal*(3-2*this.reveal);
+      const radius=8.7+pull*41;
+      this.tmp.set(Math.sin(a)*radius,1.7+pull*44,Math.cos(a)*radius).add(this.level.summit);
       this.look.copy(this.level.summit);
-      this.look.y += 1.26;
+      this.look.y+=1.26;
       this.camLook.lerp(this.look, 1 - Math.exp(-dt * 3));
     } else {
-      const distance = this.level.plains ? 1.12 : 1;
-      this.tmp.set(c.x + side * CAMERA.x * distance, c.y + CAMERA.y, c.z + CAMERA.z * distance);
-      this.look.set(c.x - side * .1, c.y + .78, c.z - .1); // a little above, so the stones in reach are in view
+      // Three-quarter view from the valley side: the face and its stones, and the drop beyond.
+      const distance = this.level.globe ? 1.12 : 1;
+      this.tmp.set(c.x + CAMERA.x*distance, c.y + CAMERA.y, c.z + CAMERA.z*distance);
+      this.look.set(c.x - .1, c.y + .78, c.z - .1); // a little above, so the stones in reach are in view
+      // A short glance down the valley while sheltered on a ledge.
+      if(this.vivid && this.challenge?.resting){
+        const glance=Math.sin(Math.PI*this.challenge.restLeft/this.challenge.rules.restSec);
+        this.tmp.y+=glance*3.6;
+        this.look.y-=glance*.86;
+      }
       this.camLook.lerp(this.look, this.snapCamera ? 1 : 1 - Math.exp(-dt * (this.falling?.final ? 24 : 4)));
     }
     this.camPos.lerp(this.tmp, this.snapCamera ? 1 : 1 - Math.exp(-dt * (this.falling?.final ? 24 : 4)));
     this.snapCamera = false;
     this.camera.position.copy(this.camPos);
+    // Temporary dolly only during locked movement. Never feed it back into
+    // the follow camera or use it when a player can pick individual stones.
+    if(this.vivid && !this.classic && this.summitTime<0){
+      const rest=this.challenge?.resting ? Math.sin(Math.PI*this.challenge.restLeft/this.challenge.rules.restSec) : 0;
+      const pull=.22*this.climber.flight+.54*rest-.09*this.climber.plunge;
+      this.camera.position.lerp(this.camLook,-pull);
+    }
     this.camera.lookAt(this.camLook);
     this.camera.updateMatrixWorld();
     this.sun.target.position.copy(c);
-    // The sunlight grazes the face and throws the climber's shadow onto it.
+    // Bounce light from the snow grazes the face and projects the climber onto it.
     this.sun.position.fromArray(this.world.sky.sun.direction);
     this.sun.position.z = Math.abs(this.sun.position.z) + .37;
     this.sun.position.multiplyScalar(12).add(c);
@@ -895,106 +1193,58 @@ export class Game {
       ice.material.uniforms.time.value += dt;
     }
     if (globe) globe.material.uniforms.time.value += dt;
-    this.dangers(dt);
 
-    // Suit ring around the climber, and its danger icon.
+    // Suit ring around the climber.
     this.tmp.copy(c);
     this.camera.worldToLocal(this.tmp);
     this.ring.setHome(this.tmp.x, this.tmp.y, this.tmp.z);
-    const [name, level] = this.summitTime < 0 ? this.alarm() : [null, 0];
-    this.ring.icon(name, level);
-    const ready = this.current < last && !this.falling && !this.climber.busy && !a.resting && !this.reachDirty && this.summitTime < 0;
-    const gust = this.event?.kind === 'gust' && this.event.active;
-    if (ready && this.suggested) {
-      const p = this.toScreen(this.suggested.stone.pos);
-      this.target.draw(p.x, p.y, this.breath, gust, dt);
+    const a=this.challenge;
+    const ready=this.current<last && !this.falling && !this.climber.busy && !a?.resting && !this.reachDirty && this.summitTime<0;
+    this.level.stones.shadow(ready && this.encounter.active==='shadow'?this.suggested?.stone.index:-1);
+    this.target.sonar(!!this.falling && !this.classic && !this.falling.final && !this.falling.caught && this.gravity<.3);
+    if(ready && this.suggested && this.encounter.active!=='shadow'){
+      this.target.vivid=this.vivid;
+      this.target.gap(!this.classic && this.step.gap);
+      const p=this.toScreen(this.suggested.stone.pos);
+      this.target.draw(p.x,p.y,this.breath,!!a?.warning,dt);
     } else this.target.hide();
     // Rings on every stone in reach, brightening with the breath.
-    this.level.stones.rings.visible = ready;
-    const b = this.breath;
-    this.level.stones.glow(gust ? DIM : b.onBreath ? GOLD : b.open ? CYAN : DIM, b.open ? 1 : .5, b.onBreath);
-    const danger = !!this.falling || a.brittle || !!this.event?.active;
-    const rad = this.radiation;
-    const exposed = rad.flaring && !a.resting && this.summitTime < 0;
-    this.ring.update(dt, this.breath, this.falling ? 100 : a.energy, danger, a.resting, this.climate.stress, rad.load, exposed);
-    if (this.flashes.update(dt, rad.rate, this.camera.aspect) && this.summitTime < 0) this.score.play('tick');
-    if (this.summitTime < 0) this.tape.draw(this.current, last, this.world.hazard.checkpointSteps, this.event?.kind === 'sunline' ? this.event.sun : -Infinity);
+    this.level.stones.rings.visible=ready && this.classic;
+    const b=this.breath;
+    this.level.stones.glow(a?.warning ? DIM : b.onBreath ? GOLD : b.open ? CYAN : DIM, b.open ? 1 : .5, b.onBreath);
+    const danger=this.encounter.force || !!this.falling || !!a && (a.warning || a.brittle);
+    const rad=this.radiation;
+    const exposed=rad.flaring && !a?.resting && this.summitTime<0;
+    this.ring.vivid=this.vivid;
+    this.ring.update(dt,this.breath,this.falling?100:a?.energy,danger,a?.resting,this.climate.stress,rad.load,exposed);
+    if(this.flashes.update(dt,rad.rate,this.camera.aspect) && this.summitTime<0) this.score.play('tick');
 
-    const {base} = this.route;
-    const progress = THREE.MathUtils.clamp((c.y - base) / (this.level.summit.y - base), 0, 1);
-    this.level.updateHorizon(dt, progress);
-    this.level.updateSky(progress * this.world.summitM);
-    this.storm(dt);
-    const valleyDrop = this.level.plains ? 80 + 68 * progress : -22 + 66 * progress;
-    this.level.landscape.position.set(0, c.y - valleyDrop, c.z * .72);
-    cliffWindow(this.level.cliff, c.y, 27, 22);
-    this.pixel.render(this.level.scene, this.camera);
-    if (!this.daily && this.summitTime >= 1.8 && this.card.hidden) {
-      this.card.download = 'Ascent-Solaris-' + this.world.id + '.png';
-      this.card.href = postcard(this.pixel.renderer.domElement, this.world, Math.min(a.stars, rad.over ? 2 : 3));
-      this.card.hidden = false;
+    const {base}=this.route;
+    const progress=THREE.MathUtils.clamp((c.y-base)/(this.level.summit.y-base),0,1);
+    this.level.updateHorizon(dt,progress);
+    this.level.updateSky(progress*this.world.summitM);
+    const valleyDrop=globe ? 80+68*progress : -22+66*progress;
+    this.level.landscape.position.set(0,c.y-valleyDrop,c.z*.72);
+    // Altitude changes the view continuously, with clear air near the summit.
+    if (ice) {
+      const gust = this.encounter.force ? .5+.5*progress : a?.gust ? 1 : a?.warning ? .83 : .22;
+      ice.geometry.setDrawRange(0,this.encounter.force||a?.gust?1350:a?.warning?660:220);
+      ice.material.uniforms.wind.value+=dt*(this.world.weather.windKmh+
+        progress*gust*gust*(this.world.weather.gustKmh-this.world.weather.windKmh))/12;
+    }
+    cliffWindow(this.level.cliff,c.y,27,22);
+    if(this.vivid && this.summitTime<0){
+      this.echoes.update(this.climber.object,dt,this.time,this.world.id,this.climber.leaping || this.climber.busy && (this.run.streak>=10 || this.run.flow>0),this.strain);
+    } else this.echoes.reset();
+    const e=this.encounter;
+    this.pixel.sync=this.run.streak>=15 || this.run.flow>0;
+    this.pixel.climb(this.level.scene,this.camera,this.preview??trips[this.world.id],
+      this.vivid?dt:0,this.vivid?b.value:.5,this.vivid?(e.force?.45+.55*progress:a?.gust?1:0):0,
+      e.active==='shadow',e.active==='ray'?Math.min(1,e.remaining*5):0);
+    if(!this.practice && !this.daily && this.summitTime>=1.8 && this.card.hidden){
+      this.card.download='Ascent-Solaris-'+this.world.id+'.png';
+      this.card.href=postcard(this.pixel.renderer.domElement,this.world,this.challenge && Math.min(this.challenge.stars,this.radiation.over?2:3));
+      this.card.hidden=false;
     }
   }
-
-  /** Lava, dawn and geysers on the face. */
-  private dangers(dt: number): void {
-    const e = this.event;
-    const s = this.route.stones, hand = s[this.grips[this.lead]];
-    if (!e) return;
-    if (e.kind === 'lava') {
-      this.lava.visible = e.alert;
-      if (e.alert) {
-        const row = Math.min(hand.row, this.last - 1);
-        this.lava.position.set(this.route.spine[row] + e.target * .75, hand.pos.y - 1.2, hand.pos.z + .14);
-        const u = this.lava.material.uniforms;
-        u.time.value += dt;
-        u.heat.value = e.active ? 1 : .35 + .25 * Math.sin(performance.now() / 70);
-      }
-    }
-    if (e.kind === 'geyser') {
-      if (!e.alert && this.plume.visible && s[e.target].kind !== 'brittle' && s[e.target].kind !== 'ledge') this.level.stones.crack(e.target, 0); // the vent settles
-      this.plume.visible = e.alert;
-      if (e.alert) {
-        this.plume.position.copy(s[e.target].pos);
-        const u = this.plume.material.uniforms;
-        u.time.value += dt;
-        u.power.value = e.active ? 1 : .12;
-        if (!this.level.stones.isBroken(e.target) && s[e.target].kind !== 'brittle' && s[e.target].kind !== 'ledge') this.level.stones.crack(e.target, e.active ? 0 : .06 + .04 * Math.sin(performance.now() / 30));
-      }
-    }
-    if (e.kind === 'sunline') {
-      const {base} = this.route, gap = this.world.climb.rowGap;
-      // Out past the climber, so the sunlight falls over the bulging rock below, and over your boots as it reaches you.
-      this.glare.position.set(this.route.spine[Math.max(0, Math.min(this.last - 1, Math.round(e.sun)))], base + e.sun * gap, hand.pos.z + .9);
-      this.glare.material.uniforms.time.value += dt;
-    }
-  }
-
-  /** The air: dust storms thicken the fog, gusts and rain fill it with particles. */
-  private storm(dt: number): void {
-    const e = this.event, ice = this.level.ice;
-    const thick = e?.kind === 'dust' && e.alert ? 1 : 0;
-    this.dust += (thick - this.dust) * Math.min(1, dt * 1.6);
-    const fog = this.level.scene.fog as THREE.Fog;
-    if (this.dust > .01) {
-      fog.near = THREE.MathUtils.lerp(fog.near, 1, this.dust);
-      fog.far = THREE.MathUtils.lerp(fog.far, 7.5, this.dust);
-      fog.color.lerp(DUST, this.dust);
-      (this.level.scene.background as THREE.Color).lerp(DUST, this.dust);
-      this.level.landscape.visible = this.dust < .5;
-    }
-    if (!ice) return;
-    const w = this.world.weather;
-    const strong = e?.active && e.kind !== 'sunline' ? 1 : e?.warning ? .6 : .2;
-    ice.geometry.setDrawRange(0, Math.round(1350 * Math.max(strong * (e?.kind === 'lava' || e?.kind === 'geyser' ? 0 : 1), .16, this.dust)));
-    ice.material.uniforms.wind.value += dt * (w.windKmh + strong * strong * (w.gustKmh - w.windKmh)) / 12;
-  }
-}
-
-/** A danger icon for the briefing, drawn as crisp pixels. */
-function icon(name: Icon): HTMLElement {
-  const i = iconImage(name);
-  i.className = 'icon';
-  i.setAttribute('aria-hidden', 'true');
-  return i;
 }

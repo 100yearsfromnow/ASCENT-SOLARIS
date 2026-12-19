@@ -23,14 +23,9 @@ export class Climate {
   stress = 0;
   zone = 0;
   private readonly vacuum: boolean;
-  private readonly cold: number;
-  private readonly heat: number;
 
   constructor(private readonly world: World) {
-    this.vacuum = world.sky.ground === 'plains';
-    // No air: far less heat is lost, so the suit copes with much colder rock.
-    this.cold = world.suit?.coldC ?? (this.vacuum ? COLD_OK - 105 : COLD_OK);
-    this.heat = world.suit?.heatC ?? HEAT_OK;
+    this.vacuum = world.hazard?.type === 'vacuum' || world.weather.windKmh === 0;
     this.at(0);
   }
 
@@ -64,8 +59,9 @@ export class Climate {
   /** The stress the suit is drifting toward. */
   get pull(): number {
     const range = this.vacuum ? 2*RANGE : RANGE;
-    if (this.feels < this.cold) return -Math.min(1, (this.cold - this.feels)/range);
-    if (this.feels > this.heat) return Math.min(1, (this.feels - this.heat)/range);
+    const cold = this.vacuum ? COLD_OK - 105 : COLD_OK; // no air: far less heat is lost
+    if (this.feels < cold) return -Math.min(1, (cold - this.feels)/range);
+    if (this.feels > HEAT_OK) return Math.min(1, (this.feels - HEAT_OK)/range);
     return 0;
   }
 

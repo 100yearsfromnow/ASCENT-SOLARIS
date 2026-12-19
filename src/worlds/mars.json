@@ -2,233 +2,199 @@
   "id": "mars",
   "world": "Mars",
   "peak": "Olympus Mons",
-  "chapter": "III  ·  The red cliffs",
   "summitM": 21900,
-  "gravity": 3.72,
-  "temperatureC": -100,
-  "side": 1,
-  "sunScale": 0.66,
-  "suit": {
-    "coldC": -130,
-    "heatC": 60
-  },
-  "radiationUSvH": 45,
+  "gravity": 3.7278000000000002,
+  "temperatureC": -73,
   "radiation": {
     "hoursPerSecond": 0.25,
     "limitMSv": 250
   },
-  "danger": {
-    "icon": "dust",
-    "line": "Dust storms hide every stone but the next one. Follow the circle.",
-    "event": {
-      "kind": "dust",
-      "fromM": 1500,
-      "everySec": 15,
-      "warnSec": 2,
-      "lastsSec": 6
-    }
-  },
   "weather": {
-    "windKmh": 30,
-    "gustKmh": 70,
-    "particles": "#e8b08c"
+    "windKmh": 45,
+    "gustKmh": 135
   },
   "sky": {
-    "top": "#5a3a3a",
-    "horizon": "#e8b48c",
-    "stars": 300,
-    "ground": "ranges",
+    "top": "#060617",
+    "horizon": "#6B2FD1",
+    "stars": 360,
     "fog": [
-      180,
-      620
+      220,
+      690
     ],
     "sun": {
-      "color": "#fff0dc",
-      "intensity": 2.6,
+      "color": "#2E6BFF",
+      "intensity": 2.15,
       "direction": [
         -1,
-        0.32,
-        -0.2
+        0.24,
+        -0.35
       ]
     },
     "ambient": {
-      "color": "#f0c8b0",
+      "color": "#d6deff",
       "intensity": 2.4
     }
   },
   "palette": {
     "rock": [
-      "#3a1418",
-      "#7a2e24",
-      "#b0503a",
-      "#e09a80"
+      "#7A1E2C",
+      "#6B2FD1",
+      "#C44569",
+      "#2E6BFF"
     ],
     "cover": [
-      "#c97a5c",
-      "#f0c4a4"
+      "#C44569",
+      "#2E6BFF"
     ],
     "holds": [
-      "#b0806e",
+      "#a0c1de",
       "#ffd481",
-      "#fff0dc"
-    ],
-    "stamp": "#e0806a"
+      "#fff9dc"
+    ]
   },
   "terrain": {
-    "size": 300,
-    "height": 800,
-    "roughness": 1.05,
-    "seed": 31
+    "size": 200,
+    "height": 160,
+    "roughness": 0.56,
+    "seed": 149,
+    "slope": 0.41
   },
+  "hazards": [
+    {
+      "kind": "gust",
+      "delay": 5.8,
+      "warning": 1.65,
+      "duration": 1.15,
+      "label": "Dust front"
+    },
+    {
+      "kind": "shadow",
+      "delay": 6.8,
+      "warning": 1.65,
+      "duration": 1.15
+    }
+  ],
   "hazard": {
-    "restSec": 2.4,
-    "energyCost": 5.5,
+    "type": "wind",
     "staminaM": 0,
-    "brittleM": 9000,
-    "brittleChance": 0.08,
-    "checkpointSteps": 12
+    "energyCost": 4.3,
+    "checkpointSteps": 10,
+    "recoverySec": 1.05,
+    "restSec": 2.3
   },
   "climb": {
-    "metresPerRow": 365,
+    "metresPerRow": 281,
     "exposure": 1,
     "rowGap": 0.55
   },
   "zones": [
     {
+      "name": "Olympus Mons · Approach",
       "fromM": 0,
-      "name": "Basal escarpment  ·  basalt",
-      "temperatureC": -60,
-      "windKmh": 25,
-      "radiationUSvH": 25,
+      "temperatureC": -55,
+      "windKmh": 45,
+      "radiationUSvH": 4,
       "rock": [
-        "#2e1014",
-        "#62241e",
-        "#9a4432",
-        "#d08a70"
+        "#7A1E2C",
+        "#6B2FD1",
+        "#C44569",
+        "#2E6BFF"
       ],
       "cover": [
-        "#b86c50",
-        "#e8b494"
+        "#C44569",
+        "#2E6BFF"
       ],
-      "snow": 0.2,
-      "strata": 0.45,
+      "snow": 0.07,
+      "strata": 0.22,
       "stones": {
-        "jug": 3,
-        "edge": 4,
-        "crimp": 2
-      },
-      "sky": {
-        "top": "#6a4440",
-        "horizon": "#e8b48c",
-        "fog": [
-          120,
-          520
-        ]
-      }
-    },
-    {
-      "fromM": 6500,
-      "name": "Lava terraces",
-      "temperatureC": -75,
-      "windKmh": 30,
-      "radiationUSvH": 30,
-      "rock": [
-        "#3a1418",
-        "#7a2e24",
-        "#b0503a",
-        "#e09a80"
-      ],
-      "cover": [
-        "#c97a5c",
-        "#f0c4a4"
-      ],
-      "snow": 0.35,
-      "strata": 0.6,
-      "stones": {
-        "jug": 2,
-        "edge": 4,
-        "crimp": 2,
-        "sloper": 2
-      },
-      "sky": {
-        "top": "#5a3a3a",
-        "horizon": "#e8b48c",
-        "fog": [
-          160,
-          600
-        ]
-      }
-    },
-    {
-      "fromM": 14000,
-      "name": "Upper flank  ·  thin air",
-      "temperatureC": -90,
-      "windKmh": 22,
-      "radiationUSvH": 38,
-      "rock": [
-        "#30121a",
-        "#6a2a2a",
-        "#a04a3e",
-        "#d89480"
-      ],
-      "cover": [
-        "#d08c70",
-        "#f4ccb0"
-      ],
-      "snow": 0.45,
-      "strata": 0.3,
-      "stones": {
+        "jug": 5,
         "edge": 3,
-        "crimp": 3,
-        "sloper": 3
+        "crimp": 1,
+        "sloper": 1,
+        "ice": 0
       },
       "sky": {
-        "top": "#3a2434",
-        "horizon": "#d8a080",
+        "top": "#060617",
+        "horizon": "#C44569",
         "fog": [
           220,
-          700
+          690
         ]
       }
     },
     {
-      "fromM": 20500,
-      "name": "Caldera rim",
-      "temperatureC": -100,
-      "windKmh": 15,
-      "radiationUSvH": 45,
+      "name": "Olympus Mons · Traverse",
+      "fromM": 7300,
+      "temperatureC": -64,
+      "windKmh": 56.25,
+      "radiationUSvH": 5,
       "rock": [
-        "#26101a",
-        "#5a2430",
-        "#94443e",
-        "#d49a88"
+        "#7A1E2C",
+        "#6B2FD1",
+        "#C44569",
+        "#2E6BFF"
       ],
       "cover": [
-        "#dca08a",
-        "#f8d8c0"
+        "#C44569",
+        "#2E6BFF"
       ],
-      "snow": 0.5,
-      "strata": 0.2,
+      "snow": 0.16,
+      "strata": 0.44,
       "stones": {
+        "jug": 3,
         "edge": 3,
-        "crimp": 3,
-        "sloper": 2
+        "crimp": 2,
+        "sloper": 1,
+        "ice": 0
       },
       "sky": {
-        "top": "#24182a",
-        "horizon": "#c8906e",
+        "top": "#060617",
+        "horizon": "#6B2FD1",
         "fog": [
-          260,
-          780
+          220,
+          690
+        ]
+      }
+    },
+    {
+      "name": "Olympus Mons · Crown",
+      "fromM": 14600,
+      "temperatureC": -73,
+      "windKmh": 67.5,
+      "radiationUSvH": 6,
+      "rock": [
+        "#7A1E2C",
+        "#6B2FD1",
+        "#C44569",
+        "#2E6BFF"
+      ],
+      "cover": [
+        "#C44569",
+        "#2E6BFF"
+      ],
+      "snow": 0.25,
+      "strata": 0.66,
+      "stones": {
+        "jug": 1,
+        "edge": 3,
+        "crimp": 3,
+        "sloper": 1,
+        "ice": 0
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#C44569",
+        "fog": [
+          220,
+          690
         ]
       }
     }
   ],
-  "opening": "Olympus Mons is so wide its summit sits beyond the horizon. Only the cliffs look like a mountain.",
+  "opening": "Every crater blinked when I turned away.",
   "ending": [
-    "From the caldera rim, the sky was butterscotch and the Sun small and pale.",
-    "Back home it was night. Someone was looking up at a red star, not knowing I was on it.",
-    "Next, sunward. Where the light itself is what kills you."
+    "The dust settled. The eyes stayed open.",
+    "Next stop · Mercury"
   ],
-  "notes": "21.9 km above the Martian datum; the basal escarpment is up to 8 km. Summit temperature and dose rate (about 1 mSv/day at the surface, more at altitude) are approximate."
+  "notes": "Fictional expedition. Heights, climate, radiation and event timings are gameplay parameters."
 }

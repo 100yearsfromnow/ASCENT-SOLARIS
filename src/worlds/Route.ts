@@ -29,8 +29,7 @@ export interface Route {
 export const LH = 0, RH = 1, LF = 2, RF = 3;
 
 const SUMMIT_GAP = 1; // the summit stone sits this far below the summit
-/** Rows from the boots up to the hands in a relaxed stance. */
-export const HANDS_ABOVE = 3;
+const HANDS_ABOVE = 3; // rows from the feet up to the hands in a relaxed stance
 
 /** How tall the route is, before the mountain exists, so the mountain can be painted by altitude. */
 export function routeSpan(world: World, summitY: number) {
@@ -54,7 +53,7 @@ export function zoneAt(zones: Zone[], metres: number): number {
 export function placeRoute(world: World, mountain: THREE.Mesh, summit: THREE.Vector3): Route {
   const {last, top, base} = routeSpan(world, summit.y);
   const gap = world.climb.rowGap;
-  const ledgeEvery = world.hazard.checkpointSteps;
+  const ledgeEvery = world.hazard?.checkpointSteps ?? 12;
   let seed = world.terrain.seed;
   const random = () => (seed = seed*16807 % 2147483647)/2147483647;
   const ray = new THREE.Raycaster();
@@ -91,7 +90,7 @@ export function placeRoute(world: World, mountain: THREE.Mesh, summit: THREE.Vec
     const zone = world.zones[zoneAt(world.zones, metres)];
     const kind = (): StoneKind => {
       const h = world.hazard;
-      if (h.brittleM !== undefined && metres >= h.brittleM && random() < (h.brittleChance ?? .11)) return 'brittle';
+      if (h?.brittleM !== undefined && metres >= h.brittleM && random() < .11) return 'brittle';
       const weights = Object.entries(zone.stones) as [StoneKind, number][];
       let pick = random()*weights.reduce((sum, [, w]) => sum + w, 0);
       for (const [k, w] of weights) if ((pick -= w) < 0) return k;
@@ -110,43 +109,14 @@ export function placeRoute(world: World, mountain: THREE.Mesh, summit: THREE.Vec
  * A safe relaxed stance with the feet on `row`: [LH, RH, LF, RF] stone indices.
  * Used to start, to resume and to land after a fall. Avoids crumbling stones.
  */
-export function stance(route: Route, row: number): number[] {
+export function stance(route: Route, row: number, offset=0): number[] {
   const handRow = Math.min(row + HANDS_ABOVE, route.last - 1);
   const pair = (r: number) => {
-    const x = route.spine[r];
+    const x = route.spine[r]+offset;
     const good = route.rows[r].filter(s => s.kind !== 'brittle');
     const list = good.length ? good : route.rows[r];
     const near = (to: number) => list.reduce((a, b) => Math.abs(b.pos.x - to) < Math.abs(a.pos.x - to) ? b : a);
     return [near(x - .4).index, near(x + .4).index];
   };
   return [...pair(handRow), ...pair(row)];
-}
-
-/**
- * The whole body with one hand on `stone`: the other hand beside it, the boots
- * three rows below under the hands. [LH, RH, LF, RF] stone indices. Avoids
- * crumbling and broken stones for every limb but the chosen one.
- */
-export function body(route: Route, stone: Stone, gone: (index: number) => boolean): number[] {
-  const {rows, last} = route;
-  const r = stone.row;
-  const left = stone.pos.x < route.spine[Math.min(r, last - 1)];
-  const usable = (s: Stone) => s !== stone && s.kind !== 'brittle' && s.kind !== 'summit' && !gone(s.index);
-  // The other hand: about a shoulder-width to the other side, in this row or just below.
-  let other = stone, best = Infinity;
-  for (let k = r; k >= Math.max(0, r - 1); k--) for (const s of rows[k] ?? []) {
-    if (!usable(s)) continue;
-    const dx = (s.pos.x - stone.pos.x) * (left ? 1 : -1);
-    const score = Math.abs(dx - .8) + (dx < .15 ? 2 : 0) + (k < r ? .2 : 0);
-    if (score < best) { best = score; other = s; }
-  }
-  const [lh, rh] = other.pos.x < stone.pos.x ? [other, stone] : [stone, other];
-  const feet = rows[Math.max(0, Math.min(r, last) - HANDS_ABOVE)];
-  const good = feet.filter(usable);
-  const list = good.length ? good : feet;
-  const near = (to: number, not?: Stone) => list.reduce((a, b) =>
-    (b !== not && Math.abs(b.pos.x - to) < Math.abs(a.pos.x - to)) || a === not ? b : a);
-  const lf = near(lh.pos.x - .05);
-  const rf = near(rh.pos.x + .05, list.length > 1 ? lf : undefined);
-  return lf.pos.x <= rf.pos.x ? [lh.index, rh.index, lf.index, rf.index] : [lh.index, rh.index, rf.index, lf.index];
 }

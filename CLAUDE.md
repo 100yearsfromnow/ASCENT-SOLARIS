@@ -13,11 +13,11 @@ Deployed to GitHub Pages from `main` (Vite `base` is `/ASCENT-SOLARIS/`; Pages p
   gravity, temperature, sky, hazard and hold route. No world data in code.
   The file's shape is `src/worlds/World.ts`; `earth.json` is the example.
   Its `zones` set rock colour, stones, temperature, wind and sky by altitude.
-- **One control: tap a stone.** A tap during the bright interval on a stone
-  above the hands moves the whole body: the hand on that side takes it, the
-  other hand follows and the boots step up beneath. Rings mark stones in reach;
-  the circled one is a suggestion. Stones past two rows are leaps and need gold.
-  A rescue tap during a fall can land anywhere.
+- **One control: tap a stone.** Two hands and two feet, one limb at a time. A
+  tap during the bright interval moves a limb to that stone: above the hips a
+  hand, below a boot, the one on that side first. Rings mark stones in reach;
+  the circled one is a suggestion. Dynos happen automatically on far stones and
+  need gold. A rescue tap can land anywhere.
 - **Breathing.** Cyan accepts a move. Gold rewards precision. Mandatory rest ledges fully recharge stamina.
 - **Almost no text on screen.** The suit is a single ring around the climber;
   it carries all status (breath, grip, heat, radiation).
@@ -46,12 +46,10 @@ Deployed to GitHub Pages from `main` (Vite `base` is `/ASCENT-SOLARIS/`; Pages p
 | `public/skies`  | Sky textures                                       |
 | `public/audio`  | Sound and music                                    |
 | `docs`          | Design notes                                       |
-| `tests`         | Gameplay and world-data checks (`node:test`)       |
 
 ## Commands
 
 - `npm run dev` – dev server (also on LAN, for testing on a phone)
-- `npm test` – gameplay and world-data checks
 - `npm run build` – type-check and build to `dist/`
 - `npm run preview` – serve the build
 

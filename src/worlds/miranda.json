@@ -2,183 +2,199 @@
   "id": "miranda",
   "world": "Miranda",
   "peak": "Verona Rupes",
-  "chapter": "X  ·  The longest fall",
-  "summitM": 10000,
-  "gravity": 0.079,
-  "temperatureC": -190,
-  "side": -1,
-  "sunScale": 0.052,
-  "suit": {
-    "coldC": -220,
-    "heatC": 60
-  },
-  "radiationUSvH": 40,
+  "summitM": 20000,
+  "gravity": 0.07848000000000001,
+  "temperatureC": -187,
   "radiation": {
     "hoursPerSecond": 0.25,
     "limitMSv": 250
-  },
-  "danger": {
-    "icon": "fall",
-    "line": "Ice crumbles and falls last minutes. Tap on the breath to grab the wall."
   },
   "weather": {
     "windKmh": 0,
     "gustKmh": 0
   },
   "sky": {
-    "top": "#020308",
-    "horizon": "#020308",
-    "stars": 3000,
-    "ground": "plains",
+    "top": "#060617",
+    "horizon": "#4A6FA5",
+    "stars": 1700,
     "fog": [
-      1250,
-      1800
+      220,
+      690
     ],
-    "body": {
-      "kind": "banded",
-      "colors": [
-        "#5a7a8a",
-        "#9cbcc8",
-        "#d4e4ea"
-      ],
-      "direction": [
-        -0.68,
-        0.2,
-        -0.75
-      ],
-      "radius": 0.16
-    },
     "sun": {
-      "color": "#f4f4ff",
-      "intensity": 2.2,
+      "color": "#B6FF00",
+      "intensity": 2.15,
       "direction": [
-        -0.75,
-        0.12,
-        -0.75
+        -1,
+        0.24,
+        -0.35
       ]
     },
     "ambient": {
-      "color": "#a8c0d8",
-      "intensity": 1.4
+      "color": "#d6deff",
+      "intensity": 2.4
     }
   },
   "palette": {
     "rock": [
-      "#0e1626",
-      "#344458",
-      "#6c7e94",
-      "#b4c2d0"
+      "#0E1230",
+      "#4A6FA5",
+      "#B9A7FF",
+      "#B6FF00"
     ],
     "cover": [
-      "#9aaabb",
-      "#e2eaf0"
+      "#B9A7FF",
+      "#B6FF00"
     ],
     "holds": [
-      "#7a8a9a",
+      "#a0c1de",
       "#ffd481",
-      "#f4f8ff"
-    ],
-    "stamp": "#80bdb7"
+      "#fff9dc"
+    ]
   },
   "terrain": {
-    "size": 300,
-    "height": 800,
-    "roughness": 1.3,
-    "seed": 104
+    "size": 249,
+    "height": 251,
+    "roughness": 1.04,
+    "seed": 870,
+    "slope": 0.09
   },
+  "hazards": [
+    {
+      "kind": "tremor",
+      "delay": 4.609999999999999,
+      "warning": 1.65,
+      "duration": 1.43,
+      "label": "Fault slip"
+    },
+    {
+      "kind": "shadow",
+      "delay": 5.609999999999999,
+      "warning": 1.65,
+      "duration": 1.43
+    }
+  ],
   "hazard": {
-    "restSec": 2.2,
-    "energyCost": 5,
+    "type": "vacuum",
     "staminaM": 0,
-    "brittleM": 0,
-    "brittleChance": 0.2,
-    "breakSec": 2.6,
-    "checkpointSteps": 11
+    "energyCost": 5.42,
+    "checkpointSteps": 13,
+    "recoverySec": 1.05,
+    "restSec": 2.3
   },
   "climb": {
-    "metresPerRow": 182,
+    "metresPerRow": 167,
     "exposure": 1,
     "rowGap": 0.55
   },
   "zones": [
     {
+      "name": "Verona Rupes · Approach",
       "fromM": 0,
-      "name": "Talus  ·  shattered ice",
-      "temperatureC": -187,
+      "temperatureC": -169,
       "windKmh": 0,
-      "radiationUSvH": 40,
+      "radiationUSvH": 55,
       "rock": [
-        "#0a1220",
-        "#2a3a4e",
-        "#5a6c82",
-        "#9aaabe"
+        "#0E1230",
+        "#4A6FA5",
+        "#B9A7FF",
+        "#B6FF00"
       ],
       "cover": [
-        "#8090a4",
-        "#ccd6e2"
+        "#B9A7FF",
+        "#B6FF00"
       ],
-      "snow": 0.35,
-      "strata": 0.2,
+      "snow": 0.5,
+      "strata": 0.22,
+      "stones": {
+        "jug": 5,
+        "edge": 3,
+        "crimp": 1,
+        "sloper": 1,
+        "ice": 1
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#B9A7FF",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    },
+    {
+      "name": "Verona Rupes · Traverse",
+      "fromM": 6666,
+      "temperatureC": -178,
+      "windKmh": 0,
+      "radiationUSvH": 68.75,
+      "rock": [
+        "#0E1230",
+        "#4A6FA5",
+        "#B9A7FF",
+        "#B6FF00"
+      ],
+      "cover": [
+        "#B9A7FF",
+        "#B6FF00"
+      ],
+      "snow": 0.72,
+      "strata": 0.44,
       "stones": {
         "jug": 3,
         "edge": 3,
+        "crimp": 2,
+        "sloper": 1,
         "ice": 2
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#4A6FA5",
+        "fog": [
+          220,
+          690
+        ]
       }
     },
     {
-      "fromM": 3000,
-      "name": "Fault face",
-      "temperatureC": -190,
+      "name": "Verona Rupes · Crown",
+      "fromM": 13333,
+      "temperatureC": -187,
       "windKmh": 0,
-      "radiationUSvH": 40,
+      "radiationUSvH": 82.5,
       "rock": [
-        "#0e1626",
-        "#344458",
-        "#6c7e94",
-        "#b4c2d0"
+        "#0E1230",
+        "#4A6FA5",
+        "#B9A7FF",
+        "#B6FF00"
       ],
       "cover": [
-        "#9aaabb",
-        "#e2eaf0"
+        "#B9A7FF",
+        "#B6FF00"
       ],
-      "snow": 0.2,
-      "strata": 0.65,
+      "snow": 0.94,
+      "strata": 0.66,
       "stones": {
-        "edge": 4,
-        "crimp": 3,
-        "ice": 2
-      }
-    },
-    {
-      "fromM": 7500,
-      "name": "Upper scarp",
-      "temperatureC": -192,
-      "windKmh": 0,
-      "radiationUSvH": 40,
-      "rock": [
-        "#101a2c",
-        "#3a4c62",
-        "#7a8ca2",
-        "#c4d0dc"
-      ],
-      "cover": [
-        "#aab8c8",
-        "#eef2f6"
-      ],
-      "snow": 0.3,
-      "strata": 0.4,
-      "stones": {
+        "jug": 1,
         "edge": 3,
         "crimp": 3,
+        "sloper": 1,
         "ice": 3
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#B9A7FF",
+        "fog": [
+          220,
+          690
+        ]
       }
     }
   ],
-  "opening": "Verona Rupes. Ten kilometres of sheer ice. A fall here lasts minutes.",
+  "opening": "I recognised the ledge above me. I had just left it.",
   "ending": [
-    "I fell once. I had time to breathe, look at Uranus and choose my grip.",
-    "When a fall lasts that long, you stop being afraid of falling.",
-    "Neptune next. Triton, where the ice breathes."
+    "The last cliff was the first one upside down.",
+    "Next stop · Triton"
   ],
-  "notes": "Verona Rupes is often given as about 20 km tall; estimates range from 5 to 20 km. Gravity 0.079 m/s²: a fall from the top would take about 12 minutes."
+  "notes": "Fictional expedition. Heights, climate, radiation and event timings are gameplay parameters."
 }

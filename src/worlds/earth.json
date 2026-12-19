@@ -12,8 +12,7 @@
   },
   "weather": {
     "windKmh": 30,
-    "gustKmh": 80,
-    "particles": "#fbf3dc"
+    "gustKmh": 80
   },
   "sky": {
     "top": "#101637",
@@ -35,9 +34,7 @@
     "ambient": {
       "color": "#d4e2ff",
       "intensity": 2.85
-    },
-    "ground": "ranges",
-    "storms": true
+    }
   },
   "palette": {
     "rock": [
@@ -54,8 +51,7 @@
       "#94aacd",
       "#ffd481",
       "#fff9dc"
-    ],
-    "stamp": "#438cf4"
+    ]
   },
   "terrain": {
     "size": 260,
@@ -63,18 +59,26 @@
     "roughness": 0.9,
     "seed": 10
   },
+  "hazards": [
+    {"kind":"gust","delay":5.5,"warning":1.6,"duration":1.5}
+  ],
   "hazard": {
-    "restSec": 2.5,
-    "energyCost": 6,
+    "type": "wind",
+    "everySec": 9,
+    "lastsSec": 1.6,
     "staminaM": 2000,
     "brittleM": 4000,
+    "gustM": 6000,
     "deathZoneM": 8000,
     "breakSec": 3,
-    "checkpointSteps": 11
+    "recoverySec": 1.25,
+    "checkpointSteps": 12,
+    "restSec": 2.5,
+    "energyCost": 5.5
   },
   "notes": "Summit values for the May climbing window. Gravity from 9.81 m/s² reduced for 28°N latitude and 8.8 km altitude. Temperature: sources give about -25 to -30 °C in May. Wind: 20-40 km/h in the window, 80+ km/h when the jet stream returns. Radiation is an estimate: expedition studies give about 1 mSv per Everest expedition; no published summit rate found.",
   "climb": {
-    "metresPerRow": 177,
+    "metresPerRow": 50,
     "exposure": 1.1,
     "rowGap": 0.55
   },
@@ -86,16 +90,16 @@
       "windKmh": 6,
       "radiationUSvH": 0.1,
       "rock": [
-        "#0f1428",
-        "#1f2a4a",
-        "#3a4c72",
-        "#6a82aa"
+        "#14201f",
+        "#283a33",
+        "#476150",
+        "#7b9579"
       ],
       "cover": [
-        "#4a6288",
-        "#9cb4d4"
+        "#3f6b45",
+        "#86a56a"
       ],
-      "snow": 0.2,
+      "snow": 0.3,
       "strata": 0.2,
       "stones": {
         "jug": 4,
@@ -118,14 +122,14 @@
       "windKmh": 12,
       "radiationUSvH": 0.25,
       "rock": [
-        "#141830",
-        "#2c3452",
-        "#525e80",
-        "#8e9ab6"
+        "#1d1a22",
+        "#3c3640",
+        "#6b6067",
+        "#a39591"
       ],
       "cover": [
-        "#7e8cac",
-        "#c4cee0"
+        "#8d8a8c",
+        "#c9c2bb"
       ],
       "snow": 0.15,
       "strata": 0.1,
@@ -250,10 +254,10 @@
       "windKmh": 42,
       "radiationUSvH": 1.3,
       "rock": [
-        "#1a1a30",
-        "#3a3a58",
-        "#77789a",
-        "#cfcad2"
+        "#2b1d12",
+        "#5a3f22",
+        "#9a7840",
+        "#d6b672"
       ],
       "cover": [
         "#d9e3f2",
@@ -315,19 +319,5 @@
     "All I felt was empty.\nWhat was I supposed to wake up for tomorrow?",
     "Then the Moon rose.\nI could make out mountains along its edge.",
     "A flag on the mightiest peak of every world in the solar system.\nI knew where to start."
-  ],
-  "chapter": "I  ·  Home",
-  "side": 1,
-  "sunScale": 1,
-  "danger": {
-    "icon": "gust",
-    "line": "Jet-stream gusts blow you off the rock. Hold still when the wind rises.",
-    "event": {
-      "kind": "gust",
-      "fromM": 4500,
-      "everySec": 9,
-      "warnSec": 1.6,
-      "lastsSec": 1.8
-    }
-  }
+  ]
 }

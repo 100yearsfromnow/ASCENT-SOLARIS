@@ -1,148 +1,167 @@
-import { CREAM, ORANGE } from './brand';
-import type { World } from '../worlds/World';
+import { trips } from '../worlds/tripPresets';
+import { pose } from './hud';
+import { CREAM, NIGHT } from './brand';
 
-const W = 240, H = 474; // the passport, in pixels of the game's grid
-const COLS = 3, CELL_W = 72, CELL_H = 84, LEFT = 6, GRID = 100;
-const FONT = '"Pixelify Sans","DejaVu Sans Mono",monospace';
+// Schematic flight path in campaign order. Planet positions are not to scale.
+const stops = [
+  ['Earth', '#438cf4'], ['Moon', '#c0c2cb'], ['Mars', '#f16b46'],
+  ['Mercury', '#b99c88'], ['Venus', '#e9ac52'], ['Vesta', '#a3a3b7'],
+  ['Io', '#ffc958'], ['Titan', '#eba147'], ['Iapetus', '#d1bba7'],
+  ['Miranda', '#80bdb7'], ['Triton', '#91b6ee'], ['Pluto', '#eeb899'],
+] as const;
 
-export type Pick = { world: number } | 'launch';
+const W=240, H=474, TOP=36; // TOP: room for the logo above the header
 
-/**
- * The expedition passport: a stamp for each of the twelve worlds, filled in as
- * you plant flags. Tap a stamp you have reached to climb it again; the button
- * launches the rover to the next world.
- */
+function position(i:number){
+  return [40+80*(Math.floor(i/3)%2 ? 2-i%3 : i%3),100+74*Math.floor(i/3)];
+}
+
 export class Atlas {
-  readonly canvas = document.createElement('canvas');
-  private worlds: World[] = [];
-  private open: boolean[] = [];
-  private launch = false;
+  private destination=0;
+  private readonly chart=document.createElement('canvas');
+  private readonly labels:{str:string;x:number;y:number;color:string;px:number}[]=[];
+  private time=0;
+  private last=-1;
+  get background(){return trips[stops[this.destination][0].toLowerCase()];}
 
+  update(dt:number,vivid:boolean){
+    this.time+=dt;
+    const frame=vivid?Math.floor(this.time*24):0;
+    if(this.last===frame) return;
+    this.last=frame;
+    const c=this.canvas.getContext('2d')!;
+    c.clearRect(0,0,W,H);
+    c.drawImage(this.chart,0,0);
+    c.textAlign='center';
+    for(const {str,x,y,color,px} of this.labels){
+      c.font='bold '+px+'px "DejaVu Sans Mono",monospace';
+      const step=c.measureText('M').width;
+      let cx=x-(str.length-1)*step/2;
+      for(let i=0;i<str.length;i++,cx+=step){
+        if(str[i]===' ') continue;
+        const dy=vivid?pose(this.time+y*.01,i,px>10?1.5:.66,1,'tap',5,false).y:0;
+        c.fillStyle=NIGHT;c.fillText(str[i],cx+1,y+TOP+dy+1);
+        c.fillStyle=color;c.fillText(str[i],cx,y+TOP+dy);
+      }
+    }
+  }
+  private ring=document.createElement('div');
+  pick(x:number,y:number){
+    const scale=Math.min(innerWidth/W,innerHeight/H);
+    const u=(x-innerWidth/2)/scale+W/2;
+    const v=(y-innerHeight/2)/scale+H/2-TOP;
+    return stops.findIndex((_,i)=>{
+      const [cx,cy]=position(i);
+      return Math.abs(cx-u)<36 && Math.abs(cy+5-v)<35;
+    });
+  }
+  readonly canvas=document.createElement('canvas');
   /** logo: the brand image, placed over the canvas above its header. */
   constructor(container: HTMLElement, private readonly logo: HTMLImageElement) {
-    this.canvas.width = W;
-    this.canvas.height = H;
-    addEventListener('resize', () => { if (!this.canvas.hidden) this.place(); });
-    this.canvas.className = 'atlas';
-    this.canvas.hidden = true;
-    this.canvas.setAttribute('aria-label', 'Expedition passport');
-    container.appendChild(this.canvas);
+    this.canvas.width=W;
+    this.canvas.height=H;
+    addEventListener('resize',()=>{ if(!this.canvas.hidden) this.place(); });
+    this.canvas.className='atlas';
+    this.canvas.hidden=true;
+    this.canvas.setAttribute('aria-label','Solar system expedition route');
+    this.ring.className='orbit';
+    this.ring.hidden=true;
+    container.append(this.canvas,this.ring);
   }
 
-  get shown(): boolean { return !this.canvas.hidden; }
-
-  hide(): void {
-    this.canvas.hidden = true;
-    this.logo.hidden = true;
+  hide() {
+    this.ring.hidden=this.canvas.hidden=true;
+    this.logo.hidden=true;
   }
 
-  private get fit() {
-    const scale = Math.min(innerWidth / W, innerHeight / H);
-    return { scale, x: (innerWidth - W * scale) / 2, y: (innerHeight - H * scale) / 2 };
+  /** Centre the logo in the room at the top of the canvas as it is fitted to the screen. */
+  private place() {
+    const scale=Math.min(innerWidth/W,innerHeight/H);
+    const [x,y]=position(this.destination);
+    Object.assign(this.ring.style,{left:innerWidth/2+(x-W/2)*scale+'px',
+      top:innerHeight/2+(y+TOP-H/2)*scale+'px',width:40*scale+'px',height:40*scale+'px'});
+    const size=Math.min(56,TOP*1.45*scale);
+    const top=(innerHeight-H*scale)/2+(TOP+8)*scale/2;
+    Object.assign(this.logo.style,{top:Math.round(top-size/2)+'px',width:size+'px',height:size+'px'});
   }
 
-  /** Centre the logo at the top of the canvas as it is fitted to the screen. */
-  private place(): void {
-    const { scale, y } = this.fit;
-    const size = Math.min(64, 34 * scale);
-    Object.assign(this.logo.style, { top: Math.round(y + 22 * scale - size / 2) + 'px', width: size + 'px', height: size + 'px' });
-  }
-
-  /** What a tap at (x, y) CSS pixels lands on. */
-  hit(x: number, y: number): Pick | undefined {
-    const f = this.fit;
-    const px = (x - f.x) / f.scale, py = (y - f.y) / f.scale;
-    if (this.launch && py > 438 && py < 468) return 'launch';
-    const col = Math.floor((px - LEFT) / (CELL_W + 4)), row = Math.floor((py - GRID) / (CELL_H + 2));
-    const i = row * COLS + col;
-    if (col >= 0 && col < COLS && row >= 0 && i < this.worlds.length && this.open[i]) return { world: i };
-  }
-
-  /**
-   * flags: worlds summited; stars: best result on each; next: the world the
-   * rover flies to; launch: show the launch button.
-   */
-  show(worlds: World[], flags: Set<string>, stars: Map<string, number>, next: number, launch: boolean): void {
-    this.worlds = worlds;
-    this.open = worlds.map((w, i) => i === 0 || flags.has(w.id) || flags.has(worlds[i - 1].id));
-    this.launch = launch;
-    this.canvas.hidden = false;
-    this.logo.hidden = false;
+  show(flags:Set<string>, destination:number) {
+    this.destination=destination;
+    this.ring.hidden=this.canvas.hidden=false;
+    this.logo.hidden=false;
     this.place();
-    const c = this.canvas.getContext('2d')!;
-    const fill = (color: string, x: number, y: number, w = 1, h = 1) => { c.fillStyle = color; c.fillRect(x, y, w, h); };
-    const text = (str: string, x: number, y: number, color: string, px = 8, align: CanvasTextAlign = 'center') => {
-      c.fillStyle = color; c.font = '500 ' + px + 'px ' + FONT; c.textAlign = align; c.fillText(str, x, y);
+    this.labels.length=0;
+    this.chart.width=W;
+    this.chart.height=H;
+    const c=this.chart.getContext('2d')!;
+    const cream=CREAM, cyan='#86edff';
+    const fill=(color:string,x:number,y:number,w=1,h=1)=>{
+      c.fillStyle=color;c.fillRect(x,y,w,h);
     };
-    fill('#070b1c', 0, 0, W, H);
-    let seed = 237;
-    const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    for (let i = 0; i < 700; i++) fill(i % 9 ? '#1a2140' : '#6d7690', Math.floor(random() * W), Math.floor(random() * H));
-    // The wordmark under the logo: cream, with an orange "//".
-    c.font = '700 8px ' + FONT;
-    c.textAlign = 'left';
-    const words: [string, string][] = [['ASCENT ', CREAM], ['//', ORANGE], [' SOLARIS', CREAM]];
-    let wx = W / 2 - words.reduce((sum, [t]) => sum + c.measureText(t).width, 0) / 2;
-    for (const [t, color] of words) { c.fillStyle = color; c.fillText(t, wx, 52); wx += c.measureText(t).width; }
-    text('EXPEDITION PASSPORT', W / 2, 72, CREAM, 13);
-    text(flags.size + ' / ' + worlds.length + '  FLAGS PLANTED', W / 2, 87, '#a7b6d0', 8);
-
-    worlds.forEach((w, i) => {
-      const x = LEFT + (i % COLS) * (CELL_W + 4), y = GRID + Math.floor(i / COLS) * (CELL_H + 2);
-      const done = flags.has(w.id), open = this.open[i], here = i === next && !done;
-      // The stamp's edge: dotted while locked, cream once reached, orange where you're headed.
-      const edge = here ? ORANGE : done ? CREAM : open ? '#8d96b4' : '#2c3456';
-      for (let k = 0; k < CELL_W; k++) if (open || k % 3 === 0) { fill(edge, x + k, y); fill(edge, x + k, y + CELL_H - 1); }
-      for (let k = 0; k < CELL_H; k++) if (open || k % 3 === 0) { fill(edge, x, y + k); fill(edge, x + CELL_W - 1, y + k); }
-      if (!open) {
-        text('?', x + CELL_W / 2, y + 36, '#3a4468', 14);
-        text(w.chapter.split('  ')[0], x + CELL_W / 2, y + 74, '#3a4468', 8);
-        return;
+    const label=(str:string,x:number,y:number,color:string,px=8)=>{
+      this.labels.push({str,x,y,color,px});
+    };
+    c.save();
+    fill('#070b1c55',0,0,W,H);
+    let seed=237;
+    const random=()=> (seed=seed*16807%2147483647)/2147483647;
+    for(let i=0;i<970;i++) {
+      const x=random()*W, y=random()*H;
+      const bright=Math.abs(y-TOP-1.6*x-46)<35;
+      fill(bright?'#526189':i%9?'#202844':'#8d96a9',Math.floor(x),Math.floor(y));
+    }
+    c.translate(0,TOP);
+    label('A S C E N T   / /   S O L A R I S',120,24,cream,7);
+    label('SOLAR ATLAS',120,47,cream,19);
+    label(flags.size+' / 12  FLAGS PLANTED',120,63,'#a7b6d0');
+    const pos=position;
+    for(let i=1;i<12;i++){
+      const [x,y]=pos(i-1), [a,b]=pos(i);
+      c.beginPath();c.moveTo(x,y);
+      if(x===a) c.bezierCurveTo(x+(x>120?40:-40),y+18,a+(x>120?40:-40),b-18,a,b);
+      else c.quadraticCurveTo((x+a)/2,y-22,a,b);
+      c.strokeStyle=i===destination?cyan:'#465477';c.lineWidth=1;c.setLineDash(i===destination?[]:[2,3]);c.stroke();
+    }
+    c.setLineDash([]);
+    stops.forEach(([name,tint],i)=>{
+      const [x,y]=pos(i);
+      const done=flags.has(name.toLowerCase());
+      const r=[14,11,12,10,14,8,10,13,9,9,11,9][i];
+      if(i===destination){
+        c.strokeStyle=cyan;c.beginPath();c.arc(x,y,19,0,Math.PI*2);c.stroke();
       }
-      planet(c, x + CELL_W / 2, y + 26, [13, 10, 11, 9, 12, 7, 9, 12, 8, 8, 10, 8][i] ?? 10, w.palette.stamp, i, done);
-      text(w.world.toUpperCase(), x + CELL_W / 2, y + 54, here ? ORANGE : CREAM, 8);
-      text(w.summitM.toLocaleString('en-GB') + ' m', x + CELL_W / 2, y + 65, '#a7b6d0', 8);
-      const s = stars.get(w.id) ?? 0;
-      if (done) for (let k = 0; k < 3; k++) star(c, x + CELL_W / 2 - 10 + k * 10, y + 74, k < s ? '#ffdf81' : '#3a4468');
-      if (done) { fill(CREAM, x + CELL_W - 15, y + 6, 1, 14); fill(ORANGE, x + CELL_W - 14, y + 6, 8, 5); }
+      c.globalAlpha=i===destination || done?1:.83;
+      for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++){
+        const z=Math.sqrt(r*r-dx*dx-dy*dy);
+        if(!Number.isFinite(z)) continue;
+        const l=(z*.58-dx*.57-dy*.65)/r;
+        const band=Math.sin(dy*.68+Math.sin(dx*.4)*.9+i);
+        let color:string=tint;
+        if(i===0 && band+Math.sin(dx*.51)>.7) color='#77d3ae';
+        if(i===1 && Math.sin(dx*.64)*Math.cos(dy*.78)>.48) color='#868795';
+        fill(color,x+dx,y+dy);
+        if(l<.24) fill('#090e27cd',x+dx,y+dy);
+        else if(l<.54 || band>.78) fill('#11143c55',x+dx,y+dy);
+        else if(l>.92) fill('#fffbe144',x+dx,y+dy);
+      }
+      if(done){
+        fill(cream,x+11,y-21,1,16);
+        fill('#ff642b',x+12,y-21,10,6);
+      }
+      label(name.toUpperCase(),x,y+29,i===destination?cyan:cream);
+      c.globalAlpha=1;
     });
-    if (launch) {
-      for (let k = 0; k < 200; k++) { fill(ORANGE, 20 + k, 440); fill(ORANGE, 20 + k, 466); }
-      for (let k = 0; k < 27; k++) { fill(ORANGE, 20, 440 + k); fill(ORANGE, 219, 440 + k); }
-      fill('#101637', 21, 441, 198, 25);
-      text('LAUNCH  →  ' + worlds[next].world.toUpperCase(), W / 2, 457, CREAM, 10);
-    } else text('TAP A WORLD TO CLIMB IT', W / 2, 457, '#a7b6d0', 8);
-    // Canvas text can't wait for a web font: draw again once the font is in.
-    const font = '500 8px "Pixelify Sans"';
-    if (!document.fonts.check(font)) void document.fonts.load(font).then(() => {
-      if (this.shown && document.fonts.check(font)) this.show(worlds, flags, stars, next, launch);
+    fill('#3f4867',24,364,192,1);
+    label('NEXT   /   '+stops[destination][0].toUpperCase(),120,384,cyan,9);
+    label('TAP A WORLD TO FLY',120,406,cream,12);
+    label('Tap below the map for the next peak',120,426,'#afb9d0',7);
+    c.restore();
+    this.last=-1;
+    this.update(0,false);
+    // Canvas text can't wait for a web font: draw again once the interface font is in.
+    const font='bold 8px "DejaVu Sans Mono"';
+    if(!document.fonts.check(font)) void document.fonts.load(font).then(()=>{
+      if(!this.canvas.hidden && document.fonts.check(font)) this.show(flags,destination);
     });
   }
-}
-
-/** A lit pixel sphere in the world's colour. Done worlds shine; others are dimmed. */
-function planet(c: CanvasRenderingContext2D, x: number, y: number, r: number, tint: string, i: number, done: boolean): void {
-  c.globalAlpha = done ? 1 : .7;
-  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-    const z = Math.sqrt(r * r - dx * dx - dy * dy);
-    if (!Number.isFinite(z)) continue;
-    const l = (z * .58 - dx * .57 - dy * .65) / r;
-    const band = Math.sin(dy * .68 + Math.sin(dx * .4) * .9 + i);
-    c.fillStyle = tint;
-    if (i === 0 && band + Math.sin(dx * .51) > .7) c.fillStyle = '#77d3ae';
-    c.fillRect(x + dx, y + dy, 1, 1);
-    c.fillStyle = l < .24 ? '#090e27cd' : l < .54 || band > .78 ? '#11143c55' : l > .92 ? '#fffbe144' : '#0000';
-    c.fillRect(x + dx, y + dy, 1, 1);
-  }
-  c.globalAlpha = 1;
-}
-
-/** A five-pixel star. */
-function star(c: CanvasRenderingContext2D, x: number, y: number, color: string): void {
-  c.fillStyle = color;
-  c.fillRect(x - 2, y - 1, 5, 1);
-  c.fillRect(x - 1, y - 2, 3, 3);
-  c.fillRect(x, y - 3, 1, 1);
-  c.fillRect(x - 2, y + 1, 1, 1);
-  c.fillRect(x + 2, y + 1, 1, 1);
 }

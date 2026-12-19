@@ -1,183 +1,200 @@
 {
   "id": "iapetus",
   "world": "Iapetus",
-  "peak": "Equatorial ridge",
-  "chapter": "IX  ·  Coal and snow",
+  "peak": "Equatorial Ridge",
   "summitM": 20000,
-  "gravity": 0.22,
-  "temperatureC": -170,
-  "side": 1,
-  "sunScale": 0.105,
-  "suit": {
-    "coldC": -200,
-    "heatC": 60
-  },
-  "radiationUSvH": 60,
+  "gravity": 0.1962,
+  "temperatureC": -160,
   "radiation": {
     "hoursPerSecond": 0.25,
     "limitMSv": 250
-  },
-  "danger": {
-    "icon": "drift",
-    "line": "Near-zero gravity. Leaps drift for ages, and a hard push off the gold sends you flying."
   },
   "weather": {
     "windKmh": 0,
     "gustKmh": 0
   },
   "sky": {
-    "top": "#020204",
-    "horizon": "#020204",
-    "stars": 3000,
-    "ground": "plains",
+    "top": "#060617",
+    "horizon": "#FF00C8",
+    "stars": 1700,
     "fog": [
-      1250,
-      1800
+      220,
+      690
     ],
-    "body": {
-      "kind": "banded",
-      "colors": [
-        "#6a5a40",
-        "#d4c08a",
-        "#f4ead0"
-      ],
-      "rings": true,
-      "direction": [
-        -0.68,
-        0.3,
-        -0.75
-      ],
-      "radius": 0.085
-    },
     "sun": {
-      "color": "#fff6e8",
-      "intensity": 2.8,
+      "color": "#FFFDF2",
+      "intensity": 2.15,
       "direction": [
-        -0.75,
-        0.12,
-        -0.75
+        -1,
+        0.24,
+        -0.35
       ]
     },
     "ambient": {
-      "color": "#c8ccd8",
-      "intensity": 1.2
+      "color": "#d6deff",
+      "intensity": 2.4
     }
   },
   "palette": {
     "rock": [
-      "#0c0b0b",
-      "#2e2c2b",
-      "#7a7876",
-      "#f2f2ee"
+      "#0D0D0F",
+      "#FF00C8",
+      "#00F0FF",
+      "#FFFDF2"
     ],
     "cover": [
-      "#cfd0cc",
-      "#f6f6f0"
+      "#00F0FF",
+      "#FFFDF2"
     ],
     "holds": [
-      "#8a8886",
+      "#a0c1de",
       "#ffd481",
-      "#ffffff"
-    ],
-    "stamp": "#d1bba7"
+      "#fff9dc"
+    ]
   },
   "terrain": {
-    "size": 300,
-    "height": 800,
-    "roughness": 1.0,
-    "seed": 93
+    "size": 242,
+    "height": 238,
+    "roughness": 0.88,
+    "seed": 767,
+    "slope": 0.17
   },
+  "hazards": [
+    {
+      "kind": "shadow",
+      "delay": 4.779999999999999,
+      "warning": 1.65,
+      "duration": 1.39,
+      "label": "Terminator"
+    },
+    {
+      "kind": "tremor",
+      "delay": 5.779999999999999,
+      "warning": 1.65,
+      "duration": 1.39
+    }
+  ],
   "hazard": {
-    "restSec": 2,
-    "energyCost": 4.5,
+    "type": "vacuum",
     "staminaM": 0,
-    "checkpointSteps": 10
+    "energyCost": 5.26,
+    "checkpointSteps": 12,
+    "recoverySec": 1.05,
+    "restSec": 2.3
   },
   "climb": {
-    "metresPerRow": 400,
+    "metresPerRow": 176,
     "exposure": 1,
     "rowGap": 0.55
   },
   "zones": [
     {
+      "name": "Equatorial Ridge · Approach",
       "fromM": 0,
-      "name": "Cassini Regio  ·  dark lag",
-      "temperatureC": -150,
+      "temperatureC": -142,
       "windKmh": 0,
-      "radiationUSvH": 60,
+      "radiationUSvH": 55,
       "rock": [
-        "#080707",
-        "#1e1c1b",
-        "#3e3a38",
-        "#6a6664"
+        "#0D0D0F",
+        "#FF00C8",
+        "#00F0FF",
+        "#FFFDF2"
       ],
       "cover": [
-        "#4a4644",
-        "#8a8682"
+        "#00F0FF",
+        "#FFFDF2"
       ],
-      "snow": 0.3,
-      "strata": 0.2,
+      "snow": 0.5,
+      "strata": 0.22,
+      "stones": {
+        "jug": 5,
+        "edge": 3,
+        "crimp": 1,
+        "sloper": 1,
+        "ice": 1
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#00F0FF",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    },
+    {
+      "name": "Equatorial Ridge · Traverse",
+      "fromM": 6666,
+      "temperatureC": -151,
+      "windKmh": 0,
+      "radiationUSvH": 68.75,
+      "rock": [
+        "#0D0D0F",
+        "#FF00C8",
+        "#00F0FF",
+        "#FFFDF2"
+      ],
+      "cover": [
+        "#00F0FF",
+        "#FFFDF2"
+      ],
+      "snow": 0.72,
+      "strata": 0.44,
       "stones": {
         "jug": 3,
-        "edge": 4,
-        "sloper": 2
-      }
-    },
-    {
-      "fromM": 7000,
-      "name": "Ridge flank",
-      "temperatureC": -165,
-      "windKmh": 0,
-      "radiationUSvH": 60,
-      "rock": [
-        "#0c0b0b",
-        "#2e2c2b",
-        "#7a7876",
-        "#c8c8c4"
-      ],
-      "cover": [
-        "#a8a8a4",
-        "#e4e4de"
-      ],
-      "snow": 0.4,
-      "strata": 0.35,
-      "stones": {
-        "edge": 4,
-        "crimp": 3,
-        "sloper": 2
-      }
-    },
-    {
-      "fromM": 15000,
-      "name": "Bright crest  ·  water ice",
-      "temperatureC": -180,
-      "windKmh": 0,
-      "radiationUSvH": 60,
-      "rock": [
-        "#101010",
-        "#3a3838",
-        "#8a8886",
-        "#f2f2ee"
-      ],
-      "cover": [
-        "#cfd0cc",
-        "#ffffff"
-      ],
-      "snow": 0.6,
-      "strata": 0.2,
-      "stones": {
         "edge": 3,
         "crimp": 2,
-        "jug": 2,
+        "sloper": 1,
         "ice": 2
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#FF00C8",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    },
+    {
+      "name": "Equatorial Ridge · Crown",
+      "fromM": 13333,
+      "temperatureC": -160,
+      "windKmh": 0,
+      "radiationUSvH": 82.5,
+      "rock": [
+        "#0D0D0F",
+        "#FF00C8",
+        "#00F0FF",
+        "#FFFDF2"
+      ],
+      "cover": [
+        "#00F0FF",
+        "#FFFDF2"
+      ],
+      "snow": 0.94,
+      "strata": 0.66,
+      "stones": {
+        "jug": 1,
+        "edge": 3,
+        "crimp": 3,
+        "sloper": 1,
+        "ice": 3
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#00F0FF",
+        "fog": [
+          220,
+          690
+        ]
       }
     }
   ],
-  "opening": "Half of Iapetus is coal, half is snow. The ridge runs right along the line between them.",
+  "opening": "I crossed into darkness. My light stayed behind.",
   "ending": [
-    "Every leap took half a minute to come down. I had time to think between holds.",
-    "I was running out of mountains. I wasn’t sure that scared me anymore.",
-    "Uranus next. Miranda has the tallest cliff anyone has found."
+    "Two horizons. One set of tracks.",
+    "Next stop · Miranda"
   ],
-  "notes": "The equatorial ridge stands up to about 20 km high in places. Surface gravity about 0.22 m/s²."
+  "notes": "Fictional expedition. Heights, climate, radiation and event timings are gameplay parameters."
 }

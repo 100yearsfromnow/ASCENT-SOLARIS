@@ -11,7 +11,7 @@
     "limitMSv": 250,
     "flare": {
       "everySec": 48,
-      "warnSec": 5,
+      "warnSec": 1.8,
       "lastsSec": 7,
       "rateUSvH": 60000,
       "braced": 0.15
@@ -33,22 +33,20 @@
       "color": "#fff6e2",
       "intensity": 3.8,
       "direction": [
-        -0.75,
-        0.12,
-        -0.75
+        -1,
+        0.35,
+        0.25
       ]
     },
     "ambient": {
       "color": "#ccd3ed",
       "intensity": 1.45
     },
-    "ground": "plains",
-    "body": {
-      "kind": "earth",
+    "earth": {
       "direction": [
-        -0.68,
-        0.3,
-        -0.75
+        -1,
+        0.224,
+        -0.311
       ],
       "radius": 0.078
     }
@@ -68,8 +66,7 @@
       "#6e788a",
       "#ffd481",
       "#fff7cc"
-    ],
-    "stamp": "#c0c2cb"
+    ]
   },
   "terrain": {
     "size": 320,
@@ -79,7 +76,7 @@
   },
   "notes": "Height above the surrounding plain is approximate. Temperature represents deep shadow. Earth is enlarged for the poster composition.",
   "climb": {
-    "metresPerRow": 109,
+    "metresPerRow": 45,
     "exposure": 0.95,
     "rowGap": 0.55
   },
@@ -137,7 +134,7 @@
     {
       "fromM": 3500,
       "name": "Shadowed gully  ·  frost",
-      "temperatureC": -190,
+      "temperatureC": -150,
       "windKmh": 0,
       "radiationUSvH": 30,
       "rock": [
@@ -186,21 +183,19 @@
   ],
   "opening": "For the first time, I could see every mountain I’d ever climbed.",
   "ending": [
-    "The flag stood still. There was no wind to move it.\nBehind it, Earth turned in the dark.",
-    "Everything I had ever climbed fitted behind my thumb.",
-    "Olympus Mons was next. The tallest volcano anyone knows of."
+    "The flag stood still.\nBehind it, Earth turned in the dark.",
+    "I already knew where I wanted to go next.\nOlympus Mons, Mars."
+  ],
+  "hazards": [
+    {"kind":"shadow","delay":4,"warning":1.5,"duration":1.3},
+    {"kind":"ray","delay":3,"warning":1.4,"duration":0.32}
   ],
   "hazard": {
-    "restSec": 2.2,
-    "energyCost": 5,
+    "type": "vacuum",
     "staminaM": 0,
-    "checkpointSteps": 12
-  },
-  "chapter": "II  ·  The first step",
-  "side": -1,
-  "sunScale": 1,
-  "danger": {
-    "icon": "frost",
-    "line": "Long, slow leaps. Shadow freezes your grip, and flares mean hold still."
+    "energyCost": 4.15,
+    "checkpointSteps": 10,
+    "recoverySec": 1.25,
+    "restSec": 2.2
   }
 }

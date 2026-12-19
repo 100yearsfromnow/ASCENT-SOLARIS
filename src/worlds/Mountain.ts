@@ -24,7 +24,7 @@ export function createMountain(world: World, base: number) {
   const a = new THREE.Vector3(), b = new THREE.Vector3();
   function face(p: THREE.Vector3, q: THREE.Vector3, r: THREE.Vector3) {
     const n = a.subVectors(q,p).cross(b.subVectors(r,p)).normalize();
-    const light = -world.side * n.x * .85 + n.y * .55; // lit from the sun's side
+    const light = -n.x * .85 + n.y * .55;
     const band = Math.sin(4*p.y + p.x*1.5) * .15;
     // A ragged line between zones, so one rock gives way to the next.
     const metres = summitM * (p.y - base) / (height - base);
@@ -54,7 +54,7 @@ export function createMountain(world: World, base: number) {
       const jitter = (noise(i+seed,j)-.5)*roughness;
       const x = (width + .21*jitter)*s;
       const y = height-drop + (j ? .28*(noise(j+seed,i)-.5) : 0);
-      const z = (.26*drop + Math.min(drop,1)*.58)
+      const z = ((terrain.slope ?? .26)*drop + Math.min(drop,1)*.58)
         - (1-c)*(.64 + .03*Math.min(drop,38)) - Math.pow(Math.max(0,-c),2)*.5*Math.min(drop,40) + Math.min(drop,1)*
           (.19*jitter + .08*Math.sin(5*x + y*1.8) + .045*Math.sin(y*6+x));
       row.push(j ? new THREE.Vector3(x,y,z) : summit);

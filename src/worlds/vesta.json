@@ -1,167 +1,200 @@
 {
   "id": "vesta",
   "world": "Vesta",
-  "peak": "Rheasilvia central peak",
-  "chapter": "VI  ·  The asteroid",
+  "peak": "Rheasilvia",
   "summitM": 22000,
-  "gravity": 0.25,
-  "temperatureC": -110,
-  "side": -1,
-  "sunScale": 0.42,
-  "suit": {
-    "coldC": -200,
-    "heatC": 60
-  },
-  "radiationUSvH": 70,
+  "gravity": 0.24525000000000002,
+  "temperatureC": -120,
   "radiation": {
     "hoursPerSecond": 0.25,
     "limitMSv": 250
-  },
-  "danger": {
-    "icon": "leap",
-    "line": "Almost no gravity. A hard push off the gold launches you into space."
   },
   "weather": {
     "windKmh": 0,
     "gustKmh": 0
   },
   "sky": {
-    "top": "#030304",
-    "horizon": "#030304",
-    "stars": 2900,
-    "ground": "plains",
+    "top": "#060617",
+    "horizon": "#1B1464",
+    "stars": 1700,
     "fog": [
-      1250,
-      1800
+      220,
+      690
     ],
     "sun": {
-      "color": "#fff4e2",
-      "intensity": 3.2,
+      "color": "#F2EEE3",
+      "intensity": 2.15,
       "direction": [
-        -0.75,
-        0.12,
-        -0.75
+        -1,
+        0.24,
+        -0.35
       ]
     },
     "ambient": {
-      "color": "#c8c0b4",
-      "intensity": 1.3
+      "color": "#d6deff",
+      "intensity": 2.4
     }
   },
   "palette": {
     "rock": [
-      "#100e0d",
-      "#5a534c",
-      "#8e8072",
-      "#c9b8a0"
+      "#07051A",
+      "#1B1464",
+      "#C77DFF",
+      "#F2EEE3"
     ],
     "cover": [
-      "#a89a86",
-      "#e8dcc6"
+      "#C77DFF",
+      "#F2EEE3"
     ],
     "holds": [
-      "#8a8072",
+      "#a0c1de",
       "#ffd481",
-      "#fff4dc"
-    ],
-    "stamp": "#a3a3b7"
+      "#fff9dc"
+    ]
   },
   "terrain": {
-    "size": 300,
-    "height": 800,
-    "roughness": 1.25,
-    "seed": 66
+    "size": 221,
+    "height": 199,
+    "roughness": 0.93,
+    "seed": 458,
+    "slope": 0.21
   },
+  "hazards": [
+    {
+      "kind": "tremor",
+      "delay": 5.29,
+      "warning": 1.65,
+      "duration": 1.27,
+      "label": "Impact tremor"
+    },
+    {
+      "kind": "ray",
+      "delay": 6.29,
+      "warning": 1.65,
+      "duration": 0.32
+    }
+  ],
   "hazard": {
-    "restSec": 2,
-    "energyCost": 4.5,
+    "type": "vacuum",
     "staminaM": 0,
-    "checkpointSteps": 10
+    "energyCost": 4.779999999999999,
+    "checkpointSteps": 13,
+    "recoverySec": 1.05,
+    "restSec": 2.3
   },
   "climb": {
-    "metresPerRow": 440,
+    "metresPerRow": 230,
     "exposure": 1,
     "rowGap": 0.55
   },
   "zones": [
     {
+      "name": "Rheasilvia · Approach",
       "fromM": 0,
-      "name": "Rheasilvia floor  ·  ejecta",
-      "temperatureC": -90,
+      "temperatureC": -102,
       "windKmh": 0,
-      "radiationUSvH": 70,
+      "radiationUSvH": 55,
       "rock": [
-        "#0c0b0a",
-        "#3e3832",
-        "#786c60",
-        "#b4a490"
+        "#07051A",
+        "#1B1464",
+        "#C77DFF",
+        "#F2EEE3"
       ],
       "cover": [
-        "#948876",
-        "#d8ccb6"
+        "#C77DFF",
+        "#F2EEE3"
       ],
-      "snow": 0.3,
-      "strata": 0.2,
+      "snow": 0.07,
+      "strata": 0.22,
+      "stones": {
+        "jug": 5,
+        "edge": 3,
+        "crimp": 1,
+        "sloper": 1,
+        "ice": 0
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#C77DFF",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    },
+    {
+      "name": "Rheasilvia · Traverse",
+      "fromM": 7333,
+      "temperatureC": -111,
+      "windKmh": 0,
+      "radiationUSvH": 68.75,
+      "rock": [
+        "#07051A",
+        "#1B1464",
+        "#C77DFF",
+        "#F2EEE3"
+      ],
+      "cover": [
+        "#C77DFF",
+        "#F2EEE3"
+      ],
+      "snow": 0.16,
+      "strata": 0.44,
       "stones": {
         "jug": 3,
         "edge": 3,
-        "sloper": 3
-      }
-    },
-    {
-      "fromM": 8000,
-      "name": "Central mound  ·  eucrite",
-      "temperatureC": -100,
-      "windKmh": 0,
-      "radiationUSvH": 70,
-      "rock": [
-        "#100e0d",
-        "#5a534c",
-        "#8e8072",
-        "#c9b8a0"
-      ],
-      "cover": [
-        "#a89a86",
-        "#e8dcc6"
-      ],
-      "snow": 0.35,
-      "strata": 0.45,
-      "stones": {
-        "edge": 4,
         "crimp": 2,
-        "sloper": 3
+        "sloper": 1,
+        "ice": 0
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#1B1464",
+        "fog": [
+          220,
+          690
+        ]
       }
     },
     {
-      "fromM": 16000,
-      "name": "Upper peak  ·  diogenite",
-      "temperatureC": -110,
+      "name": "Rheasilvia · Crown",
+      "fromM": 14666,
+      "temperatureC": -120,
       "windKmh": 0,
-      "radiationUSvH": 70,
+      "radiationUSvH": 82.5,
       "rock": [
-        "#121010",
-        "#625a50",
-        "#a09484",
-        "#dccab2"
+        "#07051A",
+        "#1B1464",
+        "#C77DFF",
+        "#F2EEE3"
       ],
       "cover": [
-        "#b8ab96",
-        "#f0e6d2"
+        "#C77DFF",
+        "#F2EEE3"
       ],
-      "snow": 0.4,
-      "strata": 0.3,
+      "snow": 0.25,
+      "strata": 0.66,
       "stones": {
+        "jug": 1,
         "edge": 3,
         "crimp": 3,
-        "jug": 2
+        "sloper": 1,
+        "ice": 0
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#C77DFF",
+        "fog": [
+          220,
+          690
+        ]
       }
     }
   ],
-  "opening": "Vesta’s gravity wouldn’t hold a feather. Push too hard and I’d leave for good.",
+  "opening": "The stones rose beside me, weightless.",
   "ending": [
-    "Twenty-two kilometres up, on a world you could drive around in a few days.",
-    "I held on to the flagpole so I wouldn’t drift off my own summit.",
-    "Jupiter was a bright star ahead. Io circles it, screaming radio."
+    "One never came back down.",
+    "Next stop · Io"
   ],
-  "notes": "Rheasilvia's central peak rises about 20–25 km above the basin floor. Surface gravity about 0.25 m/s². Dose is deep-space cosmic rays."
+  "notes": "Fictional expedition. Heights, climate, radiation and event timings are gameplay parameters."
 }

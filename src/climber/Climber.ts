@@ -1,8 +1,10 @@
+import { dropFraction, lift, settle } from './Motion';
+import { ORANGE } from '../ui/brand';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 /** Suit colours; the same suit on every world. */
-const SUIT = 0xff5911;
+const SUIT = ORANGE;
 const DARK = 0x14172d;
 const GLOW = 0x7fe8f0;
 
@@ -14,12 +16,12 @@ const BOOT_OUT = 0.04; // boots stand a little proud of the stone
 const UP = new THREE.Vector3(0, 1, 0);
 const DOWN = new THREE.Vector3(0, -1, 0);
 
-export type Motion = 'reach' | 'leap' | 'slip' | 'fall' | 'drop';
+export type Motion = 'reach' | 'leap' | 'slip' | 'fall';
 
 /**
- * A low-poly free solo climber with four limbs, in the order left hand, right
- * hand, left foot, right foot. Each limb rests on its own stone; the body hangs
- * between them. A climb moves the hands first and the boots after them.
+ * A low-poly free solo climber with four independent limbs, in the order left
+ * hand, right hand, left foot, right foot. Each limb rests on its own stone; the
+ * body hangs between them. One limb moves at a time, so three stay on the rock.
  */
 export class Climber {
   readonly object = new THREE.Group();
@@ -34,9 +36,7 @@ export class Climber {
   private readonly from = [0,1,2,3].map(() => new THREE.Vector3());
   private readonly to = [0,1,2,3].map(() => new THREE.Vector3());
   private readonly now = [0,1,2,3].map(() => new THREE.Vector3());
-  private limb = -1; // the limb moving, -1 for a fall, -2 for the whole body climbing
-  private readonly delay = [0, 0, 0, 0]; // when each limb starts in a climb, 0..1
-  private span = 1; // and how long it takes
+  private limb = -1; // the limb moving, or -1 for all of them (a fall)
   private motion: Motion = 'reach';
   private t = 1;
   private duration = 1;
@@ -50,8 +50,30 @@ export class Climber {
   private readonly local = new THREE.Vector3();
   private readonly slipAt = new THREE.Vector3();
 
+  private readonly shell=new THREE.MeshLambertMaterial({color:SUIT,emissive:0x9c2904,flatShading:true});
+  private strain=0;
+  private lead=1;
+  private landingAge=1;
+  private impact=0;
+  private momentum=0;
+  expressive=false;
+  slowDrop=false;
+  get flight(){return this.leaping ? lift(this.t) : 0;}
+  get plunge(){return this.slowDrop && this.busy ? lift(this.t) : 0;}
+  land(force:number){
+    this.impact=force;
+    this.landingAge=0;
+  }
+  private clock=0;
+  get leaping(){return this.busy && this.motion==='leap';}
+  react(stress:number,thermal:number,dose:number){
+    this.strain=stress;
+    this.shell.emissive.setRGB(.31+Math.max(0,thermal)*.57,
+      .02+.28*Math.min(1,dose)+.42*Math.max(0,-thermal),.65*Math.max(0,-thermal));
+  }
+
   constructor() {
-    const suit = new THREE.MeshLambertMaterial({ color: SUIT, emissive: 0x9c2904, flatShading: true });
+    const suit=this.shell;
     const dark = new THREE.MeshLambertMaterial({ color: DARK, flatShading: true });
     const glow = new THREE.MeshBasicMaterial({ color: GLOW });
 
@@ -68,6 +90,7 @@ export class Climber {
     this.object.add(fallback);
     new GLTFLoader().load(import.meta.env.BASE_URL+'models/expedition.glb', ({scene}) => {
       scene.traverse(node => {
+        node.layers.set(1);
         if (node instanceof THREE.Mesh) {
           node.castShadow = true;
           node.material = new THREE.MeshLambertMaterial({color:node.material.color,flatShading:true});
@@ -78,7 +101,7 @@ export class Climber {
     });
     for (const side of [-1, 1]) this.arms.push(limb(this.object, side * 0.26, 0.32, ARM, 0.11, suit, UP));
     for (const side of [-1, 1]) this.legs.push(limb(this.object, side * 0.11, -0.24, LEG, 0.16, suit, DOWN));
-    this.object.traverse(node => { node.castShadow = true; });
+    this.object.traverse(node => { node.layers.set(1); node.castShadow = true; });
   }
 
   get busy(): boolean {
@@ -145,6 +168,8 @@ export class Climber {
     for (let i = 0; i < 4; i++) this.place(this.from[i], points[i], i).copy(this.from[i]);
     for (let i = 0; i < 4; i++) this.to[i].copy(this.from[i]);
     this.t = 1;
+    this.impact=this.momentum=0;
+    this.lead=1;
   }
 
   /** Move one limb to a stone. A slip reaches for it and comes straight back. */
@@ -159,32 +184,21 @@ export class Climber {
     this.t = 0;
   }
 
-  /**
-   * Climb the whole body to new stones: `lead` (the hand on the tapped stone)
-   * first, then the other hand, then the boots. A leap moves everything at once.
-   */
-  climb(points: THREE.Vector3[], lead: number, motion: 'reach' | 'leap', duration: number): void {
-    for (let i = 0; i < 4; i++) {
-      this.from[i].copy(this.to[i]);
-      this.place(this.to[i], points[i], i);
-    }
-    const order = lead === 0 ? [0, 1, 2, 3] : [1, 0, 3, 2];
-    for (let k = 0; k < 4; k++) this.delay[order[k]] = motion === 'leap' ? 0 : [0, .16, .42, .55][k];
-    this.span = motion === 'leap' ? 1 : .45;
-    this.limb = -2;
-    this.motion = motion;
-    this.duration = duration;
-    this.t = 0;
+  stride(points:THREE.Vector3[],duration:number,leap:boolean,beat:boolean){
+    this.momentum=Math.min(1,this.momentum+.42);
+    this.lead*=-1;
+    this.fallTo(points,duration);
+    this.motion=leap?'leap':beat?'reach':'slip';
   }
 
-  /** Come off the rock and drop onto a new stance: a fall, or (`drop`) one row of a long slide. */
-  fallTo(points: THREE.Vector3[], duration: number, motion: 'fall' | 'drop' = 'fall'): void {
+  /** Come off the rock and drop onto a new stance. */
+  fallTo(points: THREE.Vector3[], duration: number): void {
     for (let i = 0; i < 4; i++) {
       this.from[i].copy(this.now[i]);
       this.place(this.to[i], points[i], i);
     }
     this.limb = -1;
-    this.motion = motion;
+    this.motion = 'fall';
     this.duration = duration;
     this.t = 0;
   }
@@ -200,21 +214,23 @@ export class Climber {
     if (this.t < 1) this.t = Math.min(1, this.t + dt / this.duration);
     this.grip += ((this.gripping ? 1 : 0) - this.grip) * Math.min(1, dt * 10);
     const t = this.t;
+    this.landingAge+=dt;
+    this.momentum*=Math.exp(-dt*1.05);
     const smooth = t * t * (3 - 2 * t);
-    const fall = (this.motion === 'fall' || this.motion === 'drop') && t < 1;
+    const fall = this.motion === 'fall' && t < 1;
     const arc = this.motion === 'leap' ? 4*t*(1-t) : 0;
 
     // Limbs: the moving one arcs out from the wall and over to its stone.
     for (let i = 0; i < 4; i++) {
       const p = this.now[i];
-      if (fall) p.lerpVectors(this.from[i], this.to[i], this.motion === 'drop' ? t : t * t);
-      else if (t >= 1) p.copy(this.to[i]);
-      else if (this.limb === -2) {
-        const u = THREE.MathUtils.clamp((t - this.delay[i])/this.span, 0, 1);
-        p.lerpVectors(this.from[i], this.to[i], this.motion === 'leap' ? t : u*u*(3 - 2*u));
-        if (this.motion !== 'leap') p.z += (i < 2 ? .16 : .22) * Math.sin(Math.PI*u);
+      if (fall) p.lerpVectors(this.from[i], this.to[i], this.slowDrop ? dropFraction(t) : t*t);
+      else if(this.limb===-1 && t<1){
+        const phase=this.motion==='leap'?t:THREE.MathUtils.smoothstep(t,[0,.22,.32,.1][i], [.68,.9,1,.78][i]);
+        p.lerpVectors(this.from[i],this.to[i],phase);
+        p.z+=.15*Math.sin(Math.PI*phase);
+        if(this.motion==='slip') p.y-=.18*Math.sin(Math.PI*Math.min(1,t*3));
       }
-      else if (i !== this.limb) p.copy(this.to[i]);
+      else if (i !== this.limb || t >= 1) p.copy(this.to[i]);
       else if (this.motion === 'slip') {
         p.lerpVectors(this.from[i], this.slipAt, .85*Math.sin(Math.PI*t)); // reach, slide off, come back
         p.y -= .12*Math.max(0, t-.5);
@@ -223,7 +239,7 @@ export class Climber {
         p.z += (i < 2 ? .16 : .22) * Math.sin(Math.PI*t);
       }
     }
-    if (this.motion === 'leap' && t < 1) for (let i = 0; i < 4; i++) if (i !== this.limb || this.limb === -2) {
+    if (this.motion === 'leap' && t < 1) for (let i = 0; i < 4; i++) if (i !== this.limb) {
       this.now[i].z += arc*.32; // the whole body comes off the wall for a moment
       if (i >= 2) this.now[i].y += arc*.22;
     }
@@ -239,18 +255,39 @@ export class Climber {
     this.axis.subVectors(this.hands, this.feet);
     this.object.position.copy(this.center);
     this.object.rotation.set(Math.atan2(this.axis.z, this.axis.y), 0, -.55*Math.atan2(this.axis.x, this.axis.y));
+    // Keep center and all four anchors independent of cosmetic weight transfer.
+    const swing=this.expressive && !fall && this.limb===-1 ? lift(t) : 0;
+    if(this.expressive){
+      const recoil=this.impact*settle(this.landingAge);
+      this.object.position.x+=this.lead*.095*swing;
+      this.object.position.y-=.12*recoil+(.045-.12*this.momentum)*swing;
+      this.object.rotation.y+=this.lead*.18*swing;
+      this.object.rotation.x+=.09*recoil;
+    }
     this.object.updateMatrixWorld();
 
     // Breathing chest.
-    const chest = 1 + 0.05 * breath;
+    this.clock+=dt;
+    const chest = 1 + (.05+.095*this.strain)*breath;
     this.torso.scale.set(chest, 1, chest);
 
     for (let s = 0; s < 2; s++) {
       const side = s === 0 ? -1 : 1;
       this.target.copy(this.now[s]);
-      if (fall) this.target.copy(this.center).add(this.local.set(side * 0.45, 0.9, 0)); // arms flung up
+      this.target.x+=.022*this.strain*Math.sin(this.clock*47+s*3);
+      if(fall){
+        this.local.set(side*.45,.9,0).add(this.center);
+        // Let go progressively, then reach back toward the wall.
+        this.target.lerp(this.local,this.expressive ? 4*t*(1-t) : 1);
+      }
       this.aim(this.arms[s], UP, ARM, side);
       this.target.copy(this.now[2+s]);
+      if(this.expressive && (fall || arc>0)){
+        const kick=fall ? lift(t) : swing;
+        this.target.x+=side*.21*kick;
+        this.target.y+=kick*(side===this.lead ? .24 : -.14);
+        this.target.z+=.15*kick;
+      }
       this.aim(this.legs[s], DOWN, LEG, side);
     }
   }

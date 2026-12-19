@@ -2,194 +2,199 @@
   "id": "titan",
   "world": "Titan",
   "peak": "Mithrim Montes",
-  "chapter": "VIII  ·  Rain on Saturn’s moon",
   "summitM": 3337,
-  "gravity": 1.35,
-  "temperatureC": -180,
-  "side": -1,
-  "sunScale": 0.105,
-  "suit": {
-    "coldC": -200,
-    "heatC": 60
-  },
-  "radiationUSvH": 0.05,
-  "danger": {
-    "icon": "rain",
-    "line": "Methane rain makes every stone slick. While it falls, grip only on gold.",
-    "event": {
-      "kind": "rain",
-      "fromM": 300,
-      "everySec": 13,
-      "warnSec": 2,
-      "lastsSec": 5
-    }
+  "gravity": 1.3734000000000002,
+  "temperatureC": -179,
+  "radiation": {
+    "hoursPerSecond": 0.25,
+    "limitMSv": 250
   },
   "weather": {
-    "windKmh": 4,
-    "gustKmh": 10,
-    "particles": "#e0c48a"
+    "windKmh": 16,
+    "gustKmh": 48
   },
   "sky": {
-    "top": "#4a3216",
-    "horizon": "#c08a40",
-    "stars": 0,
-    "ground": "ranges",
+    "top": "#060617",
+    "horizon": "#0F6E75",
+    "stars": 360,
     "fog": [
-      20,
-      200
+      220,
+      690
     ],
     "sun": {
-      "color": "#f0c890",
-      "intensity": 1.1,
+      "color": "#E8C98A",
+      "intensity": 2.15,
       "direction": [
         -1,
-        0.5,
-        -0.2
+        0.24,
+        -0.35
       ]
     },
     "ambient": {
-      "color": "#e0b070",
+      "color": "#d6deff",
       "intensity": 2.4
     }
   },
   "palette": {
     "rock": [
-      "#2a1a0e",
-      "#5a3a1c",
-      "#a8742c",
-      "#d8a858"
+      "#3B2414",
+      "#0F6E75",
+      "#D9A21B",
+      "#E8C98A"
     ],
     "cover": [
-      "#8a6a3a",
-      "#e0c48a"
+      "#D9A21B",
+      "#E8C98A"
     ],
     "holds": [
-      "#9a7a4a",
-      "#ffe0a0",
-      "#fff0d0"
-    ],
-    "stamp": "#eba147"
+      "#a0c1de",
+      "#ffd481",
+      "#fff9dc"
+    ]
   },
   "terrain": {
-    "size": 280,
-    "height": 800,
-    "roughness": 0.9,
-    "seed": 88
+    "size": 235,
+    "height": 225,
+    "roughness": 0.66,
+    "seed": 664,
+    "slope": 0.34
   },
+  "hazards": [
+    {
+      "kind": "gust",
+      "delay": 4.949999999999999,
+      "warning": 1.65,
+      "duration": 1.3499999999999999,
+      "label": "Methane squall"
+    },
+    {
+      "kind": "shadow",
+      "delay": 5.949999999999999,
+      "warning": 1.65,
+      "duration": 1.3499999999999999
+    }
+  ],
   "hazard": {
-    "restSec": 2.2,
-    "energyCost": 5,
+    "type": "wind",
     "staminaM": 0,
-    "checkpointSteps": 10
+    "energyCost": 5.1,
+    "checkpointSteps": 11,
+    "recoverySec": 1.05,
+    "restSec": 2.3
   },
   "climb": {
-    "metresPerRow": 67,
+    "metresPerRow": 31,
     "exposure": 1,
     "rowGap": 0.55
   },
   "zones": [
     {
+      "name": "Mithrim Montes · Approach",
       "fromM": 0,
-      "name": "Dune fields  ·  hydrocarbon sand",
-      "temperatureC": -179,
-      "windKmh": 3,
-      "radiationUSvH": 0.05,
+      "temperatureC": -161,
+      "windKmh": 16,
+      "radiationUSvH": 4,
       "rock": [
-        "#24160c",
-        "#4e3218",
-        "#946628",
-        "#c89a50"
+        "#3B2414",
+        "#0F6E75",
+        "#D9A21B",
+        "#E8C98A"
       ],
       "cover": [
-        "#7a5c32",
-        "#d0b47c"
+        "#D9A21B",
+        "#E8C98A"
       ],
-      "snow": 0.45,
-      "strata": 0.2,
+      "snow": 0.5,
+      "strata": 0.22,
+      "stones": {
+        "jug": 5,
+        "edge": 3,
+        "crimp": 1,
+        "sloper": 1,
+        "ice": 1
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#D9A21B",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    },
+    {
+      "name": "Mithrim Montes · Traverse",
+      "fromM": 1112,
+      "temperatureC": -170,
+      "windKmh": 20,
+      "radiationUSvH": 5,
+      "rock": [
+        "#3B2414",
+        "#0F6E75",
+        "#D9A21B",
+        "#E8C98A"
+      ],
+      "cover": [
+        "#D9A21B",
+        "#E8C98A"
+      ],
+      "snow": 0.72,
+      "strata": 0.44,
       "stones": {
         "jug": 3,
         "edge": 3,
-        "sloper": 3
-      },
-      "sky": {
-        "top": "#4a3216",
-        "horizon": "#c08a40",
-        "fog": [
-          16,
-          180
-        ]
-      }
-    },
-    {
-      "fromM": 1200,
-      "name": "Water-ice bedrock",
-      "temperatureC": -180,
-      "windKmh": 4,
-      "radiationUSvH": 0.05,
-      "rock": [
-        "#2a1a0e",
-        "#5a3a1c",
-        "#a8742c",
-        "#d8a858"
-      ],
-      "cover": [
-        "#8a6a3a",
-        "#e0c48a"
-      ],
-      "snow": 0.3,
-      "strata": 0.5,
-      "stones": {
-        "edge": 4,
         "crimp": 2,
-        "sloper": 3
+        "sloper": 1,
+        "ice": 2
       },
       "sky": {
-        "top": "#523a1a",
-        "horizon": "#c8924a",
+        "top": "#060617",
+        "horizon": "#0F6E75",
         "fog": [
-          20,
-          200
+          220,
+          690
         ]
       }
     },
     {
-      "fromM": 2600,
-      "name": "Mithrim crest",
-      "temperatureC": -182,
-      "windKmh": 5,
-      "radiationUSvH": 0.05,
+      "name": "Mithrim Montes · Crown",
+      "fromM": 2224,
+      "temperatureC": -179,
+      "windKmh": 24,
+      "radiationUSvH": 6,
       "rock": [
-        "#2e1e10",
-        "#644422",
-        "#b88234",
-        "#e4b868"
+        "#3B2414",
+        "#0F6E75",
+        "#D9A21B",
+        "#E8C98A"
       ],
       "cover": [
-        "#a08050",
-        "#ecd4a0"
+        "#D9A21B",
+        "#E8C98A"
       ],
-      "snow": 0.35,
-      "strata": 0.3,
+      "snow": 0.94,
+      "strata": 0.66,
       "stones": {
+        "jug": 1,
         "edge": 3,
         "crimp": 3,
-        "jug": 2
+        "sloper": 1,
+        "ice": 3
       },
       "sky": {
-        "top": "#5a4020",
-        "horizon": "#d09a52",
+        "top": "#060617",
+        "horizon": "#D9A21B",
         "fog": [
-          24,
-          220
+          220,
+          690
         ]
       }
     }
   ],
-  "opening": "It rains on Titan. Methane, slow and fat, falling through the orange haze.",
+  "opening": "Rain climbed the rope ahead of me.",
   "ending": [
-    "The rain stopped. Somewhere above the haze, Saturn’s rings.",
-    "For the first time in months, I thought about home without wanting to run from it.",
-    "Iapetus next. A moon with a mountain wrapped around its waist."
+    "The sea was hanging from the sky.",
+    "Next stop · Iapetus"
   ],
-  "notes": "Mithrim Montes reaches about 3.3 km, Titan's highest known peak. 1.5 bar of nitrogen; methane rain is slow and large-dropped in the low gravity."
+  "notes": "Fictional expedition. Heights, climate, radiation and event timings are gameplay parameters."
 }

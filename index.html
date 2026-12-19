@@ -6,29 +6,15 @@
       name="viewport"
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#0B1023" />
-    <link rel="icon" type="image/svg+xml" href="/brand/ascent-mark.svg" />
-    <link rel="preload" href="/fonts/pixelify-sans-500.woff2" as="font" type="font/woff2" crossorigin />
+    <meta name="theme-color" content="" />
+    <link rel="icon" type="image/png" />
     <link rel="preload" href="/fonts/dejavu-sans-mono-bold.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>ASCENT // SOLARIS</title>
     <style>
-      /* One pixel font for the whole interface, shipped with the game (SIL OFL). DejaVu
-         fills in the few symbols it lacks (★ → ✓), so iPhones never fall back to Courier. */
-      @font-face {
-        font-family: "Pixelify Sans";
-        font-weight: 500;
-        font-display: block;
-        src: url("/fonts/pixelify-sans-500.woff2") format("woff2");
-      }
-      @font-face {
-        font-family: "Pixelify Sans";
-        font-weight: 700;
-        font-display: block;
-        src: url("/fonts/pixelify-sans-700.woff2") format("woff2");
-      }
+      /* The interface font ships with the game: iPhones have no DejaVu and would fall back to Courier. */
       @font-face {
         font-family: "DejaVu Sans Mono";
         font-weight: 700;
@@ -65,16 +51,16 @@
         bottom: calc(7% + env(safe-area-inset-bottom));
         width: 100%;
         text-align: center;
-        font: 500 13px/1.5 "Pixelify Sans", "DejaVu Sans Mono", monospace;
+        font: bold 12px/1.5 "DejaVu Sans Mono", monospace;
         z-index: 1;
-        letter-spacing: .08em;
+        letter-spacing: .14em;
         text-transform: uppercase;
-        color: #FFF0D6;
+        color: var(--cream);
         text-shadow: 0 2px 2px #101637, 0 0 8px #101637;
         pointer-events: none;
       }
       .caption {
-        top: calc(5% + env(safe-area-inset-top));
+        top: calc(7% + env(safe-area-inset-top));
         bottom: auto;
         font-size: 11px;
         white-space: pre;
@@ -93,13 +79,13 @@
       }
       .brand[hidden] { display: none; }
       .branded .caption { top: calc(7% + env(safe-area-inset-top) + 34px); }
-      .branded .card:not(.share) { top: calc(7% + env(safe-area-inset-top) + 72px); }
+      .branded .card:not(.daily) { top: calc(7% + env(safe-area-inset-top) + 72px); }
       .story {
         position: fixed;
         inset: auto 0 0;
         padding: 15vh 7% calc(6vh + 7vh + env(safe-area-inset-bottom));
-        color: #FFF0D6;
-        font: 500 clamp(16px,4.6vw,21px)/1.4 "Pixelify Sans","DejaVu Sans Mono",monospace;
+        color: var(--cream);
+        font: 500 clamp(16px,4.5vw,22px)/1.32 Georgia,"DejaVu Serif","DejaVu Sans Mono",serif;
         z-index: 1;
         text-align: center;
         text-wrap: balance;
@@ -111,7 +97,7 @@
       .story:empty { display: none; }
       canvas.atlas {
         pointer-events: none;
-        background: #070b1c;
+        background: transparent;
         object-fit: contain;
         z-index: 3;
       }
@@ -122,8 +108,8 @@
         top: calc(6px + env(safe-area-inset-top));
         display:grid; place-items:center;
         width:44px; height:44px;
-        border:0; background:transparent; color:#FFF0D6;
-        filter:drop-shadow(0 1px 2px #070a18);
+        border:0; background:transparent; color:var(--cream);
+        cursor:pointer;
         z-index:5;
       }
       .card {
@@ -132,130 +118,61 @@
         left:50%;
         transform:translateX(-50%);
         top:calc(7% + 38px + env(safe-area-inset-top));
-        font:500 13px "Pixelify Sans","DejaVu Sans Mono",monospace;
+        font:bold 11px "DejaVu Sans Mono",monospace;
         text-transform:uppercase;
         text-decoration:none;
-        color:#FFF0D6;
-        background:#101637bc;
+        color:var(--cream);
+        background:transparent;
         padding:10px 14px;
         white-space:nowrap;
-        border:1px solid #FF5500;
+        border:1px solid transparent;
       }
       button.card { cursor:pointer; }
-      .card.share {
+      .card.daily {
         top:auto;
         bottom:calc(7% + 40px + env(safe-area-inset-bottom));
       }
-      .target {
-        position:fixed; top:0; left:0; pointer-events:none;
-        color:#dfebfa; opacity:.65;
-        border-radius:50%; box-sizing:border-box;
-        border:1px dashed currentColor;
+      .hint {font-size:clamp(10px,2.7vw,12px);letter-spacing:.08em;text-wrap:balance}
+      .summit-title {
+        position:fixed;top:20%;width:100%;text-align:center;pointer-events:none;
+        color:#ffdf81;font:bold clamp(24px,9vw,48px) "DejaVu Sans Mono",monospace;
+        letter-spacing:.14em;z-index:2;
       }
-      .target::before {
-        content:""; position:absolute; inset:0; border-radius:50%;
-        transform:scale(var(--pulse)); border:2px solid currentColor;
-      }
-      .target[data-phase=open],.target[data-phase=perfect] {
-        opacity:1; color:#99ffff; border-style:solid;
-        box-shadow:0 0 10px #68eeff66,inset 0 0 12px #68eeff55;
-      }
-      .target[data-phase=perfect]{
-        color:#ffdf81; box-shadow:0 0 11px #ffcd5588,inset 0 0 14px #ffcd5577;
-      }
-      .target[data-phase=miss],.target[data-phase=wind] {color:#ff7356;opacity:1;}
-      .hint { font-size:clamp(11px,3.2vw,13px); }
+      .summit-title .hud-face {text-shadow:0 calc(2 * var(--pixel)) var(--night),0 calc(3 * var(--pixel)) #67e9ea}
+      @media (max-height:520px){.summit-title{top:34%}}
+      .sound[hidden],.orbit[hidden],.callsign[hidden] {display:none}
+      .atlas-button {left:12px;right:auto;font:bold 12px monospace;text-transform:uppercase;cursor:pointer}
+      .orbit {position:fixed;z-index:4;pointer-events:none;border:1px solid #86edff;
+        border-radius:50%;translate:-50% -50%}
+      .callsign {position:fixed;z-index:4;left:50%;translate:-50% 0;bottom:24%;
+        font:16px monospace;width:14ch;text-align:center;background:#101637;color:var(--cream);
+        padding:8px;border:1px solid #86edff}
+      @media (prefers-reduced-motion:no-preference){
+        body:not(.quiet) .orbit {animation:orbit 2s ease-out infinite}
+        body:not(.quiet) .brand {animation:breathe 2.4s ease-in-out infinite alternate}
 
-      /* The briefing: what this world will throw at you, with its icon. */
-      .danger {
-        position: fixed;
-        left: 7%; right: 7%;
-        bottom: calc(7% + 30px + env(safe-area-inset-bottom));
-        display: flex; gap: 10px; align-items: center; justify-content: center;
-        color: #FFF0D6;
-        font: 500 13px/1.35 "Pixelify Sans","DejaVu Sans Mono",monospace;
-        text-shadow: 0 1px 3px #080b15;
-        z-index: 1;
-        pointer-events: none;
       }
-      .danger:empty { display: none; }
-      .icon { width: 24px; height: 24px; flex: none; image-rendering: pixelated; position: static; filter: drop-shadow(0 0 4px #ff5340); }
-      .danger .icon { display: block; }
-      .story:has(~ .danger:not(:empty)) { padding-bottom: calc(6vh + 7vh + 58px + env(safe-area-inset-bottom)); }
-
-      /* Back to the title screen. */
-      .back {
-        position: fixed;
-        left: max(4px, env(safe-area-inset-left));
-        top: calc(4px + env(safe-area-inset-top));
-        width: 44px; height: 44px;
-        border: 0; background: transparent; color: #FFF0D6;
-        font: 700 30px/1 "Pixelify Sans", monospace;
-        filter: drop-shadow(0 1px 2px #070a18);
-        z-index: 5;
+      @keyframes orbit {to {scale:1.65;opacity:0}}
+      @keyframes breathe {from {scale:.99;translate:0 -1px}to {scale:1.015;translate:0 1px}}
+      .hud-face {display:inline-block;pointer-events:none;position:relative;max-width:100%}
+      .hud-word {white-space:nowrap;display:inline-block}
+      .hud-word>span {display:inline-block;position:relative}
+      .hud-word>span[data-digit] {visibility:hidden}
+      .hud-word>span[data-digit]::after {content:attr(data-digit);position:absolute;inset:0;visibility:visible}
+      .caption,.hint,.story,.hud-face {text-shadow:var(--pixel) var(--pixel) var(--night)}
+      .sound .hud-face {display:grid;place-items:center}
+      .sound .hud-face::before,.card .hud-face::before {
+        content:"";position:absolute;z-index:-1;
+        background:var(--night);border:1px solid #99ffff;
+        box-shadow:var(--pixel) var(--pixel) var(--night);
       }
-      .back[hidden] { display: none; }
-
-      /* The altitude tape up the right edge. */
-      canvas.tape {
-        position: fixed;
-        inset: auto;
-        right: calc(14px + env(safe-area-inset-right));
-        top: 27%;
-        height: 42vh;
-        width: calc(42vh * 7 / 102);
-        z-index: 1;
-        pointer-events: none;
-      }
-
-      /* The iris: every scene change closes to the ring and opens again. */
-      .iris { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
-      .iris[hidden] { display: none; }
-
-      /* Title screen. */
-      .menu {
-        position: fixed; inset: 0; z-index: 6;
-        display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
-        padding: 0 7% calc(8vh + env(safe-area-inset-bottom));
-        background: linear-gradient(#0B102300 0%, #0B102300 34%, #0B1023e0 62%, #0B1023 100%);
-        color: #FFF0D6;
-        font-family: "Pixelify Sans","DejaVu Sans Mono",monospace;
-        text-align: center;
-        box-sizing: border-box;
-      }
-      .menu[hidden] { display: none; }
-      .menu-logo { width: 84px; height: 84px; }
-      .menu h1 { margin: 8px 0 2px; font: 700 clamp(22px,7.4vw,30px)/1 "Pixelify Sans",monospace; letter-spacing: .06em; }
-      .menu h1 b { color: #FF5500; }
-      .tagline { margin: 6px 0 22px; font-size: 14px; color: #c9d2e6; }
-      .choices { display: flex; flex-direction: column; gap: 10px; width: min(330px, 86vw); }
-      .choice {
-        font: 500 16px/1.2 "Pixelify Sans","DejaVu Sans Mono",monospace;
-        text-transform: uppercase; letter-spacing: .06em;
-        color: #FFF0D6; background: #101637d0;
-        border: 2px solid #FF5500; padding: 11px 12px 10px;
-        cursor: pointer;
-      }
-      .choice.primary { background: #FF5500; color: #0B1023; }
-      .choice small { display: block; margin-top: 3px; font-size: 11px; text-transform: none; letter-spacing: .02em; opacity: .78; }
-      .foot { margin: 14px 0 0; font-size: 12px; color: #a7b6d0; }
-      .boot { display: none; }
-      .booting > :not(.boot) { visibility: hidden; }
-      .booting .boot {
-        display: flex; flex-direction: column; align-items: center; gap: 14px;
-        position: absolute; inset: 0; justify-content: center;
-        font-size: 12px; letter-spacing: .1em; color: #7fe8f0; background: #0B1023;
-      }
-      .boot svg { width: 120px; height: 120px; }
-      .boot circle {
-        fill: none; stroke: #7fe8f0; stroke-width: 3;
-        stroke-dasharray: 252; stroke-dashoffset: 252;
-        transform: rotate(90deg); transform-origin: 50% 50%;
-        animation: draw 1.1s steps(18) forwards;
-      }
-      .boot span { opacity: 0; animation: show .1s 1.1s steps(1) forwards; }
-      @keyframes draw { to { stroke-dashoffset: 0; } }
-      @keyframes show { to { opacity: 1; } }
+      .sound .hud-face::before {inset:-5px -6px;border-radius:7px;border-color:#86edff85}
+      .card .hud-face::before {inset:-11px -15px;border-radius:4px;
+        box-shadow:0 3px #396481,0 5px var(--night)}
+      .card .hud-face,.sound .hud-face {isolation:isolate}
+      .branded .caption .hud-word {font-weight:bold}
+      .caption.summit {font-size:clamp(10px,3.25vw,16px);letter-spacing:.045em}
+      .caption.summit .hud-word:first-child {color:#ffdf81}
     </style>
   </head>
   <body>
