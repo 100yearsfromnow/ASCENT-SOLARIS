@@ -1,0 +1,48 @@
+/** ASCENT // SOLARIS brand colours. */
+export const NIGHT = '#0B1023';
+export const CREAM = '#FFF0D6';
+export const ORANGE = '#FF5500';
+
+/**
+ * The logo on a 2D canvas: a cream peak inside a tilted orange ring. `size` is
+ * the width of its 100 × 100 design box, centred on (cx, cy). The ring's back
+ * half goes behind the peak and its front half over it.
+ */
+export function drawMark(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number): void {
+  const ring = (from: number, to: number) => {
+    ctx.save();
+    ctx.translate(50, 50.5);
+    ctx.rotate(-13 * Math.PI / 180);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 38, 10, 0, from, to);
+    ctx.strokeStyle = ORANGE;
+    ctx.lineWidth = 3.6;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.restore();
+  };
+  ctx.save();
+  ctx.translate(cx - size / 2, cy - size / 2);
+  ctx.scale(size / 100, size / 100);
+  ring(Math.PI, 2 * Math.PI); // back (upper) half
+  ctx.beginPath();
+  ctx.moveTo(50, 22);
+  ctx.lineTo(80, 74);
+  ctx.lineTo(20, 74);
+  ctx.closePath();
+  ctx.fillStyle = CREAM;
+  ctx.fill();
+  ring(0, Math.PI); // front (lower) half
+  ctx.restore();
+}
+
+/** The logo as an image for the DOM screens, hidden until shown. */
+export function logo(container: HTMLElement): HTMLImageElement {
+  const img = document.createElement('img');
+  img.src = import.meta.env.BASE_URL + 'brand/ascent-mark.svg';
+  img.alt = '';
+  img.className = 'brand';
+  img.hidden = true;
+  container.appendChild(img);
+  return img;
+}

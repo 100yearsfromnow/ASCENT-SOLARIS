@@ -6,6 +6,7 @@ import { Atlas } from '../ui/Atlas';
 import { Transit } from '../fx/Transit';
 import { Turntable } from '../fx/Turntable';
 import { Daily, share } from './Daily';
+import { logo } from '../ui/brand';
 import { cliffWindow } from '../worlds/Mountain';
 import * as THREE from 'three';
 import { Climber } from '../climber/Climber';
@@ -37,6 +38,7 @@ export class Game {
   private feedback='';
   private feedbackLeft=0;
   private readonly atlas: Atlas;
+  private readonly logo: HTMLImageElement;
   private transit?: Transit;
   private travelling=false;
   private briefing?: Turntable; // the spinning model shown before each climb
@@ -101,7 +103,8 @@ export class Game {
     this.card.textContent='Save postcard ↓';
     this.card.hidden=true;
     container.appendChild(this.card);
-    this.atlas = new Atlas(container);
+    this.logo = logo(container);
+    this.atlas = new Atlas(container, this.logo);
     try {
       for(const world of worlds) if(localStorage.getItem('solaris:flag:'+world.id)) this.flags.add(world.id);
     } catch { /* Track flags in memory only. */ }
@@ -212,6 +215,7 @@ export class Game {
   }
 
   private enter(index: number, resume=false, daily?: Daily): void {
+    this.brand(false);
     this.daily=daily;
     this.result=undefined;
     this.shareButton.hidden=this.dailyButton.hidden=true;
@@ -285,6 +289,7 @@ export class Game {
 
   /** Spin a model of the peak before the climb, with its real height. */
   private brief(): void {
+    this.brand(true);
     this.briefing?.dispose();
     this.briefing = new Turntable(this.world, this.current / this.last);
     this.climbText = [this.caption.textContent ?? '', this.story.textContent ?? '', this.hint.textContent ?? ''];
@@ -313,6 +318,7 @@ export class Game {
     this.result = today;
     this.briefing?.dispose();
     this.briefing = new Turntable(today.world, 1);
+    this.brand(true);
     this.dailyButton.hidden = true;
     this.shareButton.hidden = false;
     this.caption.textContent = 'Daily Summit #' + today.number + '  ✓\n' + today.world.peak;
@@ -320,7 +326,15 @@ export class Game {
     this.hint.textContent = 'Next summit in ' + Daily.nextIn() + '  ·  Tap to go back';
   }
 
+  /** The logo above the caption, on the title screens only. */
+  private brand(on: boolean): void {
+    this.logo.hidden = !on;
+    this.logo.removeAttribute('style'); // the atlas places it by hand
+    this.logo.parentElement?.classList.toggle('branded', on);
+  }
+
   private endBriefing(): void {
+    this.brand(false);
     this.dailyButton.hidden = true;
     this.briefing?.dispose();
     this.briefing = undefined;
@@ -344,7 +358,7 @@ export class Game {
   private tap(x:number,y:number): void {
     this.score.unlock();
     if(!this.atlas.canvas.hidden){
-      this.atlas.canvas.hidden=true;
+      this.atlas.hide();
       this.transit ??= new Transit();
       this.transit.begin(this.next===1);
       this.travelling=true;
