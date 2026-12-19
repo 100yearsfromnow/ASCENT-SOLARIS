@@ -5,6 +5,7 @@ import { Ascent, type Risk } from '../hazards/Ascent';
 import { Atlas } from '../ui/Atlas';
 import { Transit } from '../fx/Transit';
 import { Turntable } from '../fx/Turntable';
+import { Daily, share } from './Daily';
 import { cliffWindow } from '../worlds/Mountain';
 import * as THREE from 'three';
 import { Climber } from '../climber/Climber';
@@ -31,11 +32,16 @@ export class Game {
   private travelling=false;
   private briefing?: Turntable; // the spinning model shown before each climb
   private climbText: string[] = [];
+  private daily?: Daily; // today's Daily Summit, while climbing it
+  private result?: Daily; // a finished Daily Summit, while showing its result
+  private home = 0; // the expedition's world, to return to after the Daily Summit
+  private readonly dailyButton = document.createElement('button');
+  private readonly shareButton = document.createElement('button');
   private readonly flags=new Set<string>();
   private readonly levels = new Map<string, ReturnType<typeof buildLevel>>();
   private level!: ReturnType<typeof buildLevel>;
   private index = 0;
-  private get world() { return this.worlds[this.index]; }
+  private get world() { return this.daily?.world ?? this.worlds[this.index]; }
   private get holds() { return this.level.holds; }
   private get next() { return (this.index + 1) % this.worlds.length; }
   private readonly camera = new THREE.PerspectiveCamera(50, 1, 0.3, 2000);
@@ -100,10 +106,32 @@ export class Game {
     });
     window.addEventListener('resize', () => this.resize());
     this.resize();
-    let active = location.hash.slice(1);
+    this.dailyButton.className='card daily';
+    this.dailyButton.hidden=true;
+    this.dailyButton.onclick=()=>{
+      this.score.unlock();
+      this.home=this.index;
+      this.openDaily();
+    };
+    this.shareButton.className='card';
+    this.shareButton.hidden=true;
+    this.shareButton.textContent='Share result';
+    this.shareButton.onclick=async()=>{
+      const d=this.result ?? this.daily;
+      if(!d?.done) return;
+      if(await share(d.shareText())) {
+        this.shareButton.textContent='Copied  ✓';
+        setTimeout(()=>{ this.shareButton.textContent='Share result'; },1600);
+      }
+    };
+    container.append(this.dailyButton,this.shareButton);
+    const dailyLink = location.hash==='#daily';
+    let active = dailyLink ? '' : location.hash.slice(1);
     try { active ||= localStorage.getItem('solaris:active') ?? ''; } catch { /* Private mode */ }
-    if(active==='atlas') this.openAtlas();
-    else this.enter(Math.max(0,worlds.findIndex(w => w.id === active)),true);
+    this.home = Math.max(0,worlds.findIndex(w => w.id === active));
+    if(dailyLink) this.openDaily();
+    else if(active==='atlas') this.openAtlas();
+    else this.enter(this.home,true);
     if (import.meta.env.DEV) Object.assign(window, { game: this }); // for testing in a browser
   }
 
@@ -114,7 +142,7 @@ export class Game {
   private save(): void {
     if (this.saved===this.current) return;
     this.saved=this.current;
-    if(this.practice) return;
+    if(this.practice || this.daily) return; // neither touches the expedition's save
     if(this.current===this.holds.length-1) this.flags.add(this.world.id);
     try {
       if(this.challenge) localStorage.setItem('solaris:stats:'+this.world.id,this.challenge.snapshot());
@@ -129,7 +157,10 @@ export class Game {
     return metres.toLocaleString('en-GB')+' / '+this.world.summitM.toLocaleString('en-GB')+' m';
   }
 
-  private enter(index: number, resume=false): void {
+  private enter(index: number, resume=false, daily?: Daily): void {
+    this.daily=daily;
+    this.result=undefined;
+    this.shareButton.hidden=this.dailyButton.hidden=true;
     this.card.hidden=true;
     this.index = index;
     this.score.mode=this.world.id==='moon'?'moon':'earth';
@@ -137,8 +168,9 @@ export class Game {
     this.falling=undefined;
     this.climber.gripping=false;
     const world = this.world;
-    this.level = this.levels.get(world.id) ?? buildLevel(world);
-    this.levels.set(world.id, this.level);
+    const key = world.id + ':' + world.terrain.seed; // a Daily Summit has its own seed
+    this.level = this.levels.get(key) ?? buildLevel(world);
+    this.levels.set(key, this.level);
     // Reparent shared objects so repeat trips use one renderer, model and input listener.
     this.level.scene.add(this.camera, this.climber.object, this.sun, this.sun.target);
     this.sun.color.set(world.sky.sun.color);
@@ -158,7 +190,8 @@ export class Game {
     }
     this.challenge=world.hazard ? new Ascent(world.hazard,world.summitM,this.holds.length-1) : undefined;
     let snapshot=null;
-    if(this.practice && this.challenge) this.current=Math.ceil((this.challenge.rules.gustM??0)/this.world.summitM*(this.holds.length-1));
+    if(this.daily) this.current=this.daily.startStep(this.holds.length-1,world.hazard?.checkpointSteps ?? 25);
+    else if(this.practice && this.challenge) this.current=Math.ceil((this.challenge.rules.gustM??0)/this.world.summitM*(this.holds.length-1));
     else if(resume && this.challenge) {
       try {snapshot=localStorage.getItem('solaris:stats:'+world.id);} catch { /* session only */ }
     }
@@ -174,6 +207,10 @@ export class Game {
     if(this.practice && this.challenge) {
       this.caption.textContent='EVEREST  /  PRACTICE';
       this.story.textContent='Move quickly on red rock. Pause when the wind rises.';
+    }
+    if(this.daily) {
+      this.caption.textContent='DAILY SUMMIT #'+this.daily.number+'\n'+this.altitude();
+      this.story.textContent='';
     }
     this.save();
     this.summitTime = -1;
@@ -192,9 +229,36 @@ export class Game {
       this.world.summitM.toLocaleString('en-GB') + ' m';
     this.story.textContent = '';
     this.hint.textContent = this.current ? 'Tap to carry on climbing' : 'Tap to start the climb';
+    if (this.daily) {
+      this.caption.textContent = 'Daily Summit #' + this.daily.number + '\n' + this.world.peak + '  ·  ' + this.altitude();
+      this.hint.textContent = 'Tap to start  ·  Scored once a day';
+    } else if (!this.practice) {
+      const today = new Daily(this.worlds);
+      this.dailyButton.textContent = 'Daily Summit #' + today.number + (today.done ? '  ✓' : '');
+      this.dailyButton.hidden = false;
+    }
+  }
+
+  /** Today's Daily Summit: climb it, or see today's result if it's done. */
+  private openDaily(): void {
+    const today = new Daily(this.worlds);
+    if (!today.done) {
+      this.enter(today.base, false, today);
+      return;
+    }
+    this.daily = undefined;
+    this.result = today;
+    this.briefing?.dispose();
+    this.briefing = new Turntable(today.world, 1);
+    this.dailyButton.hidden = true;
+    this.shareButton.hidden = false;
+    this.caption.textContent = 'Daily Summit #' + today.number + '  ✓\n' + today.world.peak;
+    this.story.textContent = today.summary();
+    this.hint.textContent = 'Next summit in ' + Daily.nextIn() + '  ·  Tap to go back';
   }
 
   private endBriefing(): void {
+    this.dailyButton.hidden = true;
     this.briefing?.dispose();
     this.briefing = undefined;
     [this.caption.textContent, this.story.textContent, this.hint.textContent] = this.climbText;
@@ -231,12 +295,17 @@ export class Game {
       if(this.transit?.skippable) this.arrive();
       return;
     }
+    if (this.result) {
+      this.enter(this.home, true);
+      return;
+    }
     if (this.briefing) {
       this.endBriefing();
       return;
     }
     if (this.summitTime >= 0) {
       if (this.summitTime < 1.8) return;
+      if (this.daily) { this.enter(this.home, true); return; }
       if(this.practice) { this.enter(0); return; }
       if (++this.page < this.world.ending.length) this.tellStory();
       else this.openAtlas();
@@ -272,6 +341,12 @@ export class Game {
   }
 
   private tellStory(): void {
+    if(this.daily){
+      this.story.textContent=this.daily.summary();
+      this.hint.textContent='Tap to return to the expedition';
+      this.shareButton.hidden=false;
+      return;
+    }
     if(this.practice){
       this.story.textContent='Practice complete. Your expedition is still where you left it.';
       this.hint.textContent='Tap to practise again';
@@ -292,6 +367,7 @@ export class Game {
     const risk=this.challenge?.attempt(beat,leap);
     if(risk) { this.fall(risk); return; }
     this.current++;
+    this.daily?.move(this.current, beat);
     this.caption.textContent=this.altitude();
     this.score.groove(beat);
     this.score.play(leap?'jump':beat?'perfect':'grab');
@@ -309,6 +385,7 @@ export class Game {
     this.target.hide();
     this.climber.gripping=false;
     a.falls++;
+    this.daily?.fall(this.current+1);
     const checkpoint=a.checkpoint;
     let target=Math.max(checkpoint,this.current-2);
     if(a.rock(target)==='brittle') target--;
@@ -403,10 +480,12 @@ export class Game {
     if(this.challenge?.resting) this.climber.rest(this.holds[this.current],this.breath.value);
 
     this.hazards(dt);
+    if (this.daily && this.challenge?.started && this.summitTime < 0) this.daily.time += dt;
     if (!this.climber.busy && !this.falling) this.save();
     const last = this.holds.length - 1;
     if (this.summitTime < 0 && this.current === last && !this.climber.busy) {
       this.summitTime = 0;
+      this.daily?.finish(this.world.summitM);
       this.score.play('summit');
       this.story.textContent='';
       this.hint.textContent='';
@@ -485,7 +564,7 @@ export class Game {
     }
     cliffWindow(this.level.cliff,c.y,27,22);
     this.pixel.render(this.level.scene, this.camera);
-    if(!this.practice && this.summitTime>=1.8 && this.card.hidden){
+    if(!this.practice && !this.daily && this.summitTime>=1.8 && this.card.hidden){
       this.card.download='Ascent-Solaris-'+this.world.id+'.png';
       this.card.href=postcard(this.pixel.renderer.domElement,this.world,this.challenge?.stars);
       this.card.hidden=false;
