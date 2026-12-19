@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Climber, type Motion } from '../climber/Climber';
+import { Climber } from '../climber/Climber';
 import { PixelRenderer } from '../fx/PixelRenderer';
 import { createSky, ranges, spindrift } from '../fx/Sky';
 import { createStarfield } from '../fx/Starfield';
@@ -10,17 +10,8 @@ import { createMountain } from '../worlds/Mountain';
 import { placeRoute, RouteView, type Hold } from '../worlds/Route';
 import type { World } from '../worlds/World';
 
-const REACH = 2.2; // metres one tap can climb
-const LEAP = 3.6; // metres one swipe can leap at 1 g; scales with 1 / gravity
-const EARTH_G = 9.81;
-const TAP_PX = 48; // how close to a hold a tap must land
-const REACH_SEC = 0.3; // a steady move, on the breath
+const REACH = 2.2; // Longer moves automatically use the leap animation.
 
-/**
- * One climb: tap a reachable hold to move to it, swipe to leap to a farther one,
- * press and hold to grip. Off the breath, the climber slips back down.
- * At the summit the camera circles; tap to climb again.
- */
 export class Game {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(50, 1, 0.3, 2000);
@@ -36,10 +27,9 @@ export class Game {
   private readonly holds: Hold[];
   private readonly route: RouteView;
   private readonly summit: THREE.Vector3;
-  private readonly leapReach: number;
-
+  private readonly hint = document.createElement('div');
   private current = 0;
-  private readonly history: number[] = []; // holds climbed through, for slipping back
+  private queued = false;
   private summitTime = -1; // seconds since the summit, or -1 while climbing
   private snapCamera = true;
 
@@ -47,8 +37,6 @@ export class Game {
   private readonly camLook = new THREE.Vector3();
   private readonly look = new THREE.Vector3();
   private readonly tmp = new THREE.Vector3();
-  private readonly screenA = new THREE.Vector2();
-  private readonly screenB = new THREE.Vector2();
 
   constructor(
     container: HTMLElement,
@@ -83,17 +71,14 @@ export class Game {
     this.holds = placeRoute(world.route, mountain.mesh, this.summit);
     this.route = new RouteView(this.holds, palette.holds);
     this.scene.add(this.route.object, this.climber.object);
-    this.leapReach = Math.min(25, (LEAP * EARTH_G) / world.gravity);
 
     this.camera.add(this.ring.object);
     this.scene.add(this.camera);
 
-    new Touch(this.pixel.renderer.domElement, {
-      tap: (x, y) => this.tap(x, y),
-      holdStart: () => this.setGrip(true),
-      holdEnd: () => this.setGrip(false),
-      swipe: (dx, dy) => this.swipe(dx, dy),
-    });
+    this.hint.className = 'hint';
+    this.hint.setAttribute('role', 'status');
+    container.appendChild(this.hint);
+    new Touch(this.pixel.renderer.domElement, () => this.tap());
 
     window.addEventListener('resize', () => this.resize());
     this.resize();
@@ -107,114 +92,41 @@ export class Game {
 
   private restart(): void {
     this.current = 0;
-    this.history.length = 0;
+    this.queued = false;
+    this.hint.textContent = 'Tap anywhere to climb';
     this.summitTime = -1;
     this.climber.hangAt(this.holds[0]);
-    this.route.show(0, REACH, this.leapReach);
+    this.route.show(0, REACH);
     this.snapCamera = true;
   }
 
-  // --- the one control -------------------------------------------------------
-
-  private tap(x: number, y: number): void {
+  private tap(): void {
     if (this.summitTime >= 0) {
-      if (this.summitTime > 1.5) this.restart();
+      if (this.summitTime >= 1.5) this.restart();
       return;
     }
-    if (this.climber.busy) return;
-    const target = this.pickHold(x, y);
-    if (target < 0) return;
-    if (this.judge()) {
-      this.ring.steady();
-      this.climbTo(target, 'reach');
-    } else {
-      this.ring.slipped();
-      this.slip(1);
+    if (this.current === this.holds.length - 1) return;
+    if (this.climber.busy) {
+      // Accept one early tap without allowing a long chain of unattended moves.
+      this.queued = true;
+      return;
     }
+    this.advance();
   }
 
-  private swipe(dx: number, dy: number): void {
-    const steady = this.judge();
-    this.ring.leap(dx, -dy, steady);
-    if (this.summitTime >= 0 || this.climber.busy) return;
-    const target = this.leapTarget(dx, dy);
-    if (target < 0) return;
-    if (steady) this.climbTo(target, 'leap');
-    else this.slip(2);
-  }
-
-  private setGrip(on: boolean): void {
-    this.climber.gripping = on;
-    this.ring.grip(on, on && this.judge());
-  }
-
-  /** Is this moment on the breath? Buzzes the phone on a slip. */
-  private judge(): boolean {
-    const steady = this.breath.onBreath;
-    if (!steady) navigator.vibrate?.(30);
-    return steady;
-  }
-
-  // --- moves -----------------------------------------------------------------
-
-  private climbTo(index: number, motion: Motion): void {
+  private advance(): void {
+    if (this.current === 0) this.hint.textContent = '';
     const from = this.holds[this.current];
-    const to = this.holds[index];
-    const fly = Math.sqrt((2 * from.hand.distanceTo(to.hand)) / this.world.gravity) * 0.8;
-    this.history.push(this.current);
-    this.moveTo(index, motion, motion === 'leap' ? THREE.MathUtils.clamp(fly, 0.35, 2.5) : REACH_SEC);
+    const next = this.holds[++this.current];
+    const distance = from.hand.distanceTo(next.hand);
+    const leap = distance > REACH;
+    const flight = .8 * Math.sqrt(2 * distance / this.world.gravity);
+    // The breath rewards good timing with a quicker reach. Every tap still works.
+    const seconds = leap ? THREE.MathUtils.clamp(flight, .35, 2.5) : this.breath.onBreath ? .30 : .40;
+    this.climber.move(next, leap ? 'leap' : 'reach', seconds);
+    this.route.show(this.current, REACH);
+    this.ring.steady();
   }
-
-  /** Slide back down `count` holds; the drop takes as long as gravity says. */
-  private slip(count: number): void {
-    let index = this.current;
-    for (let i = 0; i < count && this.history.length > 0; i++) index = this.history.pop()!;
-    if (index === this.current) return;
-    const drop = Math.max(0.3, this.holds[this.current].hand.y - this.holds[index].hand.y);
-    this.moveTo(index, 'fall', Math.max(0.25, Math.sqrt((2 * drop) / this.world.gravity)));
-  }
-
-  private moveTo(index: number, motion: Motion, seconds: number): void {
-    this.current = index;
-    this.climber.move(this.holds[index], motion, seconds);
-    this.route.show(index, REACH, this.leapReach);
-  }
-
-  /** The reachable hold nearest the tap on screen, or -1. */
-  private pickHold(x: number, y: number): number {
-    const from = this.holds[this.current].hand;
-    let best = -1;
-    let bestPx = TAP_PX;
-    for (const h of this.holds) {
-      if (h.index === this.current || from.distanceTo(h.hand) > REACH) continue;
-      const px = this.toScreen(h.hand, this.screenA).distanceTo(this.screenB.set(x, y));
-      if (px < bestPx) [best, bestPx] = [h.index, px];
-    }
-    return best;
-  }
-
-  /** The farthest leapable hold in the swipe's direction (screen space, y down), or -1. */
-  private leapTarget(dx: number, dy: number): number {
-    const from = this.holds[this.current].hand;
-    const origin = this.toScreen(from, this.screenB);
-    let best = -1;
-    let bestDist = 0;
-    for (const h of this.holds) {
-      const dist = from.distanceTo(h.hand);
-      if (h.index === this.current || dist > this.leapReach || dist <= bestDist) continue;
-      const s = this.toScreen(h.hand, this.screenA).sub(origin).normalize();
-      if (s.x * dx + s.y * dy >= 0.85) [best, bestDist] = [h.index, dist];
-    }
-    return best;
-  }
-
-  /** World point to CSS pixels. */
-  private toScreen(p: THREE.Vector3, out: THREE.Vector2): THREE.Vector2 {
-    this.tmp.copy(p).project(this.camera);
-    return out.set(((this.tmp.x + 1) / 2) * window.innerWidth, ((1 - this.tmp.y) / 2) * window.innerHeight);
-  }
-
-  // --- frame -----------------------------------------------------------------
 
   private resize(): void {
     const w = window.innerWidth;
@@ -230,12 +142,20 @@ export class Game {
     this.breath.update(dt);
     this.climber.update(dt, this.breath.value);
 
+    if (this.queued && !this.climber.busy) {
+      this.queued = false;
+      this.advance();
+    }
     const last = this.holds.length - 1;
     if (this.summitTime < 0 && this.current === last && !this.climber.busy) {
       this.summitTime = 0;
       this.ring.steady();
     }
-    if (this.summitTime >= 0) this.summitTime += dt;
+    if (this.summitTime >= 0) {
+      const previous = this.summitTime;
+      this.summitTime += dt;
+      if (previous < 1.5 && this.summitTime >= 1.5) this.hint.textContent = 'Tap to climb again';
+    }
 
     // Camera: out from the face, off to one side to open the view across the valley.
     // At the summit it circles.

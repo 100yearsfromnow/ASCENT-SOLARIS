@@ -34,6 +34,19 @@
         image-rendering: pixelated;
         image-rendering: crisp-edges;
       }
+      .hint {
+        position: fixed;
+        bottom: calc(7% + env(safe-area-inset-bottom));
+        width: 100%;
+        text-align: center;
+        font: bold 12px/1.5 "DejaVu Sans Mono", monospace;
+        z-index: 1;
+        letter-spacing: .14em;
+        text-transform: uppercase;
+        color: #fff4d6;
+        text-shadow: 0 2px 2px #101637, 0 0 8px #101637;
+        pointer-events: none;
+      }
     </style>
   </head>
   <body>

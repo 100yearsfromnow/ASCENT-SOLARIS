@@ -35,7 +35,7 @@ export function placeRoute(route: World['route'], mountain: THREE.Mesh, summit: 
   }));
 }
 
-/** The hold markers. Colour says what one tap or one leap can reach; the summit hold is white. */
+/** The hold markers. Only the next hold glows; the summit hold is white. */
 export class RouteView {
   readonly object = new THREE.Group();
   private readonly meshes: THREE.Mesh[];
@@ -81,17 +81,16 @@ export class RouteView {
     });
   }
 
-  show(current: number, reach: number, leap: number): void {
+  show(current: number, reach: number): void {
     const from = this.holds[current].hand;
     const last = this.holds.length - 1;
     this.meshes.forEach((m, i) => {
       const d = from.distanceTo(this.holds[i].hand);
-      m.children[0].visible = i > current && d <= leap;
+      m.children[0].visible = i === current + 1;
       if (i === last) m.material = this.summit;
-      else if (i === current) m.material = this.dim;
+      else if (i !== current + 1) m.material = this.dim;
       else if (d <= reach) m.material = this.reach;
-      else if (d <= leap) m.material = this.leap;
-      else m.material = this.dim;
+      else m.material = this.leap;
     });
   }
 }

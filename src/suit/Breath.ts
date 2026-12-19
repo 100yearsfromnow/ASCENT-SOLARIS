@@ -3,7 +3,7 @@ const PERIOD = 3.2;
 /** Lungs fuller than this count as "on the breath" (about a third of each cycle). */
 const ON_THRESHOLD = 0.7;
 
-/** The suit's breathing pulse. Moves made on the breath are steady; off it, they slip. */
+/** The suit's breathing pulse. On-beat reaches get a small speed boost. */
 export class Breath {
   private time = 0;
   /** 0 = empty lungs, 1 = full. */

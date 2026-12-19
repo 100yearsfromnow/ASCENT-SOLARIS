@@ -12,9 +12,8 @@ Deployed to GitHub Pages from `main` (Vite `base` is `/ASCENT-SOLARIS/`; Pages p
 - **One world = one JSON file in `src/worlds`.** Each file holds that world's
   gravity, temperature, sky, hazard and hold route. No world data in code.
   The file's shape is `src/worlds/World.ts`; `earth.json` is the example.
-- **One control.** Tap holds, press and hold to grip, swipe to leap. Nothing else.
-- **Climb on the breath.** Climbing is timed with the suit's breathing pulse:
-  moves made on the breath are fast and steady, moves off the breath slip.
+- **One control.** Tap anywhere to advance to the next hold. Grip and jump automatically.
+- **Breathing.** A tap on the breath makes a reach faster. Never penalise other taps.
 - **Almost no text on screen.** The suit is a single ring around the climber;
   it carries all status (breath, grip, heat, radiation).
 - **Pixel-3D look.** Render at low resolution, upscale with sharp pixels
@@ -36,7 +35,7 @@ Deployed to GitHub Pages from `main` (Vite `base` is `/ASCENT-SOLARIS/`; Pages p
 | `src/worlds`    | One JSON per world, terrain/height-map building    |
 | `src/hazards`   | Weather, cold/heat, radiation, falling rock        |
 | `src/fx`        | Pixel renderer, sky, particles                     |
-| `src/input`     | Touch: tap, hold, swipe                            |
+| `src/input`     | Touch: tap anywhere                               |
 | `src/ui`        | The few on-screen elements                         |
 | `public/models` | 3D models                                          |
 | `public/skies`  | Sky textures                                       |
@@ -48,3 +47,4 @@ Deployed to GitHub Pages from `main` (Vite `base` is `/ASCENT-SOLARIS/`; Pages p
 - `npm run dev` – dev server (also on LAN, for testing on a phone)
 - `npm run build` – type-check and build to `dist/`
 - `npm run preview` – serve the build
+
