@@ -5,9 +5,9 @@ export function classify(ms:number, dx:number, dy:number){
 }
 
 export class Touch {
-  constructor(canvas:HTMLCanvasElement, classic:boolean,
-              advance:(x:number,y:number,swipe:boolean)=>void, brace:(on:boolean)=>void){
-    let id=-1, x=0, y=0, start=0, timer=0;
+  constructor(canvas:HTMLCanvasElement, classic:()=>boolean,
+              advance:(x:number,y:number,swipe:boolean,beat:number)=>void, brace:(on:boolean)=>void, sample:()=>number){
+    let id=-1, x=0, y=0, start=0, timer=0, beat=0;
     const cancel=()=>{
       clearTimeout(timer);
       id=-1;
@@ -16,7 +16,8 @@ export class Touch {
     canvas.addEventListener('pointerdown',e=>{
       if(!e.isPrimary || e.button!==0 || id!==-1) return;
       e.preventDefault();
-      if(classic) return advance(e.clientX,e.clientY,false);
+      beat=sample();
+      if(classic()) return advance(e.clientX,e.clientY,false,beat);
       id=e.pointerId;
       canvas.setPointerCapture(id);
       x=e.clientX; y=e.clientY; start=e.timeStamp;
@@ -26,7 +27,7 @@ export class Touch {
       if(id!==e.pointerId) return;
       const action=classify(e.timeStamp-start,e.clientX-x,e.clientY-y);
       cancel();
-      if(action==='tap'||action==='swipe') advance(x,y,action==='swipe');
+      if(action==='tap'||action==='swipe') advance(x,y,action==='swipe',beat);
     });
     for(const name of ['pointercancel','lostpointercapture'] as const)
       canvas.addEventListener(name,e=>{ if(id===e.pointerId) cancel(); });

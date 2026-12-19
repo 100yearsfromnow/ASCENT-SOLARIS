@@ -21,6 +21,13 @@ const TIERS=[0,2,5,9,14];
  */
 export class Score {
   world=0;
+  flow=false;
+  private paused=false;
+  pause(on:boolean){
+    this.paused=on;
+    if(on) void this.ctx?.suspend();
+    else if(!this.muted) void this.ctx?.resume().catch(()=>{});
+  }
   strain=0;
   private filter?:BiquadFilterNode;
   private ctx?:AudioContext;
@@ -54,12 +61,12 @@ export class Score {
     sync();container.appendChild(button);
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden) void this.ctx?.suspend();
-      else if(!this.muted && this.ctx) void this.ctx.resume().catch(()=>{});
+      else if(!this.paused && !this.muted && this.ctx) void this.ctx.resume().catch(()=>{});
     });
   }
 
   unlock(){
-    if(this.muted || !window.AudioContext) return;
+    if(this.paused || this.muted || !window.AudioContext) return;
     if(!this.ctx){
       try { this.ctx=new AudioContext(); } catch { return; }
       const c=this.ctx;
@@ -111,6 +118,7 @@ export class Score {
       const shift=[0,5,-3,7,-5,9,-7,2,-2,4,10,-10][this.world];
       const chord=chords[(Math.floor(k/16)+this.world)%8].map(note=>note+shift);
       if(!flight && tick%8===0){
+        if(this.flow) this.tone(pitch(chord[2]+12),t,1.25,.047,"sine");
         const s=this.strain;
         this.filter?.frequency.setTargetAtTime(15000-13900*s,t,.24);
         this.tone(88,t,.15,.085+s*.065,'sine',39);

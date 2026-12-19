@@ -31,7 +31,7 @@ function coastline() {
 
 export function earthrise(config: NonNullable<World['sky']['earth']>) {
   const material = new THREE.ShaderMaterial({
-    uniforms: { land: {value:coastline()}, time:{value:0} },
+    uniforms: { spin:{value:0}, land: {value:coastline()}, time:{value:0} },
     vertexShader: `
       varying vec2 v;
       void main(){
@@ -42,6 +42,7 @@ export function earthrise(config: NonNullable<World['sky']['earth']>) {
       }`,
     fragmentShader: `
       uniform sampler2D land;
+      uniform float spin;
       uniform float time;
       varying vec2 v;
       float hash(vec2 p){return fract(sin(dot(p,vec2(75.31,41.73)))*4375.21);}
@@ -57,7 +58,7 @@ export function earthrise(config: NonNullable<World['sky']['earth']>) {
         if(r>1.+.023*check) discard;
         vec3 n=vec3(p,sqrt(max(0.,1.-r*r)));
         vec2 uv=vec2(.539+atan(n.x,n.z)/6.283185,.5+asin(n.y)/3.14159);
-        float coast=texture2D(land,uv).a;
+        float coast=texture2D(land,vec2(fract(uv.x+spin),uv.y)).a;
         vec2 wind=uv*vec2(24.,48.)+vec2(time*.024,0.);
         wind.y+=2.1*noise(wind*.52);
         float cloud=.67*noise(wind)+.33*noise(wind*3.);
