@@ -650,7 +650,13 @@ export class Game {
         // Past the dose budget, the summit is worth two stars at most.
         const stars=Math.min(this.challenge.stars,this.radiation.over?2:3);
         this.caption.textContent+='\n'+'★'.repeat(stars)+'☆'.repeat(3-stars);
-        if(this.world.radiation) this.caption.textContent+='  ·  '+this.radiation.label();
+        if(this.world.radiation) {
+          // Its own span: uppercase would turn µSv and mSv into "MSV".
+          const dose=document.createElement('span');
+          dose.className='unit';
+          dose.textContent='  ·  '+this.radiation.label();
+          this.caption.append(dose);
+        }
       }
       this.ring.object.visible = false;
       this.ring.steady();
