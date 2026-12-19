@@ -20,6 +20,10 @@ export class SuitRing {
   private readonly track = makeRing(.022);
   private readonly dose = makeRing(.022,-Math.PI/2);
   private flash = 0;
+  private time=0;
+  private refill=1;
+  private resting=false;
+  vivid=false;
 
   constructor() {
     this.track.renderOrder=9;
@@ -41,14 +45,21 @@ export class SuitRing {
    */
   update(dt:number, breath:Breath, energy=100, danger=false, resting=false, stress=0, dose=0, exposed=false) {
     this.flash=Math.max(0,this.flash-dt*4);
-    this.object.scale.setScalar(.88+.24*breath.value);
+    this.time+=dt;
+    if(this.resting && !resting) this.refill=0;
+    this.resting=resting;
+    this.refill+=dt;
+    const bounce=.24*Math.exp(-6*this.refill)*Math.sin(13*this.refill);
+    const r=this.vivid?.88+.24*breath.value+bounce:1;
+    const wobble=this.vivid?(.024*Math.abs(stress)+.018*Math.min(1,dose)+(energy<12?.033:0))*Math.sin(this.time*13):0;
+    this.object.scale.set(r+wobble,r-wobble,1);
     this.arc.geometry.setDrawRange(0,6*Math.ceil(SEGMENTS*energy/100));
-    const color=resting ? REST : danger ? DANGER : energy<26 ? LOW : breath.onBreath ? LIT : DIM;
+    const color=resting ? REST : danger ? DANGER : energy<12 ? RAD : energy<26 ? LOW : breath.onBreath ? LIT : DIM;
     this.arc.material.color.copy(color).lerp(FLASH,danger?0:this.flash);
-    const numb=Math.abs(stress)>=.7 ? .75+.25*Math.sin(performance.now()/90) : 1; // flickers when numb
+    const numb=this.vivid && Math.abs(stress)>=.7 ? .75+.25*Math.sin(performance.now()/90) : 1; // flickers when numb
     this.track.material.color.copy(TRACK).lerp(stress<0?FROST:HEAT,Math.min(1,Math.abs(stress)*1.15)*numb);
     this.dose.geometry.setDrawRange(0,6*Math.ceil(SEGMENTS*Math.min(1,dose)));
-    this.dose.material.color.copy(RAD).multiplyScalar(exposed ? .6+.4*Math.sin(performance.now()/45) : dose>=1 ? 1 : .75);
+    this.dose.material.color.copy(RAD).multiplyScalar(this.vivid && exposed ? .6+.4*Math.sin(performance.now()/45) : dose>=1 ? 1 : .75);
   }
 }
 

@@ -97,7 +97,7 @@
       .story:empty { display: none; }
       canvas.atlas {
         pointer-events: none;
-        background: #070b1c;
+        background: transparent;
         object-fit: contain;
         z-index: 3;
       }
@@ -109,7 +109,7 @@
         display:grid; place-items:center;
         width:44px; height:44px;
         border:0; background:transparent; color:var(--cream);
-        filter:drop-shadow(0 1px 2px #070a18);
+        cursor:pointer;
         z-index:5;
       }
       .card {
@@ -122,10 +122,10 @@
         text-transform:uppercase;
         text-decoration:none;
         color:var(--cream);
-        background:#101637bc;
+        background:transparent;
         padding:10px 14px;
         white-space:nowrap;
-        border:1px solid var(--cream);
+        border:1px solid transparent;
       }
       button.card { cursor:pointer; }
       .card.daily {
@@ -136,7 +136,14 @@
         right: calc(44px + max(8px,env(safe-area-inset-right)));
         font-size:24px;
       }
-      .hint { font-size:clamp(10px,2.85vw,12px); }
+      .hint {font-size:clamp(10px,2.7vw,12px);letter-spacing:.08em;text-wrap:balance}
+      .summit-title {
+        position:fixed;top:20%;width:100%;text-align:center;pointer-events:none;
+        color:#ffdf81;font:bold clamp(24px,9vw,48px) "DejaVu Sans Mono",monospace;
+        letter-spacing:.14em;z-index:2;
+      }
+      .summit-title .hud-face {text-shadow:0 calc(2 * var(--pixel)) var(--night),0 calc(3 * var(--pixel)) #67e9ea}
+      @media (max-height:520px){.summit-title{top:34%}}
       .sound[hidden],.orbit[hidden],.callsign[hidden] {display:none}
       .atlas-button {left:12px;right:auto;font:bold 12px monospace;text-transform:uppercase;cursor:pointer}
       .orbit {position:fixed;z-index:4;pointer-events:none;border:1px solid #86edff;
@@ -146,11 +153,30 @@
         padding:8px;border:1px solid #86edff}
       @media (prefers-reduced-motion:no-preference){
         body:not(.quiet) .orbit {animation:orbit 2s ease-out infinite}
-        body:not(.quiet) .brand,body:not(.quiet) .hint {animation:breathe 2.4s ease-in-out infinite alternate}
-        body:not(.quiet) .branded .caption {animation:breathe 2s ease-in-out infinite alternate-reverse}
+        body:not(.quiet) .brand {animation:breathe 2.4s ease-in-out infinite alternate}
+
       }
       @keyframes orbit {to {scale:1.65;opacity:0}}
       @keyframes breathe {from {scale:.99;translate:0 -1px}to {scale:1.015;translate:0 1px}}
+      .hud-face {display:inline-block;pointer-events:none;position:relative;max-width:100%}
+      .hud-word {white-space:nowrap;display:inline-block}
+      .hud-word>span {display:inline-block;position:relative}
+      .hud-word>span[data-digit] {visibility:hidden}
+      .hud-word>span[data-digit]::after {content:attr(data-digit);position:absolute;inset:0;visibility:visible}
+      .caption,.hint,.story,.hud-face {text-shadow:var(--pixel) var(--pixel) var(--night)}
+      .sound .hud-face {display:grid;place-items:center}
+      .sound .hud-face::before,.card .hud-face::before {
+        content:"";position:absolute;z-index:-1;
+        background:var(--night);border:1px solid #99ffff;
+        box-shadow:var(--pixel) var(--pixel) var(--night);
+      }
+      .sound .hud-face::before {inset:-5px -6px;border-radius:7px;border-color:#86edff85}
+      .card .hud-face::before {inset:-11px -15px;border-radius:4px;
+        box-shadow:0 3px #396481,0 5px var(--night)}
+      .card .hud-face,.sound .hud-face {isolation:isolate}
+      .branded .caption .hud-word {font-weight:bold}
+      .caption.summit {font-size:clamp(10px,3.25vw,16px);letter-spacing:.045em}
+      .caption.summit .hud-word:first-child {color:#ffdf81}
     </style>
   </head>
   <body>

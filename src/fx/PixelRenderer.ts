@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+import { stage } from './Turntable';
+import { NIGHT } from '../ui/brand';
 import { TripMode } from './TripMode';
 import type { TripPreset } from '../worlds/tripPresets';
 import fragmentShader from './trip.frag?raw';
@@ -23,6 +25,8 @@ export class PixelRenderer {
     minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,
     type:THREE.UnsignedByteType,generateMipmaps:false
   });
+  private readonly atlas=stage(new THREE.Color(NIGHT),new THREE.Color(NIGHT),'earth');
+  private atlasId='';
   private readonly screen=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
   private readonly uniforms={
     source:{value:this.target.texture},
@@ -56,6 +60,19 @@ export class PixelRenderer {
 
   render(scene: THREE.Scene, camera: THREE.Camera): void {
     this.renderer.render(scene, camera);
+  }
+
+  /** Procedural colour behind the transparent atlas, without a screen texture. */
+  menu(preset:TripPreset,aspect:number,dt:number,vivid:boolean){
+    const u=this.atlas.material.uniforms;
+    if(this.atlasId!==preset.id){
+      this.atlasId=preset.id;
+      preset.palette.forEach((hex,i)=>u.ink.value[i].set(hex));
+    }
+    u.time.value+=dt;
+    u.strength.value=vivid?.26:0;
+    u.aspect.value=aspect;
+    this.renderer.render(this.atlas,this.screen);
   }
 
   climb(scene:THREE.Scene,camera:THREE.Camera,preset:TripPreset,progress:number,
