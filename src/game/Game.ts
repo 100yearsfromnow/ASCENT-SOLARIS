@@ -4,6 +4,7 @@ import { Score } from '../audio/Score';
 import { Ascent, type Risk } from '../hazards/Ascent';
 import { Atlas } from '../ui/Atlas';
 import { Transit } from '../fx/Transit';
+import { Turntable } from '../fx/Turntable';
 import { cliffWindow } from '../worlds/Mountain';
 import * as THREE from 'three';
 import { Climber } from '../climber/Climber';
@@ -28,6 +29,8 @@ export class Game {
   private readonly atlas: Atlas;
   private transit?: Transit;
   private travelling=false;
+  private briefing?: Turntable; // the spinning model shown before each climb
+  private climbText: string[] = [];
   private readonly flags=new Set<string>();
   private readonly levels = new Map<string, ReturnType<typeof buildLevel>>();
   private level!: ReturnType<typeof buildLevel>;
@@ -176,6 +179,25 @@ export class Game {
     this.climber.hangAt(this.holds[this.current]);
     this.level.route.show(this.current, REACH, this.challenge);
     this.snapCamera = true;
+    if (!this.practice) this.brief();
+  }
+
+  /** Spin a model of the peak before the climb, with its real height. */
+  private brief(): void {
+    this.briefing?.dispose();
+    this.briefing = new Turntable(this.world, this.current / (this.holds.length - 1));
+    this.climbText = [this.caption.textContent ?? '', this.story.textContent ?? '', this.hint.textContent ?? ''];
+    this.caption.textContent = this.world.world + '  /  ' + this.world.peak + '\n' +
+      this.world.summitM.toLocaleString('en-GB') + ' m';
+    this.story.textContent = '';
+    this.hint.textContent = this.current ? 'Tap to carry on climbing' : 'Tap to start the climb';
+  }
+
+  private endBriefing(): void {
+    this.briefing?.dispose();
+    this.briefing = undefined;
+    [this.caption.textContent, this.story.textContent, this.hint.textContent] = this.climbText;
+    this.snapCamera = true;
   }
 
   private openAtlas(): void {
@@ -206,6 +228,10 @@ export class Game {
     }
     if(this.travelling) {
       if(this.transit?.skippable) this.arrive();
+      return;
+    }
+    if (this.briefing) {
+      this.endBriefing();
       return;
     }
     if (this.summitTime >= 0) {
@@ -363,6 +389,11 @@ export class Game {
     if(this.travelling && this.transit){
       if(this.transit.update(dt,this.camera.aspect)) this.arrive();
       else this.pixel.render(this.transit.scene,this.transit.camera);
+      return;
+    }
+    if (this.briefing) {
+      this.briefing.update(dt, this.camera);
+      this.pixel.render(this.briefing.scene, this.briefing.camera);
       return;
     }
     this.breath.update(dt);
