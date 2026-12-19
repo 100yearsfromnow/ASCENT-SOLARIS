@@ -1,3 +1,4 @@
+import { Chalk } from '../fx/Chalk';
 import { Expedition } from '../ui/Expedition';
 import { Launch } from '../fx/Launch';
 import { Session,settings,read,store,clock } from './Session';
@@ -110,6 +111,8 @@ export class Game {
   private readonly clock = new THREE.Clock();
   private readonly breath = new Breath();
   private readonly ring = new SuitRing();
+  private readonly chalk=new Chalk();
+  private contact?:{limb:number;heavy:boolean;gold:boolean};
   private readonly climber = new Climber();
   private readonly story = document.createElement('div');
   private page = 0;
@@ -350,6 +353,8 @@ export class Game {
 
   /** Stand relaxed with the boots on a row. */
   private setStance(row: number): void {
+    this.contact=undefined;
+    this.chalk.reset();
     this.grips = stance(this.route, row);
     this.climber.setStance(this.grips.map(i => this.route.stones[i].pos));
     this.reachDirty = true;
@@ -399,7 +404,7 @@ export class Game {
     this.score.flow=false;
     this.score.strain=0;
     this.echoes.reset();
-    this.level.scene.add(this.echoes.object);
+    this.level.scene.add(this.echoes.object,this.chalk.object);
     // Reparent shared objects so repeat trips use one renderer, model and input listener.
     this.level.scene.add(this.camera, this.climber.object, this.sun, this.sun.target);
     // Shared objects have been reparented. Release the old mountain before the next flight.
@@ -551,9 +556,21 @@ export class Game {
     if(location.hash==='#atlas') history.replaceState(null,'',location.pathname+location.search);
   }
 
-  private feedbackGrip(beat:boolean){
+  private land(limb:number,heavy:boolean,gold:boolean){
     if(!this.vivid) return;
-    if(beat) navigator.vibrate?.(12);
+    const amount=heavy?12:gold?8:4;
+    if(limb<0){
+      this.chalk.puff(this.climber.rests(0),amount);
+      this.chalk.puff(this.climber.rests(1),amount);
+    }else this.chalk.puff(this.climber.rests(limb),amount);
+    this.climber.land(heavy?1:gold?.55:.36);
+    navigator.vibrate?.(heavy?22:gold?12:6);
+    this.score.contact(heavy);
+  }
+
+  private feedbackGrip(beat:boolean,heavy:boolean,limb=-1){
+    this.contact={limb,heavy,gold:beat};
+    if(!this.vivid) return;
     this.hud.fire(beat?'gold':this.classic?'slip':'tap');
     if(beat) this.target.burst();
   }
@@ -602,7 +619,7 @@ export class Game {
     for(;this.best<this.current;this.best++) this.daily?.move(this.best+1,beat);
     this.climate.moved();
     this.caption.textContent=this.altitude();
-    this.feedbackGrip(beat);
+    this.feedbackGrip(beat,gap);
     this.score.groove(beat);
     this.score.play(gap?'jump':beat?'perfect':'grab');
     this.ring.steady();
@@ -773,7 +790,7 @@ export class Game {
     }
     c.moved();
     this.caption.textContent=this.altitude();
-    this.feedbackGrip(beat);
+    this.feedbackGrip(beat,dyno,limb);
     this.score.groove(beat);
     this.run.move(beat);
     this.score.play(dyno?'jump':beat?'perfect':'grab');
@@ -791,6 +808,8 @@ export class Game {
   }
 
   private fall(reason: Risk) {
+    this.contact=undefined;
+    if(this.vivid) navigator.vibrate?.([10,40,10]);
     const a=this.challenge!;
     this.run.take();
     this.run.move(false);
@@ -835,6 +854,7 @@ export class Game {
     this.challenge!.recover(this.current,f.caught);
     this.falling=undefined;
     this.setStance(this.current);
+    if(f.caught) this.land(-1,true,false);
     this.climate.at(this.metres());
     this.caption.textContent=this.altitude();
     this.snapCamera=true;
@@ -999,7 +1019,16 @@ export class Game {
     this.score.strain=this.strain;
     this.climber.react(this.vivid?this.strain:0,this.vivid?this.climate.stress:0,this.vivid?this.radiation.load:0);
     this.breath.update(dt, this.score.pulse()); // the breath rides the music's beat
+    this.climber.expressive=this.vivid;
+    this.climber.slowDrop=this.vivid && !!this.falling && !this.falling.final && !this.falling.caught;
     this.climber.update(dt, this.breath.value);
+    if(this.vivid) this.chalk.update(dt,this.gravity);
+    else if(this.chalk.object.visible) this.chalk.reset();
+    if(this.contact && !this.climber.busy){
+      const {limb,heavy,gold}=this.contact;
+      this.contact=undefined;
+      this.land(limb,heavy,gold);
+    }
     if(this.challenge?.resting) this.climber.rest(this.breath.value);
     if(!this.climber.busy && !this.falling && this.reachDirty) {
       this.updateReach();
@@ -1085,6 +1114,13 @@ export class Game {
     this.camPos.lerp(this.tmp, this.snapCamera ? 1 : 1 - Math.exp(-dt * (this.falling?.final ? 24 : 4)));
     this.snapCamera = false;
     this.camera.position.copy(this.camPos);
+    // Temporary dolly only during locked movement. Never feed it back into
+    // the follow camera or use it when a player can pick individual stones.
+    if(this.vivid && !this.classic && this.summitTime<0){
+      const rest=this.challenge?.resting ? Math.sin(Math.PI*this.challenge.restLeft/this.challenge.rules.restSec) : 0;
+      const pull=.22*this.climber.flight+.54*rest-.09*this.climber.plunge;
+      this.camera.position.lerp(this.camLook,-pull);
+    }
     this.camera.lookAt(this.camLook);
     this.camera.updateMatrixWorld();
     this.sun.target.position.copy(c);
