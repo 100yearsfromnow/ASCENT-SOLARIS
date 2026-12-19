@@ -1,5 +1,8 @@
 import { BREATH_SEC } from '../suit/Breath';
 
+import { voices, phrase, musicLevel } from './WorldMusic';
+import type { Hazard } from '../hazards/Encounter';
+
 type Cue = 'miss'|'grab'|'perfect'|'jump'|'rest'|'break'|'fall'|'catch'|'wind'|'summit'|'launch'|'arrive'|'tick'|'flare';
 const chords = [
   [50,57,62,65,69],[46,53,60,62,65],[41,48,57,60,65],[48,55,60,64,67],
@@ -20,7 +23,32 @@ const TIERS=[0,2,5,9,14];
  * It builds with your rhythm: perfect moves in a row bring in layers, misses and falls take them away.
  */
 export class Score {
-  world=0;
+  private world=0;
+  private voice=voices.earth;
+  private altitude=0;
+  private level=1;
+  private music?:GainNode;
+  private alerts?:GainNode;
+  private left?:StereoPannerNode;
+  private right?:StereoPannerNode;
+  private grip?:StereoPannerNode;
+
+  destination(id:string,index:number){
+    this.world=index;
+    this.voice=voices[id] ?? voices.earth;
+    this.mix(0,false,false);
+    this.reset();
+  }
+
+  mix(altitude:number,warning:boolean,resting:boolean){
+    this.altitude=altitude;
+    const level=musicLevel(warning,resting);
+    if(level===this.level) return;
+    this.level=level;
+    if(this.ctx && this.music){
+      this.music.gain.setTargetAtTime(level,this.ctx.currentTime,warning?.035:.32);
+    }
+  }
   flow=false;
   private paused=false;
   pause(on:boolean){
@@ -76,11 +104,26 @@ export class Score {
       this.filter.type='lowpass';
       this.filter.frequency.value=15000;
       this.output.connect(this.filter).connect(c.destination);
+      // Keep alerts centred and independent of fatigue filtering and music gain.
+      this.alerts=c.createGain();
+      this.alerts.gain.value=.43;
+      this.alerts.connect(c.destination);
+      this.music=c.createGain();
+      this.music.gain.value=this.level;
+      this.music.connect(this.output);
       for(let i=0;i<TIERS.length;i++){
         const layer=c.createGain();
         layer.gain.value=i<=this.tier?1:0;
-        layer.connect(this.output);
+        layer.connect(this.music);
         this.layers.push(layer);
+      }
+      if(typeof c.createStereoPanner==='function'){
+        this.left=c.createStereoPanner();
+        this.right=c.createStereoPanner();
+        this.grip=c.createStereoPanner();
+        this.left.connect(this.layers[0]);
+        this.right.connect(this.layers[0]);
+        this.grip.connect(this.output);
       }
       this.noise=c.createBuffer(1,c.sampleRate*2,c.sampleRate);
       const data=this.noise.getChannelData(0);
@@ -107,18 +150,35 @@ export class Score {
     src.connect(filter).connect(gain).connect(to);src.start(t);src.stop(t+d);
   }
 
+  private chord(k:number){
+    return chords[(Math.floor(k/16)+this.world)%8].map(note=>note+this.voice.shift);
+  }
+
+  private motif(t:number,tick:number,chord:number[]){
+    const v=this.voice, note=phrase(v,tick,this.altitude,this.flow);
+    if(!note) return;
+    const hz=pitch(chord[note.index]+v.octave);
+    const reply=t+STEP*v.answer;
+    this.left?.pan.setTargetAtTime(note.pan,t,.05);
+    this.right?.pan.setTargetAtTime(-note.pan,reply,.05);
+    this.tone(hz,t,v.decay,note.level,v.wave,hz*v.glide,this.left??this.layers[0]);
+    const answer=hz*(this.flow?2:1);
+    this.tone(answer,reply,v.decay*.74,note.echo,'sine',answer/v.glide,this.right??this.layers[0]);
+  }
+
   private schedule(){
-    if(!this.ctx || this.ctx.state!=='running' || this.muted) return;
+    if(!this.ctx || this.ctx.state!=='running' || this.muted || this.paused || document.hidden) return;
     const now=this.ctx.currentTime;
     if(this.next<now) this.next=now+.02;
     while(this.next<now+.18){
       const k=this.beat%128, tick=k%16, t=this.next;
       const flight=this.mode==='flight', lunar=this.mode==='moon';
       // Each destination changes the key and the order of the harmonic progression.
-      const shift=[0,5,-3,7,-5,9,-7,2,-2,4,10,-10][this.world];
-      const chord=chords[(Math.floor(k/16)+this.world)%8].map(note=>note+shift);
+      const shift=this.voice.shift;
+      const chord=this.chord(k);
+      if(!flight) this.motif(t,tick,chord);
       if(!flight && tick%8===0){
-        if(this.flow) this.tone(pitch(chord[2]+12),t,1.25,.047,"sine");
+        if(this.flow) this.tone(pitch(chord[2]+12),t,1.25,.047,"sine",pitch(chord[2]+12),this.layers[0]);
         const s=this.strain;
         this.filter?.frequency.setTargetAtTime(15000-13900*s,t,.24);
         this.tone(88,t,.15,.085+s*.065,'sine',39);
@@ -202,11 +262,25 @@ export class Score {
     if(rising && !this.muted && tier>=2) this.hiss(now,.55,.045,2600+tier*900); // a swell as a layer comes in
   }
 
-  contact(heavy:boolean){
+  warn(kind:Hazard['kind']){
+    if(kind==='gust') return this.play('wind');
+    if(kind==='ray') return this.play('flare');
     if(!this.ctx || this.muted) return;
     const t=this.ctx.currentTime;
-    this.hiss(t,heavy?.14:.065,heavy?.14:.055,1800);
-    if(heavy) this.tone(124,t,.16,.105,'sine',47);
+    if(kind==='shadow'){
+      this.tone(750,t,.58,.095,'sine',265,this.alerts);
+      this.tone(530,t+.38,.55,.076,'sine',185,this.alerts);
+    }else{
+      for(const delay of [0,.16,.32]) this.tone(225,t+delay,.15,.13,'triangle',74,this.alerts);
+    }
+  }
+
+  contact(heavy:boolean,pan:number){
+    if(!this.ctx || this.muted) return;
+    const t=this.ctx.currentTime;
+    this.grip?.pan.setTargetAtTime(Math.max(-.85,Math.min(.85,pan)),t,.006);
+    this.hiss(t,heavy?.14:.065,heavy?.14:.055,1800,this.grip??this.output);
+    if(heavy) this.tone(124,t,.16,.105,'sine',47,this.grip??this.output);
   }
 
   play(cue:Cue){
@@ -221,7 +295,7 @@ export class Score {
       case 'grab':this.hiss(t,.082,.14,950);this.tone(174,t,.08,.12,'triangle',90);break;
       case 'perfect':{
         // Each perfect in a row climbs one note up the chord.
-        const chord=chords[Math.floor((this.beat%128)/16)];
+        const chord=this.chord((this.beat+127)%128);
         const n=chord[1+this.streak%4]+12*(1+Math.min(1,Math.floor(this.streak/4)));
         chime([n,n+7],.048);
         break;
@@ -231,9 +305,9 @@ export class Score {
       case 'break':this.hiss(t,.17,.28,2900);this.hiss(t+.1,.22,.23,800);break;
       case 'fall':this.tone(390,t,.62,.055,'square',76);this.hiss(t,.7,.12,470);break;
       case 'catch':chime([62,74,81],.06);break;
-      case 'wind':this.hiss(t,1.95,.31,560);this.tone(480,t,.7,.08,'sine',720);break;
+      case 'wind':this.hiss(t,1.95,.31,560,this.alerts);this.tone(480,t,.7,.08,'sine',720,this.alerts);break;
       case 'tick':this.hiss(t,.012,.16,3600+Math.random()*1800);break; // one Geiger click
-      case 'flare':this.tone(620,t,.24,.045,'sine',940);this.tone(620,t+.3,.24,.045,'sine',940);this.tone(620,t+.6,.32,.05,'sine',1240);break;
+      case 'flare':this.tone(620,t,.24,.045,'sine',940,this.alerts);this.tone(620,t+.3,.24,.045,'sine',940,this.alerts);this.tone(620,t+.6,.32,.05,'sine',1240,this.alerts);break;
       case 'summit':chime([50,57,62,65,69,74,77,81],.15);break;
       case 'launch':this.hiss(t,1.9,.3,330);this.tone(47,t,1.85,.2,'triangle',890);break;
       case 'arrive':chime([81,76,69,74],.14);

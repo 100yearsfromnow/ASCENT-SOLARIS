@@ -239,10 +239,9 @@ export class Game {
     this.summitTitle.hidden=true;
     this.score.pause(false);
     this.score.mode='earth';
-    this.score.world=0;
+    this.score.destination('earth',0);
     this.score.flow=false;
     this.score.strain=0;
-    this.score.reset();
     this.ui.home();
   }
 
@@ -392,8 +391,7 @@ export class Game {
     this.card.hidden=true;
     this.index = index;
     this.score.mode=this.world.hazard?.type==='vacuum'?'moon':'earth';
-    this.score.world=this.index;
-    this.score.reset();
+    this.score.destination(this.world.id,this.index);
     this.falling=undefined;
     this.climber.gripping=false;
     const world = this.world;
@@ -557,6 +555,9 @@ export class Game {
   }
 
   private land(limb:number,heavy:boolean,gold:boolean){
+    const x=(i:number)=>this.toScreen(this.climber.rests(i)).x;
+    const contactX=limb<0 ? (x(0)+x(1))*.5 : x(limb);
+    this.score.contact(heavy,2*contactX/innerWidth-1);
     if(!this.vivid) return;
     const amount=heavy?12:gold?8:4;
     if(limb<0){
@@ -565,7 +566,6 @@ export class Game {
     }else this.chalk.puff(this.climber.rests(limb),amount);
     this.climber.land(heavy?1:gold?.55:.36);
     navigator.vibrate?.(heavy?22:gold?12:6);
-    this.score.contact(heavy);
   }
 
   private feedbackGrip(beat:boolean,heavy:boolean,limb=-1){
@@ -905,7 +905,7 @@ export class Game {
       const e=this.encounter, warned=e.warning;
       if(this.braced || !e.force) this.run.grace=Math.max(this.run.grace,settings[this.difficulty].grace);
       if(a.started && e.tick(dt,this.braced || this.assisted || this.run.flow>0 || this.run.grace>0)) return this.fall('gust');
-      if(!warned && e.warning) this.score.play(e.event.kind==='gust'?'wind':'flare');
+      if(!warned && e.warning) this.score.warn(e.event.kind);
       if(this.braced && !this.run.flow){
         a.energy=Math.max(0,a.energy-dt*(e.force?6+12*this.current/this.last:4));
         if(!a.energy && this.difficulty==='Extreme') return this.fall('exhausted');
@@ -1042,6 +1042,9 @@ export class Game {
       this.score.flow=this.run.streak>=3 || this.run.flow>0;
     }
     this.hazards(dt);
+    const audioDanger=this.encounter.warning || !!this.encounter.active || this.radiation.warning ||
+      this.radiation.flaring || !!this.challenge?.warning || !!this.falling;
+    this.score.mix(this.current/this.last,this.current<this.last && audioDanger,!!this.challenge?.resting);
     if(this.ui.screen!=='play') return;
     if (!this.climber.busy && !this.falling) this.save();
     if(this.run.queued && !this.climber.busy && !this.falling && !this.reachDirty){
