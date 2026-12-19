@@ -133,6 +133,7 @@ export class Game {
     this.card.hidden=true;
     this.index = index;
     this.score.mode=this.world.id==='moon'?'moon':'earth';
+    this.score.reset();
     this.falling=undefined;
     this.climber.gripping=false;
     const world = this.world;
@@ -292,6 +293,7 @@ export class Game {
     if(risk) { this.fall(risk); return; }
     this.current++;
     this.caption.textContent=this.altitude();
+    this.score.groove(beat);
     this.score.play(leap?'jump':beat?'perfect':'grab');
     const flight = .8 * Math.sqrt(2 * distance / this.world.gravity);
     // Timed gold leaps restore enough energy for another reach.
@@ -396,7 +398,7 @@ export class Game {
       this.pixel.render(this.briefing.scene, this.briefing.camera);
       return;
     }
-    this.breath.update(dt);
+    this.breath.update(dt, this.score.pulse()); // the breath rides the music's beat
     this.climber.update(dt, this.breath.value);
     if(this.challenge?.resting) this.climber.rest(this.holds[this.current],this.breath.value);
 

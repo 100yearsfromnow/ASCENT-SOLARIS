@@ -1,3 +1,5 @@
+import { BREATH_SEC } from '../suit/Breath';
+
 type Cue = 'miss'|'grab'|'perfect'|'jump'|'rest'|'break'|'fall'|'catch'|'wind'|'summit'|'launch'|'arrive';
 const chords = [
   [50,57,62,65,69],[46,53,60,62,65],[41,48,57,60,65],[48,55,60,64,67],
@@ -8,11 +10,23 @@ const melody = [74,0,0,69,0,72,0,0, 65,0,69,0,0,0,67,0,
   74,0,77,0,81,0,0,79, 77,0,0,74,70,0,0,0,
   69,0,72,0,0,65,0,0, 64,0,0,67,69,0,0,0];
 const pitch=(note:number)=>440*2**((note-69)/12);
+/** Eight steps per breath: the breath's peak falls on every eighth step, with the bass. */
+const STEP=BREATH_SEC/8;
+/** Perfect moves in a row needed for each layer: base, arpeggio, drums, melody, lead. */
+const TIERS=[0,2,5,9,14];
 
-/** Original pulse and triangle score. Schedule against the audio clock, independently of frame rate. */
+/**
+ * Original pulse and triangle score. Schedule against the audio clock, independently of frame rate.
+ * It builds with your rhythm: perfect moves in a row bring in layers, misses and falls take them away.
+ */
 export class Score {
   private ctx?:AudioContext;
   private output?:GainNode;
+  private readonly layers:GainNode[]=[];
+  private streak=0;
+  private tier=0;
+  private anchorBeat=0; // last scheduled step and its audio time, for the breath clock
+  private anchorTime=0;
   private noise?:AudioBuffer;
   private next=0;
   private beat=0;
@@ -49,6 +63,12 @@ export class Score {
       this.output=c.createGain();
       this.output.gain.value=.43;
       this.output.connect(c.destination);
+      for(let i=0;i<TIERS.length;i++){
+        const layer=c.createGain();
+        layer.gain.value=i<=this.tier?1:0;
+        layer.connect(this.output);
+        this.layers.push(layer);
+      }
       this.noise=c.createBuffer(1,c.sampleRate*2,c.sampleRate);
       const data=this.noise.getChannelData(0);
       for(let i=0;i<data.length;i++) data[i]=2*Math.random()-1;
@@ -57,21 +77,21 @@ export class Score {
     if(this.ctx.state!=='running') void this.ctx.resume().catch(()=>{});
   }
 
-  private tone(hz:number,t:number,d:number,vol:number,type:OscillatorType='triangle',end=hz){
+  private tone(hz:number,t:number,d:number,vol:number,type:OscillatorType='triangle',end=hz,to:AudioNode=this.output!){
     const c=this.ctx!;
     const o=c.createOscillator(), gain=c.createGain();
     o.type=type;o.frequency.setValueAtTime(hz,t);o.frequency.exponentialRampToValueAtTime(end,t+d);
     gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(vol,t+Math.min(.012,d/4));
     gain.gain.exponentialRampToValueAtTime(.0001,t+d);
-    o.connect(gain).connect(this.output!);o.start(t);o.stop(t+d+.01);
+    o.connect(gain).connect(to);o.start(t);o.stop(t+d+.01);
   }
 
-  private hiss(t:number,d:number,level:number,hz:number){
+  private hiss(t:number,d:number,level:number,hz:number,to:AudioNode=this.output!){
     const c=this.ctx!, src=c.createBufferSource(), filter=c.createBiquadFilter(), gain=c.createGain();
     src.buffer=this.noise!;filter.type='bandpass';filter.frequency.value=hz;
     gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(level,t+d*.18);
     gain.gain.exponentialRampToValueAtTime(.0001,t+d);
-    src.connect(filter).connect(gain).connect(this.output!);src.start(t);src.stop(t+d);
+    src.connect(filter).connect(gain).connect(to);src.start(t);src.stop(t+d);
   }
 
   private schedule(){
@@ -82,31 +102,98 @@ export class Score {
       const k=this.beat%128, tick=k%16, t=this.next;
       const flight=this.mode==='flight', lunar=this.mode==='moon';
       const chord=chords[Math.floor(k/16)];
-      if(tick%8===0) this.tone(pitch(chord[0]-12),t,1.55,.135);
-      if(tick===0) for(const n of chord.slice(1,4)) this.tone(pitch(n),t,2.8,.033,'sine');
-      if(flight || tick%2===0){
+      const tier=flight?3:this.tier;
+      const [base,arp,drums,lead,top]=this.layers;
+      // Base: bass and a soft chord pad, always.
+      if(tick%8===0) this.tone(pitch(chord[0]-12),t,1.55,.135,'triangle',pitch(chord[0]-12),base);
+      if(tick===0) for(const n of chord.slice(1,4)) this.tone(pitch(n),t,2.8,.033,'sine',pitch(n),base);
+      // 1: arpeggio.
+      if(tier>=1 && (flight || tick%2===0)){
         const n=chord[[1,2,3,4,3,2,4,2][Math.floor(tick/(flight?1:2))%8]];
-        this.tone(pitch(n+(lunar?12:0)),t,.28,.023,flight?'square':'triangle');
+        const hz=pitch(n+(lunar?12:0));
+        this.tone(hz,t,.28,.023,flight?'square':'triangle',hz,arp);
       }
-      if(k%2===0 && melody[k/2]){
+      // 2: drums (a soft low pulse on the airless Moon).
+      if(tier>=2){
+        if(!lunar && tick%4===0) this.tone(125,t,.18,.09,'sine',46,drums);
+        if(!lunar && tick%4===2) this.hiss(t,.07,.026,5200,drums);
+        if(lunar && tick%4===0) this.tone(70,t,.22,.05,'sine',52,drums);
+      }
+      // 3: melody.
+      if(tier>=3 && k%2===0 && melody[k/2]){
         const hz=pitch(melody[k/2]);
-        this.tone(hz,t,.58,lunar?.042:.023,lunar?'sine':'square');
-        this.tone(hz,t+.31,.65,.015,'triangle');
+        this.tone(hz,t,.58,lunar?.042:.023,lunar?'sine':'square',hz,lead);
+        this.tone(hz,t+.31,.65,.015,'triangle',hz,lead);
       }
-      if(!lunar && tick%4===0) this.tone(125,t,.18,.09,'sine',46);
-      if(!lunar && tick%4===2) this.hiss(t,.07,.026,5200);
-      this.beat++;this.next+=flight?.132:lunar?.25:.2;
+      // 4: the melody an octave up and quick hats (high shimmer on the Moon).
+      if(tier>=4){
+        if(!lunar && k%2===0 && melody[k/2]) this.tone(pitch(melody[k/2]+12),t,.3,.011,'square',pitch(melody[k/2]+12),top);
+        if(!lunar && tick%2===1) this.hiss(t,.04,.014,7600,top);
+        if(lunar && tick%2===1){
+          const hz=pitch(chord[1+(tick>>1)%4]+24);
+          this.tone(hz,t,.4,.012,'sine',hz,top);
+        }
+      }
+      this.anchorBeat=this.beat;this.anchorTime=t;
+      this.beat++;this.next+=flight?.132:STEP;
     }
   }
 
+  /** Where the music is in the breath: 0..1, peak at 0.5 on the downbeat. Undefined while silent. */
+  pulse():number|undefined{
+    const c=this.ctx;
+    if(!c || c.state!=='running' || this.muted || this.mode==='flight') return undefined;
+    const heard=c.currentTime-(c.outputLatency || c.baseLatency || 0);
+    const beat=this.anchorBeat+(heard-this.anchorTime)/STEP;
+    return (((beat+4)%8)+8)%8/8;
+  }
+
+  /** A move: on the breath builds the streak, an ordinary move keeps the layers you have. */
+  groove(onBreath:boolean){
+    this.streak=onBreath ? this.streak+1 : TIERS[this.tier];
+    this.setTier(TIERS.filter(n=>this.streak>=n).length-1);
+  }
+
+  /** Back to the base layer, for a new climb. */
+  reset(){ this.drop(TIERS.length); }
+
+  private drop(layers:number){
+    const tier=Math.max(0,this.tier-layers);
+    this.streak=TIERS[tier];
+    this.setTier(tier);
+  }
+
+  private setTier(tier:number){
+    if(tier===this.tier) return;
+    const rising=tier>this.tier;
+    this.tier=tier;
+    const c=this.ctx;
+    if(!c || !this.layers.length) return;
+    const now=c.currentTime;
+    this.layers.forEach((layer,i)=>{
+      layer.gain.cancelScheduledValues(now);
+      layer.gain.setTargetAtTime(i<=tier?1:0,now,i<=tier?.04:.25);
+    });
+    if(rising && !this.muted && tier>=2) this.hiss(now,.55,.045,2600+tier*900); // a swell as a layer comes in
+  }
+
   play(cue:Cue){
+    if(cue==='miss') this.drop(1);
+    if(cue==='fall') this.drop(TIERS.length);
+    if(cue==='summit') { this.streak=TIERS[TIERS.length-1]; this.setTier(TIERS.length-1); }
     if(!this.ctx || this.muted) return;
     const t=this.ctx.currentTime;
     const chime=(notes:number[],delay=.1)=>notes.forEach((n,i)=>this.tone(pitch(n),t+i*delay,.31,.074,'triangle'));
     switch(cue){
       case 'miss':this.tone(178,t,.1,.05,'triangle',133);break;
       case 'grab':this.hiss(t,.082,.14,950);this.tone(174,t,.08,.12,'triangle',90);break;
-      case 'perfect':chime([74,81],.048);break;
+      case 'perfect':{
+        // Each perfect in a row climbs one note up the chord.
+        const chord=chords[Math.floor((this.beat%128)/16)];
+        const n=chord[1+this.streak%4]+12*(1+Math.min(1,Math.floor(this.streak/4)));
+        chime([n,n+7],.048);
+        break;
+      }
       case 'jump':this.tone(155,t,.32,.077,'triangle',655);this.hiss(t,.32,.1,1450);break;
       case 'rest':chime([62,69,74]);break;
       case 'break':this.hiss(t,.17,.28,2900);this.hiss(t+.1,.22,.23,800);break;
