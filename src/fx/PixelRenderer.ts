@@ -4,7 +4,10 @@ import { stage } from './Turntable';
 import { NIGHT } from '../ui/brand';
 import { TripMode } from './TripMode';
 import type { TripPreset } from '../worlds/tripPresets';
-import fragmentShader from './trip.frag?raw';
+import trip from './trip.frag?raw';
+import visions from './visions.glsl?raw';
+import { visionStrength } from './Vision';
+const fragmentShader=trip.replace('#include <visions>',visions);
 
 const modes=['fallback','aurora_shear','phosphor_solarize','chromatic_echo','corona_kaleido',
   'oil_refract','comet_lattice','mandala_pulse','caustic_ripple','op_polarity',
@@ -29,6 +32,7 @@ export class PixelRenderer {
   private atlasId='';
   private readonly screen=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
   private readonly uniforms={
+    viewport:{value:new THREE.Vector2()}, vision:{value:0},
     source:{value:this.target.texture},
     palette:{value:Array.from({length:4},()=>new THREE.Color())},
     mode:{value:0}, intensity:{value:0}, time:{value:0}, breath:{value:0},
@@ -55,6 +59,7 @@ export class PixelRenderer {
     const h = Math.max(1, Math.round(cssHeight / scale));
     // false: keep the CSS size at 100% so the browser does the pixel upscale.
     this.target.setSize(w,h);
+    this.uniforms.viewport.value.set(w,h);
     this.renderer.setSize(w, h, false);
   }
 
@@ -89,6 +94,7 @@ export class PixelRenderer {
         u.mode.value=Math.max(0,modes.indexOf(preset.shader));
       }
       u.time.value+=dt*(this.sync ? .5+breath : 1);
+      u.vision.value=visionStrength(progress,u.time.value,hazard,this.trip.value==='full-psych');
       u.arrival.value=this.arrival;
       u.finale.value=this.finale;
       u.breath.value=breath;
