@@ -1,0 +1,200 @@
+{
+  "id": "triton",
+  "world": "Triton",
+  "peak": "Nitrogen Ridge",
+  "summitM": 1800,
+  "gravity": 0.7848,
+  "temperatureC": -235,
+  "radiation": {
+    "hoursPerSecond": 0.25,
+    "limitMSv": 250
+  },
+  "weather": {
+    "windKmh": 0,
+    "gustKmh": 0
+  },
+  "sky": {
+    "top": "#060617",
+    "horizon": "#FFC2D9",
+    "stars": 1700,
+    "fog": [
+      220,
+      690
+    ],
+    "sun": {
+      "color": "#F4FBFF",
+      "intensity": 2.15,
+      "direction": [
+        -1,
+        0.24,
+        -0.35
+      ]
+    },
+    "ambient": {
+      "color": "#d6deff",
+      "intensity": 2.4
+    }
+  },
+  "palette": {
+    "rock": [
+      "#2B2BD6",
+      "#FFC2D9",
+      "#7DF9FF",
+      "#F4FBFF"
+    ],
+    "cover": [
+      "#7DF9FF",
+      "#F4FBFF"
+    ],
+    "holds": [
+      "#a0c1de",
+      "#ffd481",
+      "#fff9dc"
+    ]
+  },
+  "terrain": {
+    "size": 256,
+    "height": 264,
+    "roughness": 0.79,
+    "seed": 973,
+    "slope": 0.22
+  },
+  "hazards": [
+    {
+      "kind": "tremor",
+      "delay": 4.4399999999999995,
+      "warning": 1.65,
+      "duration": 1.47,
+      "label": "Nitrogen jet"
+    },
+    {
+      "kind": "ray",
+      "delay": 5.4399999999999995,
+      "warning": 1.65,
+      "duration": 0.32
+    }
+  ],
+  "hazard": {
+    "type": "vacuum",
+    "staminaM": 0,
+    "energyCost": 5.58,
+    "checkpointSteps": 10,
+    "recoverySec": 1.05,
+    "restSec": 2.3
+  },
+  "climb": {
+    "metresPerRow": 15,
+    "exposure": 1,
+    "rowGap": 0.55
+  },
+  "zones": [
+    {
+      "name": "Nitrogen Ridge · Approach",
+      "fromM": 0,
+      "temperatureC": -217,
+      "windKmh": 0,
+      "radiationUSvH": 55,
+      "rock": [
+        "#2B2BD6",
+        "#FFC2D9",
+        "#7DF9FF",
+        "#F4FBFF"
+      ],
+      "cover": [
+        "#7DF9FF",
+        "#F4FBFF"
+      ],
+      "snow": 0.5,
+      "strata": 0.22,
+      "stones": {
+        "jug": 5,
+        "edge": 3,
+        "crimp": 1,
+        "sloper": 1,
+        "ice": 1
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#7DF9FF",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    },
+    {
+      "name": "Nitrogen Ridge · Traverse",
+      "fromM": 600,
+      "temperatureC": -226,
+      "windKmh": 0,
+      "radiationUSvH": 68.75,
+      "rock": [
+        "#2B2BD6",
+        "#FFC2D9",
+        "#7DF9FF",
+        "#F4FBFF"
+      ],
+      "cover": [
+        "#7DF9FF",
+        "#F4FBFF"
+      ],
+      "snow": 0.72,
+      "strata": 0.44,
+      "stones": {
+        "jug": 3,
+        "edge": 3,
+        "crimp": 2,
+        "sloper": 1,
+        "ice": 2
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#FFC2D9",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    },
+    {
+      "name": "Nitrogen Ridge · Crown",
+      "fromM": 1200,
+      "temperatureC": -235,
+      "windKmh": 0,
+      "radiationUSvH": 82.5,
+      "rock": [
+        "#2B2BD6",
+        "#FFC2D9",
+        "#7DF9FF",
+        "#F4FBFF"
+      ],
+      "cover": [
+        "#7DF9FF",
+        "#F4FBFF"
+      ],
+      "snow": 0.94,
+      "strata": 0.66,
+      "stones": {
+        "jug": 1,
+        "edge": 3,
+        "crimp": 3,
+        "sloper": 1,
+        "ice": 3
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#7DF9FF",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    }
+  ],
+  "opening": "A geyser broke the sky into mirrors.",
+  "ending": [
+    "In one reflection I was already on Pluto.",
+    "Next stop · Pluto"
+  ],
+  "notes": "Fictional expedition. Heights, climate, radiation and event timings are gameplay parameters."
+}

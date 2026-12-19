@@ -1,0 +1,200 @@
+{
+  "id": "mars",
+  "world": "Mars",
+  "peak": "Olympus Mons",
+  "summitM": 21900,
+  "gravity": 3.7278000000000002,
+  "temperatureC": -73,
+  "radiation": {
+    "hoursPerSecond": 0.25,
+    "limitMSv": 250
+  },
+  "weather": {
+    "windKmh": 45,
+    "gustKmh": 135
+  },
+  "sky": {
+    "top": "#060617",
+    "horizon": "#6B2FD1",
+    "stars": 360,
+    "fog": [
+      220,
+      690
+    ],
+    "sun": {
+      "color": "#2E6BFF",
+      "intensity": 2.15,
+      "direction": [
+        -1,
+        0.24,
+        -0.35
+      ]
+    },
+    "ambient": {
+      "color": "#d6deff",
+      "intensity": 2.4
+    }
+  },
+  "palette": {
+    "rock": [
+      "#7A1E2C",
+      "#6B2FD1",
+      "#C44569",
+      "#2E6BFF"
+    ],
+    "cover": [
+      "#C44569",
+      "#2E6BFF"
+    ],
+    "holds": [
+      "#a0c1de",
+      "#ffd481",
+      "#fff9dc"
+    ]
+  },
+  "terrain": {
+    "size": 200,
+    "height": 160,
+    "roughness": 0.56,
+    "seed": 149,
+    "slope": 0.41
+  },
+  "hazards": [
+    {
+      "kind": "gust",
+      "delay": 5.8,
+      "warning": 1.65,
+      "duration": 1.15,
+      "label": "Dust front"
+    },
+    {
+      "kind": "shadow",
+      "delay": 6.8,
+      "warning": 1.65,
+      "duration": 1.15
+    }
+  ],
+  "hazard": {
+    "type": "wind",
+    "staminaM": 0,
+    "energyCost": 4.3,
+    "checkpointSteps": 10,
+    "recoverySec": 1.05,
+    "restSec": 2.3
+  },
+  "climb": {
+    "metresPerRow": 281,
+    "exposure": 1,
+    "rowGap": 0.55
+  },
+  "zones": [
+    {
+      "name": "Olympus Mons · Approach",
+      "fromM": 0,
+      "temperatureC": -55,
+      "windKmh": 45,
+      "radiationUSvH": 4,
+      "rock": [
+        "#7A1E2C",
+        "#6B2FD1",
+        "#C44569",
+        "#2E6BFF"
+      ],
+      "cover": [
+        "#C44569",
+        "#2E6BFF"
+      ],
+      "snow": 0.07,
+      "strata": 0.22,
+      "stones": {
+        "jug": 5,
+        "edge": 3,
+        "crimp": 1,
+        "sloper": 1,
+        "ice": 0
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#C44569",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    },
+    {
+      "name": "Olympus Mons · Traverse",
+      "fromM": 7300,
+      "temperatureC": -64,
+      "windKmh": 56.25,
+      "radiationUSvH": 5,
+      "rock": [
+        "#7A1E2C",
+        "#6B2FD1",
+        "#C44569",
+        "#2E6BFF"
+      ],
+      "cover": [
+        "#C44569",
+        "#2E6BFF"
+      ],
+      "snow": 0.16,
+      "strata": 0.44,
+      "stones": {
+        "jug": 3,
+        "edge": 3,
+        "crimp": 2,
+        "sloper": 1,
+        "ice": 0
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#6B2FD1",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    },
+    {
+      "name": "Olympus Mons · Crown",
+      "fromM": 14600,
+      "temperatureC": -73,
+      "windKmh": 67.5,
+      "radiationUSvH": 6,
+      "rock": [
+        "#7A1E2C",
+        "#6B2FD1",
+        "#C44569",
+        "#2E6BFF"
+      ],
+      "cover": [
+        "#C44569",
+        "#2E6BFF"
+      ],
+      "snow": 0.25,
+      "strata": 0.66,
+      "stones": {
+        "jug": 1,
+        "edge": 3,
+        "crimp": 3,
+        "sloper": 1,
+        "ice": 0
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#C44569",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    }
+  ],
+  "opening": "Every crater blinked when I turned away.",
+  "ending": [
+    "The dust settled. The eyes stayed open.",
+    "Next stop · Mercury"
+  ],
+  "notes": "Fictional expedition. Heights, climate, radiation and event timings are gameplay parameters."
+}

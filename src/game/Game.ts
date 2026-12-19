@@ -1,3 +1,4 @@
+import { Echoes } from '../fx/Echoes';
 import { Encounter, nextStep, catchSeconds } from '../hazards/Encounter';
 import { trips } from '../worlds/tripPresets';
 const params=new URLSearchParams(location.search);
@@ -59,7 +60,15 @@ export class Game {
   private readonly dailyButton = document.createElement('button');
   private readonly shareButton = document.createElement('button');
   private readonly flags=new Set<string>();
-  private readonly levels = new Map<string, ReturnType<typeof buildLevel>>();
+  private readonly echoes=new Echoes();
+  private readonly callsign=document.createElement('input');
+  private readonly reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  private get vivid(){return !this.reduced.matches && this.pixel.trip.value!=='poster-0';}
+  private strain=0;
+  private time=0;
+  private reveal=0;
+  private destination=0;
+  private readonly atlasButton=document.createElement('button');
   private level!: ReturnType<typeof buildLevel>;
   private index = 0;
   private get world() { return this.daily?.world ?? this.worlds[this.index]; }
@@ -115,6 +124,16 @@ export class Game {
     container.appendChild(this.card);
     this.logo = logo(container);
     this.atlas = new Atlas(container, this.logo);
+    this.atlasButton.className='sound atlas-button';
+    this.atlasButton.textContent='Atlas';
+    this.atlasButton.hidden=true;
+    this.atlasButton.onclick=()=>this.openAtlas();
+    this.callsign.className='callsign';
+    this.callsign.placeholder='Your callsign';
+    this.callsign.setAttribute('aria-label','Name on your expedition flag');
+    this.callsign.maxLength=12;
+    this.callsign.hidden=true;
+    container.append(this.atlasButton,this.callsign);
     try {
       for(const world of worlds) if(localStorage.getItem('solaris:flag:'+world.id)) this.flags.add(world.id);
     } catch { /* Track flags in memory only. */ }
@@ -169,7 +188,7 @@ export class Game {
     let active = dailyLink ? '' : location.hash.slice(1);
     try { active ||= localStorage.getItem('solaris:active') ?? ''; } catch { /* Private mode */ }
     this.home = Math.max(0,worlds.findIndex(w => w.id === active));
-    if(this.preview) this.enter(this.preview.id==='moon'?1:0);
+    if(this.preview) this.enter(worlds.findIndex(w=>w.id===this.preview?.id));
     else if(dailyLink) this.openDaily();
     else if(active==='atlas') this.openAtlas();
     else this.enter(this.home,true);
@@ -242,16 +261,31 @@ export class Game {
     this.shareButton.hidden=this.dailyButton.hidden=true;
     this.card.hidden=true;
     this.index = index;
-    this.score.mode=this.world.id==='moon'?'moon':'earth';
+    this.score.mode=this.world.hazard?.type==='vacuum'?'moon':'earth';
+    this.score.world=this.index;
     this.score.reset();
     this.falling=undefined;
     this.climber.gripping=false;
     const world = this.world;
-    const key = world.id + ':' + world.terrain.seed; // a Daily Summit has its own seed
-    this.level = this.levels.get(key) ?? buildLevel(world);
-    this.levels.set(key, this.level);
+    const previous=this.level;
+    this.level=buildLevel(world);
+    this.strain=this.time=this.reveal=0;
+    this.score.strain=0;
+    this.echoes.reset();
+    this.level.scene.add(this.echoes.object);
     // Reparent shared objects so repeat trips use one renderer, model and input listener.
     this.level.scene.add(this.camera, this.climber.object, this.sun, this.sun.target);
+    // Shared objects have been reparented. Release the old mountain before the next flight.
+    previous?.scene.traverse(node=>{
+      if(node instanceof THREE.InstancedMesh) node.dispose();
+      if(node instanceof THREE.Mesh || node instanceof THREE.Points || node instanceof THREE.Line){
+        node.geometry.dispose();
+        for(const material of Array.isArray(node.material)?node.material:[node.material]){
+          material.map?.dispose();
+          material.dispose();
+        }
+      }
+    });
     this.sun.color.set(world.sky.sun.color);
     this.sun.intensity = world.sky.sun.intensity;
     this.level.flag.object.visible=false;
@@ -356,12 +390,15 @@ export class Game {
 
   /** The logo above the caption, on the title screens only. */
   private brand(on: boolean): void {
+    this.callsign.hidden=!on || !!this.daily || !!this.result || !this.level?.field;
+    this.atlasButton.hidden=!on || !!this.daily || !!this.result || !!this.preview;
     this.logo.hidden = !on;
     this.logo.removeAttribute('style'); // the atlas places it by hand
     this.logo.parentElement?.classList.toggle('branded', on);
   }
 
   private endBriefing(): void {
+    this.level?.field?.sign(this.callsign.value.trim().toUpperCase()||'PILOT 01');
     this.brand(false);
     this.dailyButton.hidden = true;
     this.briefing?.dispose();
@@ -371,6 +408,8 @@ export class Game {
   }
 
   private openAtlas(): void {
+    if(this.briefing) this.endBriefing();
+    this.destination=this.next;
     this.caption.textContent=this.hint.textContent=this.story.textContent='';
     this.card.hidden=true;
     this.atlas.show(this.flags,this.next);
@@ -379,8 +418,15 @@ export class Game {
   private arrive(): void {
     this.travelling=false;
     this.score.play('arrive');
-    this.enter(this.next,location.hash==='#atlas');
+    this.enter(this.destination,true);
     if(location.hash==='#atlas') history.replaceState(null,'',location.pathname+location.search);
+  }
+
+  private feedbackGrip(beat:boolean){
+    if(!this.vivid) return;
+    if(beat) navigator.vibrate?.(12);
+    this.caption.animate([{translate:'0 0'},{translate:beat?'0 -3px':'2px 1px',color:beat?'#ffdf81':'#ff7381'},
+      {translate:'0 0'}],{duration:260});
   }
 
   private stride(swipe:boolean){
@@ -406,6 +452,7 @@ export class Game {
     for(;this.best<this.current;this.best++) this.daily?.move(this.best+1,beat);
     this.climate.moved();
     this.caption.textContent=this.altitude();
+    this.feedbackGrip(beat);
     this.score.groove(beat);
     this.score.play(gap?'jump':beat?'perfect':'grab');
     this.ring.steady();
@@ -415,13 +462,16 @@ export class Game {
     if(swipe && (this.falling || this.briefing || this.travelling || this.summitTime>=0)) return;
     this.score.unlock();
     if(!this.atlas.canvas.hidden){
+      const selected=this.atlas.pick(x,y);
+      if(selected>=0) this.destination=selected;
       this.atlas.hide();
       this.transit ??= new Transit();
-      this.transit.begin(this.next===1);
+      const destination=this.worlds[this.destination];
+      this.transit.begin(this.destination,destination.palette.rock[2]);
       this.travelling=true;
       this.score.mode='flight';
       this.score.play('launch');
-      this.caption.textContent='SOLARIS   /   '+ this.worlds[this.next].world;
+      this.caption.textContent='SOLARIS   /   '+ destination.world;
       this.hint.textContent='Tap to skip';
       return;
     }
@@ -524,6 +574,7 @@ export class Game {
     this.story.textContent=this.world.ending[this.page];
     const more = this.page+1 < this.world.ending.length;
     this.hint.textContent=more ? 'Tap to continue' : 'Tap for solar atlas';
+    if(this.vivid) this.story.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],600);
   }
 
   /**
@@ -563,6 +614,7 @@ export class Game {
     }
     c.moved();
     this.caption.textContent=this.altitude();
+    this.feedbackGrip(beat);
     this.score.groove(beat);
     this.score.play(dyno?'jump':beat?'perfect':'grab');
     const flight = .8 * Math.sqrt(2 * distance / this.world.gravity);
@@ -719,10 +771,19 @@ export class Game {
       return;
     }
     if (this.briefing) {
-      this.briefing.update(dt, this.camera);
+      this.briefing.update(this.reduced.matches?0:dt, this.camera);
       this.pixel.render(this.briefing.scene, this.briefing.camera);
       return;
     }
+    this.time+=dt;
+    this.pixel.arrival=this.vivid?Math.max(0,1-this.time/.85):0;
+    this.pixel.finale=this.vivid?this.reveal:0;
+    const fatigue=1-(this.challenge?.energy??100)/100;
+    const stress=Math.min(1,.86*fatigue+.32*Math.abs(this.climate.stress)+.18*this.radiation.load+
+      (this.encounter.warning || this.encounter.active ? .35:0));
+    this.strain+=(stress-this.strain)*(1-Math.exp(-dt*4));
+    this.score.strain=this.strain;
+    this.climber.react(this.vivid?this.strain:0,this.vivid?this.climate.stress:0,this.vivid?this.radiation.load:0);
     this.breath.update(dt, this.score.pulse()); // the breath rides the music's beat
     this.climber.update(dt, this.breath.value);
     if(this.challenge?.resting) this.climber.rest(this.breath.value);
@@ -762,6 +823,11 @@ export class Game {
       this.summitTime += dt;
       this.climber.plant(this.level.summit,this.summitTime);
       this.level.flag.plant(this.summitTime);
+      if(this.level.field && !this.daily){
+        this.level.flag.object.visible=false;
+        if(this.page>=1) this.reveal=this.reduced.matches?1:Math.min(1,this.reveal+dt/6);
+        this.level.field.reveal(this.reveal);
+      }
       if (previous < 1.8 && this.summitTime >= 1.8) this.tellStory();
     }
 
@@ -770,7 +836,9 @@ export class Game {
     const c = this.climber.center;
     if (this.summitTime >= 0) {
       const a = 1.16 + .085*Math.sin(this.summitTime*.41);
-      this.tmp.set(Math.sin(a)*8.7,1.7,Math.cos(a)*8.7).add(this.level.summit);
+      const pull=this.reveal*this.reveal*(3-2*this.reveal);
+      const radius=8.7+pull*41;
+      this.tmp.set(Math.sin(a)*radius,1.7+pull*44,Math.cos(a)*radius).add(this.level.summit);
       this.look.copy(this.level.summit);
       this.look.y+=1.26;
       this.camLook.lerp(this.look, 1 - Math.exp(-dt * 3));
@@ -779,6 +847,12 @@ export class Game {
       const distance = this.level.globe ? 1.12 : 1;
       this.tmp.set(c.x + CAMERA.x*distance, c.y + CAMERA.y, c.z + CAMERA.z*distance);
       this.look.set(c.x - .1, c.y + .78, c.z - .1); // a little above, so the stones in reach are in view
+      // A short glance down the valley while sheltered on a ledge.
+      if(this.vivid && this.challenge?.resting){
+        const glance=Math.sin(Math.PI*this.challenge.restLeft/this.challenge.rules.restSec);
+        this.tmp.y+=glance*3.6;
+        this.look.y-=glance*.86;
+      }
       this.camLook.lerp(this.look, this.snapCamera ? 1 : 1 - Math.exp(-dt * (this.falling?.final ? 24 : 4)));
     }
     this.camPos.lerp(this.tmp, this.snapCamera ? 1 : 1 - Math.exp(-dt * (this.falling?.final ? 24 : 4)));
@@ -808,6 +882,7 @@ export class Game {
     this.level.stones.shadow(ready && this.encounter.active==='shadow'?this.suggested?.stone.index:-1);
     this.target.sonar(!!this.falling && !this.classic && !this.falling.final && !this.falling.caught && this.gravity<.3);
     if(ready && this.suggested && this.encounter.active!=='shadow'){
+      this.target.vivid=this.vivid;
       this.target.gap(!this.classic && this.step.gap);
       const p=this.toScreen(this.suggested.stone.pos);
       this.target.draw(p.x,p.y,this.breath,!!a?.warning,dt);
@@ -837,6 +912,9 @@ export class Game {
     }
     cliffWindow(this.level.cliff,c.y,27,22);
     this.pixel.trip.sample(elapsed);
+    if(this.vivid && this.summitTime<0){
+      this.echoes.update(this.climber.object,dt,this.time,this.world.id,this.climber.leaping,this.strain);
+    } else this.echoes.reset();
     const e=this.encounter;
     this.pixel.climb(this.level.scene,this.camera,this.preview??trips[this.world.id],
       this.preview?1:this.current/last,dt,b.value,e.force?.45+.55*progress:a?.gust?1:0,

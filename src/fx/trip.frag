@@ -1,6 +1,7 @@
 uniform sampler2D source;
 uniform vec3 palette[4];
 uniform int mode;
+uniform float arrival, finale;
 uniform float intensity, time, breath, gust, shadowFlip, flash;
 varying vec2 vUv;
 
@@ -15,6 +16,8 @@ float bayer(vec2 p) {
 float shifted(vec2 p){ return brightness(texture2D(source,p).rgb); }
 void main(){
   vec2 p=vUv;
+  p.y+=arrival*.052*sin(24.*p.x+8.*arrival)*(1.-p.y);
+  p.x+=arrival*.025*sin(19.*p.y+time*2.);
   vec3 raw=texture2D(source,p).rgb;
   float l=brightness(raw);
   vec3 ink;
@@ -60,6 +63,12 @@ void main(){
       float ghost=shifted(p+.021*vec2(cos(t*3.),sin(t*3.)));
       ink=mix(A,B,relief+storm*dust*.32)+C*abs(l-ghost)*2.;
       ink=mix(ink,D,(.45+.55*rings)*(1.-smoothstep(.09,.37,r)));
+      // Blink two dust hollows out of the ridge. Their pupils track the wind.
+      vec2 eye=vec2(abs(p.x-.5)-.23,p.y-.57);
+      float lid=max(.002,.036*smoothstep(.0,.18,abs(sin(t*.91))));
+      float shape=1.-smoothstep(.85,1.,abs(eye.y)/lid+pow(abs(eye.x)/.13,2.));
+      float pupil=length((eye-vec2(.04*sin(t),0.))*vec2(.54,1.));
+      ink=mix(ink,mix(A,D,smoothstep(.009,.022,pupil)),shape*(1.-storm)*.8);
     } else if(mode==4){
       // Mercury: the solar corona stalls, then reverses.
       float spin=.7*sin(t*1.6)-.18*t;
@@ -69,7 +78,8 @@ void main(){
       ink=mix(ink,A,1.-smoothstep(.115,.18+.04*petals,r));
     } else if(mode==5){
       // Venus: pressure lenses with metallic, flowing edges.
-      vec2 lens=sin(p.yx*15.+sin(p*8.+t)+t*.7);
+      vec2 lens=sin(p.yx*(14.+2.*breath)+sin(p*8.+t)+t*.7);
+      lens.x+=sign(p.x-.5)*breath;
       float metal=shifted(p+.024*lens);
       float oil=sin(16.*metal+5.*lens.x+3.*lens.y+t);
       ink=mix(D,C,relief)+mix(A,B,.5+.5*oil)*smoothstep(.2,.8,metal+.16*oil);
@@ -90,7 +100,7 @@ void main(){
       // Titan: methane rain caught in rippling amber caustics.
       vec2 water=sin(p*29.+3.*sin(p.yx*15.+t)+t);
       float net=1.-smoothstep(.02,.24,abs(water.x+water.y));
-      float rain=pow(max(0.,cos(260.*p.x-21.*p.y)),18.)*max(0.,sin(46.*p.y+13.*t+water.x*4.));
+      float rain=pow(max(0.,cos(260.*p.x-21.*p.y)),18.)*max(0.,sin(46.*p.y-13.*t+water.x*4.));
       ink=mix(C,A,relief)+D*net*.6;
       ink=mix(ink,B,clamp(rain+.35+.31*water.y,0.,1.));
     } else if(mode==9){
@@ -118,7 +128,7 @@ void main(){
       float cone=smoothstep(.74,.97,dot(normalize(p-vec2(.49,.4)+.0001),vec2(.35,.936)));
       float vein=abs(sin(p.x*33.+p.y*22.+5.*l+sin(25.*p.y+t)+t));
       ink=A+C*relief*.23+cone*(C*relief+B*(1.-smoothstep(.0,.21,vein)));
-      float moon=length(p-vec2(.71,.84));
+      float moon=length((p-vec2(.71,.84))*vec2(.54,1.));
       ink+=D*(1.-smoothstep(.054,.06,moon))*(.16+.84*smoothstep(.043,.054,moon));
     }
   } else {
@@ -130,6 +140,7 @@ void main(){
   vec3 color=mix(raw,ink,intensity);
   if(shadowFlip>.5) color=1.-clamp(color,0.,1.);
   color=mix(color,vec3(1.),flash*(1.-smoothstep(.09,.32,abs(p.y+.57*p.x-.91))));
+  color*=1.-finale;
   gl_FragColor=vec4(color,1.);
   #include <colorspace_fragment>
 }

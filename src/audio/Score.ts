@@ -20,6 +20,9 @@ const TIERS=[0,2,5,9,14];
  * It builds with your rhythm: perfect moves in a row bring in layers, misses and falls take them away.
  */
 export class Score {
+  world=0;
+  strain=0;
+  private filter?:BiquadFilterNode;
   private ctx?:AudioContext;
   private output?:GainNode;
   private readonly layers:GainNode[]=[];
@@ -62,7 +65,10 @@ export class Score {
       const c=this.ctx;
       this.output=c.createGain();
       this.output.gain.value=.43;
-      this.output.connect(c.destination);
+      this.filter=c.createBiquadFilter();
+      this.filter.type='lowpass';
+      this.filter.frequency.value=15000;
+      this.output.connect(this.filter).connect(c.destination);
       for(let i=0;i<TIERS.length;i++){
         const layer=c.createGain();
         layer.gain.value=i<=this.tier?1:0;
@@ -101,7 +107,17 @@ export class Score {
     while(this.next<now+.18){
       const k=this.beat%128, tick=k%16, t=this.next;
       const flight=this.mode==='flight', lunar=this.mode==='moon';
-      const chord=chords[Math.floor(k/16)];
+      // Each destination changes the key and the order of the harmonic progression.
+      const shift=[0,5,-3,7,-5,9,-7,2,-2,4,10,-10][this.world];
+      const chord=chords[(Math.floor(k/16)+this.world)%8].map(note=>note+shift);
+      if(!flight && tick%8===0){
+        const s=this.strain;
+        this.filter?.frequency.setTargetAtTime(15000-13900*s,t,.24);
+        this.tone(88,t,.15,.085+s*.065,'sine',39);
+        this.tone(67,t+.17,.14,.05+s*.04,'sine',34);
+        this.hiss(t+.34,.9,.009+.048*s,660+420*s);
+        if(lunar) this.tone(45,t,.64,.026,'triangle',32);
+      }
       const tier=flight?3:this.tier;
       const [base,arp,drums,lead,top]=this.layers;
       // Base: bass and a soft chord pad, always.
@@ -121,13 +137,13 @@ export class Score {
       }
       // 3: melody.
       if(tier>=3 && k%2===0 && melody[k/2]){
-        const hz=pitch(melody[k/2]);
+        const hz=pitch(melody[k/2]+shift);
         this.tone(hz,t,.58,lunar?.042:.023,lunar?'sine':'square',hz,lead);
         this.tone(hz,t+.31,.65,.015,'triangle',hz,lead);
       }
       // 4: the melody an octave up and quick hats (high shimmer on the Moon).
       if(tier>=4){
-        if(!lunar && k%2===0 && melody[k/2]) this.tone(pitch(melody[k/2]+12),t,.3,.011,'square',pitch(melody[k/2]+12),top);
+        if(!lunar && k%2===0 && melody[k/2]) this.tone(pitch(melody[k/2]+shift+12),t,.3,.011,'square',pitch(melody[k/2]+shift+12),top);
         if(!lunar && tick%2===1) this.hiss(t,.04,.014,7600,top);
         if(lunar && tick%2===1){
           const hz=pitch(chord[1+(tick>>1)%4]+24);

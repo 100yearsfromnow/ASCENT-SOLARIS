@@ -28,12 +28,14 @@ export class PixelRenderer {
     source:{value:this.target.texture},
     palette:{value:Array.from({length:4},()=>new THREE.Color())},
     mode:{value:0}, intensity:{value:0}, time:{value:0}, breath:{value:0},
-    gust:{value:0}, shadowFlip:{value:0}, flash:{value:0}
+    arrival:{value:0}, finale:{value:0}, gust:{value:0}, shadowFlip:{value:0}, flash:{value:0}
   };
   private readonly quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
     uniforms:this.uniforms, depthTest:false, depthWrite:false, fragmentShader,
     vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }'
   }));
+  arrival=0;
+  finale=0;
   private preset?:TripPreset;
 
   constructor(container: HTMLElement) {
@@ -69,6 +71,8 @@ export class PixelRenderer {
         u.mode.value=Math.max(0,modes.indexOf(preset.shader));
       }
       u.time.value+=dt;
+      u.arrival.value=this.arrival;
+      u.finale.value=this.finale;
       u.breath.value=breath;
       u.gust.value=gust;
       u.shadowFlip.value=Number(shadow);

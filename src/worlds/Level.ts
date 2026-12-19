@@ -1,3 +1,4 @@
+import { returnField } from '../fx/Return';
 import { horizon } from '../fx/Horizon';
 import * as THREE from 'three';
 import { createSky, ranges, spindrift } from '../fx/Sky';
@@ -54,6 +55,8 @@ export function buildLevel(world: World) {
     }
     scene.add(shelf,rim);
   }
+  const field=world.id==='pluto'?returnField(mountain.summit):undefined;
+  if(field) scene.add(field.group);
   const flag=summitFlag(mountain.summit,world.weather.windKmh);
   const cap=new THREE.CylinderGeometry(.92,1.4,1.05,12,3);
   const pos=cap.attributes.position;
@@ -72,7 +75,7 @@ export function buildLevel(world: World) {
   flag.object.traverse(node=>node.layers.set(1));
   stones.rings.layers.set(1);
   scene.traverse(node=>{ if(node instanceof THREE.Light) node.layers.enable(1); });
-  const updateHorizon=horizon(!!globe,backdrop,landscape,world.gravity);
+  const updateHorizon=world.id==='earth'||globe ? horizon(!!globe,backdrop,landscape,world.gravity) : ()=>{};
   // The sky by altitude: hazy and warm low down, a cloud layer to climb through,
   // then thin dark air near the summit. Blends into each zone over its last 250 m.
   const zones=world.zones;
@@ -97,6 +100,6 @@ export function buildLevel(world: World) {
     // Inside the cloud, the far ranges and the stars are gone.
     landscape.visible=stars.visible=fog.far>120;
   }
-  return { updateHorizon,updateSky,scene, backdrop, landscape, ice, globe, route, stones, dome, summit:mountain.summit,
+  return { field,updateHorizon,updateSky,scene, backdrop, landscape, ice, globe, route, stones, dome, summit:mountain.summit,
     cliff: mountain.mesh, flag };
 }

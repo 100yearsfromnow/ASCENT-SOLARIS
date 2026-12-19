@@ -1,0 +1,200 @@
+{
+  "id": "venus",
+  "world": "Venus",
+  "peak": "Maxwell Montes",
+  "summitM": 11000,
+  "gravity": 8.829,
+  "temperatureC": 380,
+  "radiation": {
+    "hoursPerSecond": 0.25,
+    "limitMSv": 250
+  },
+  "weather": {
+    "windKmh": 9,
+    "gustKmh": 27
+  },
+  "sky": {
+    "top": "#060617",
+    "horizon": "#6B7A1E",
+    "stars": 360,
+    "fog": [
+      220,
+      690
+    ],
+    "sun": {
+      "color": "#C6FF00",
+      "intensity": 2.15,
+      "direction": [
+        -1,
+        0.24,
+        -0.35
+      ]
+    },
+    "ambient": {
+      "color": "#d6deff",
+      "intensity": 2.4
+    }
+  },
+  "palette": {
+    "rock": [
+      "#5A1846",
+      "#6B7A1E",
+      "#FFB300",
+      "#C6FF00"
+    ],
+    "cover": [
+      "#FFB300",
+      "#C6FF00"
+    ],
+    "holds": [
+      "#a0c1de",
+      "#ffd481",
+      "#fff9dc"
+    ]
+  },
+  "terrain": {
+    "size": 214,
+    "height": 186,
+    "roughness": 0.72,
+    "seed": 355,
+    "slope": 0.3
+  },
+  "hazards": [
+    {
+      "kind": "gust",
+      "delay": 5.46,
+      "warning": 1.65,
+      "duration": 1.23,
+      "label": "Pressure wave"
+    },
+    {
+      "kind": "shadow",
+      "delay": 6.46,
+      "warning": 1.65,
+      "duration": 1.23
+    }
+  ],
+  "hazard": {
+    "type": "wind",
+    "staminaM": 0,
+    "energyCost": 4.62,
+    "checkpointSteps": 12,
+    "recoverySec": 1.05,
+    "restSec": 2.3
+  },
+  "climb": {
+    "metresPerRow": 123,
+    "exposure": 1,
+    "rowGap": 0.55
+  },
+  "zones": [
+    {
+      "name": "Maxwell Montes · Approach",
+      "fromM": 0,
+      "temperatureC": 398,
+      "windKmh": 9,
+      "radiationUSvH": 4,
+      "rock": [
+        "#5A1846",
+        "#6B7A1E",
+        "#FFB300",
+        "#C6FF00"
+      ],
+      "cover": [
+        "#FFB300",
+        "#C6FF00"
+      ],
+      "snow": 0.07,
+      "strata": 0.22,
+      "stones": {
+        "jug": 5,
+        "edge": 3,
+        "crimp": 1,
+        "sloper": 1,
+        "ice": 0
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#FFB300",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    },
+    {
+      "name": "Maxwell Montes · Traverse",
+      "fromM": 3666,
+      "temperatureC": 389,
+      "windKmh": 11.25,
+      "radiationUSvH": 5,
+      "rock": [
+        "#5A1846",
+        "#6B7A1E",
+        "#FFB300",
+        "#C6FF00"
+      ],
+      "cover": [
+        "#FFB300",
+        "#C6FF00"
+      ],
+      "snow": 0.16,
+      "strata": 0.44,
+      "stones": {
+        "jug": 3,
+        "edge": 3,
+        "crimp": 2,
+        "sloper": 1,
+        "ice": 0
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#6B7A1E",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    },
+    {
+      "name": "Maxwell Montes · Crown",
+      "fromM": 7333,
+      "temperatureC": 380,
+      "windKmh": 13.5,
+      "radiationUSvH": 6,
+      "rock": [
+        "#5A1846",
+        "#6B7A1E",
+        "#FFB300",
+        "#C6FF00"
+      ],
+      "cover": [
+        "#FFB300",
+        "#C6FF00"
+      ],
+      "snow": 0.25,
+      "strata": 0.66,
+      "stones": {
+        "jug": 1,
+        "edge": 3,
+        "crimp": 3,
+        "sloper": 1,
+        "ice": 0
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#FFB300",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    }
+  ],
+  "opening": "I held my breath. The mountain inhaled.",
+  "ending": [
+    "Something exhaled beneath the metal frost.",
+    "Next stop · Vesta"
+  ],
+  "notes": "Fictional expedition. Heights, climate, radiation and event timings are gameplay parameters."
+}

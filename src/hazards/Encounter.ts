@@ -1,5 +1,6 @@
 export interface Hazard {
   kind:'gust'|'tremor'|'shadow'|'ray';
+  label?:string;
   delay:number;
   warning:number;
   duration:number;
@@ -20,6 +21,7 @@ export class Encounter {
   get force(){ return this.active==='gust'||this.active==='tremor'; }
   get message(){
     if(!this.active && !this.warning) return '';
+    if(this.event.label) return this.event.label + (this.event.kind==="gust" || this.event.kind==="tremor" ? " · Hold to brace" : this.warning ? " ahead" : "");
     switch(this.event.kind){
       case 'gust': return this.warning?'Wind rising · Hold to brace':'Gust · Keep holding';
       case 'tremor': return this.warning?'Tremor coming · Hold to brace':'Tremor · Keep holding';

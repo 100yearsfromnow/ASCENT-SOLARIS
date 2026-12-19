@@ -15,17 +15,19 @@ export class TripMode {
     try { saved=localStorage.getItem(key); } catch { /* private browsing */ }
     this.button.className='sound trip';
     this.button.onclick=()=>this.select(modes[(modes.indexOf(this.value)+1)%3]);
-    this.select(modes.find(m=>m===query) ?? modes.find(m=>m===saved) ?? modes[0]);
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.select(modes.find(m=>m===query) ?? (reduced?'poster-0':modes.find(m=>m===saved) ?? modes[0]),!reduced || !!query);
     container.append(this.button);
   }
 
-  private select(mode:Mode){
+  private select(mode:Mode,persist=true){
     this.value=mode;
+    document.body.classList.toggle('quiet',mode==='poster-0');
     this.frames=this.elapsed=0;
     this.button.textContent=['◐','◉','○'][modes.indexOf(mode)];
     this.button.title='Trip effects · '+mode+' · cycle';
     this.button.setAttribute('aria-label',this.button.title);
-    try { localStorage.setItem(key,mode); } catch { /* keep in memory */ }
+    try { if(persist) localStorage.setItem(key,mode); } catch { /* keep in memory */ }
   }
 
   sample(dt:number){

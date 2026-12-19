@@ -6,11 +6,13 @@ import { rover } from './Rover';
 function moon(){
   const geo=new THREE.IcosahedronGeometry(1,5);
   return new THREE.Mesh(geo,new THREE.ShaderMaterial({
+    uniforms:{tint:{value:new THREE.Color()}},
     vertexShader:`
       varying vec3 n;
       void main(){ n=normal; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
     fragmentShader:`
       varying vec3 n;
+      uniform vec3 tint;
       float hash(vec2 p){return fract(sin(dot(p,vec2(38.37,67.2)))*7425.323);}
       float crater(vec2 p){
         vec2 i=floor(p);
@@ -25,7 +27,7 @@ function moon(){
         float b=mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.);
         float terrain=crater(p.xy*4.)+crater(p.xy*13.)*.7+crater(p.xy*32.)*.44;
         float v=day>0.?floor((.33+day*.61+terrain+b*.06)*6.)/6.:.03;
-        gl_FragColor=vec4(.04+v,.05+v,.12+.92*v,1.);
+        gl_FragColor=vec4(vec3(.04+v,.05+v,.12+.92*v)*tint,1.);
       }`
   }));
 }
@@ -64,7 +66,9 @@ export class Transit {
     this.scene.add(streaks);
   }
 
-  begin(toMoon:boolean){
+  begin(destination:number,color:string){
+    const toMoon=destination!==0;
+    this.lunar.material.uniforms.tint.value.set(destination===1?0xffffff:color).convertLinearToSRGB();
     this.elapsed=this.distance=0;
     this.lunar.visible=toMoon;
     this.earth.visible=!toMoon;

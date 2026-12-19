@@ -38,7 +38,7 @@ export interface World {
   id: string;
   world: string;
   peak: string;
-  /** Real summit altitude, metres. */
+  /** Expedition summit altitude, metres. */
   summitM: number;
   /** Surface gravity at the summit, m/s². Drives dyno reach, leap and fall timing. */
   gravity: number;
@@ -68,7 +68,7 @@ export interface World {
     holds: [Hex, Hex, Hex];
   };
   /** Height-map mountain, in game metres. */
-  terrain: { size: number; height: number; roughness: number; seed: number };
+  terrain: { size: number; height: number; roughness: number; seed: number; slope?: number };
   hazards: import('../hazards/Encounter').Hazard[];
   hazard?: import('../hazards/Ascent').Conditions;
   /**

@@ -39,7 +39,7 @@ export function createMassif(world: World) {
   const heightAt = (x: number, z: number): number => {
     const r = Math.hypot(x, z);
     if (r >= 1) return 0;
-    const peak = Math.pow(1 - r, 1.25);
+    const peak = Math.pow(1 - r, world.terrain.slope ? .48 + 3*world.terrain.slope : 1.25);
     const rough = ridges(x * 3.2 + seed, z * 3.2 - seed);
     const edge = 1 - THREE.MathUtils.smoothstep(r, 0.82, 1); // falls to the base at the rim
     return HEIGHT * (0.04 + 0.96 * edge) * peak * (0.55 + 0.55 * roughness * rough);

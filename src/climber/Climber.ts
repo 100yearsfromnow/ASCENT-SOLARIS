@@ -49,8 +49,18 @@ export class Climber {
   private readonly local = new THREE.Vector3();
   private readonly slipAt = new THREE.Vector3();
 
+  private readonly shell=new THREE.MeshLambertMaterial({color:SUIT,emissive:0x9c2904,flatShading:true});
+  private strain=0;
+  private clock=0;
+  get leaping(){return this.busy && this.motion==='leap';}
+  react(stress:number,thermal:number,dose:number){
+    this.strain=stress;
+    this.shell.emissive.setRGB(.31+Math.max(0,thermal)*.57,
+      .02+.28*Math.min(1,dose)+.42*Math.max(0,-thermal),.65*Math.max(0,-thermal));
+  }
+
   constructor() {
-    const suit = new THREE.MeshLambertMaterial({ color: SUIT, emissive: 0x9c2904, flatShading: true });
+    const suit=this.shell;
     const dark = new THREE.MeshLambertMaterial({ color: DARK, flatShading: true });
     const glow = new THREE.MeshBasicMaterial({ color: GLOW });
 
@@ -229,12 +239,14 @@ export class Climber {
     this.object.updateMatrixWorld();
 
     // Breathing chest.
-    const chest = 1 + 0.05 * breath;
+    this.clock+=dt;
+    const chest = 1 + (.05+.095*this.strain)*breath;
     this.torso.scale.set(chest, 1, chest);
 
     for (let s = 0; s < 2; s++) {
       const side = s === 0 ? -1 : 1;
       this.target.copy(this.now[s]);
+      this.target.x+=.022*this.strain*Math.sin(this.clock*47+s*3);
       if (fall) this.target.copy(this.center).add(this.local.set(side * 0.45, 0.9, 0)); // arms flung up
       this.aim(this.arms[s], UP, ARM, side);
       this.target.copy(this.now[2+s]);
