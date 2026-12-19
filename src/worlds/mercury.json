@@ -1,0 +1,200 @@
+{
+  "id": "mercury",
+  "world": "Mercury",
+  "peak": "Caloris Heights",
+  "summitM": 4480,
+  "gravity": 3.7278000000000002,
+  "temperatureC": 340,
+  "radiation": {
+    "hoursPerSecond": 0.25,
+    "limitMSv": 250
+  },
+  "weather": {
+    "windKmh": 0,
+    "gustKmh": 0
+  },
+  "sky": {
+    "top": "#060617",
+    "horizon": "#7A00FF",
+    "stars": 1700,
+    "fog": [
+      220,
+      690
+    ],
+    "sun": {
+      "color": "#FFB800",
+      "intensity": 2.15,
+      "direction": [
+        -1,
+        0.24,
+        -0.35
+      ]
+    },
+    "ambient": {
+      "color": "#d6deff",
+      "intensity": 2.4
+    }
+  },
+  "palette": {
+    "rock": [
+      "#120D0A",
+      "#7A00FF",
+      "#FF1766",
+      "#FFB800"
+    ],
+    "cover": [
+      "#FF1766",
+      "#FFB800"
+    ],
+    "holds": [
+      "#a0c1de",
+      "#ffd481",
+      "#fff9dc"
+    ]
+  },
+  "terrain": {
+    "size": 207,
+    "height": 173,
+    "roughness": 0.82,
+    "seed": 252,
+    "slope": 0.25
+  },
+  "hazards": [
+    {
+      "kind": "ray",
+      "delay": 5.63,
+      "warning": 1.65,
+      "duration": 0.32,
+      "label": "Solar recoil"
+    },
+    {
+      "kind": "tremor",
+      "delay": 6.63,
+      "warning": 1.65,
+      "duration": 1.19
+    }
+  ],
+  "hazard": {
+    "type": "vacuum",
+    "staminaM": 0,
+    "energyCost": 4.46,
+    "checkpointSteps": 11,
+    "recoverySec": 1.05,
+    "restSec": 2.3
+  },
+  "climb": {
+    "metresPerRow": 54,
+    "exposure": 1,
+    "rowGap": 0.55
+  },
+  "zones": [
+    {
+      "name": "Caloris Heights · Approach",
+      "fromM": 0,
+      "temperatureC": 358,
+      "windKmh": 0,
+      "radiationUSvH": 55,
+      "rock": [
+        "#120D0A",
+        "#7A00FF",
+        "#FF1766",
+        "#FFB800"
+      ],
+      "cover": [
+        "#FF1766",
+        "#FFB800"
+      ],
+      "snow": 0.07,
+      "strata": 0.22,
+      "stones": {
+        "jug": 5,
+        "edge": 3,
+        "crimp": 1,
+        "sloper": 1,
+        "ice": 0
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#FF1766",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    },
+    {
+      "name": "Caloris Heights · Traverse",
+      "fromM": 1493,
+      "temperatureC": 349,
+      "windKmh": 0,
+      "radiationUSvH": 68.75,
+      "rock": [
+        "#120D0A",
+        "#7A00FF",
+        "#FF1766",
+        "#FFB800"
+      ],
+      "cover": [
+        "#FF1766",
+        "#FFB800"
+      ],
+      "snow": 0.16,
+      "strata": 0.44,
+      "stones": {
+        "jug": 3,
+        "edge": 3,
+        "crimp": 2,
+        "sloper": 1,
+        "ice": 0
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#7A00FF",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    },
+    {
+      "name": "Caloris Heights · Crown",
+      "fromM": 2986,
+      "temperatureC": 340,
+      "windKmh": 0,
+      "radiationUSvH": 82.5,
+      "rock": [
+        "#120D0A",
+        "#7A00FF",
+        "#FF1766",
+        "#FFB800"
+      ],
+      "cover": [
+        "#FF1766",
+        "#FFB800"
+      ],
+      "snow": 0.25,
+      "strata": 0.66,
+      "stones": {
+        "jug": 1,
+        "edge": 3,
+        "crimp": 3,
+        "sloper": 1,
+        "ice": 0
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#FF1766",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    }
+  ],
+  "opening": "My watch lost a minute. The Sun went back for it.",
+  "ending": [
+    "My footprints were waiting above me.",
+    "Next stop · Venus"
+  ],
+  "notes": "Fictional expedition. Heights, climate, radiation and event timings are gameplay parameters."
+}

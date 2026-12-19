@@ -10,7 +10,22 @@ const stops = [
 
 const W=240, H=474, TOP=36; // TOP: room for the logo above the header
 
+function position(i:number){
+  return [40+80*(Math.floor(i/3)%2 ? 2-i%3 : i%3),100+74*Math.floor(i/3)];
+}
+
 export class Atlas {
+  private destination=0;
+  private ring=document.createElement('div');
+  pick(x:number,y:number){
+    const scale=Math.min(innerWidth/W,innerHeight/H);
+    const u=(x-innerWidth/2)/scale+W/2;
+    const v=(y-innerHeight/2)/scale+H/2-TOP;
+    return stops.findIndex((_,i)=>{
+      const [cx,cy]=position(i);
+      return Math.abs(cx-u)<36 && Math.abs(cy+5-v)<35;
+    });
+  }
   readonly canvas=document.createElement('canvas');
   /** logo: the brand image, placed over the canvas above its header. */
   constructor(container: HTMLElement, private readonly logo: HTMLImageElement) {
@@ -20,24 +35,30 @@ export class Atlas {
     this.canvas.className='atlas';
     this.canvas.hidden=true;
     this.canvas.setAttribute('aria-label','Solar system expedition route');
-    container.appendChild(this.canvas);
+    this.ring.className='orbit';
+    this.ring.hidden=true;
+    container.append(this.canvas,this.ring);
   }
 
   hide() {
-    this.canvas.hidden=true;
+    this.ring.hidden=this.canvas.hidden=true;
     this.logo.hidden=true;
   }
 
   /** Centre the logo in the room at the top of the canvas as it is fitted to the screen. */
   private place() {
     const scale=Math.min(innerWidth/W,innerHeight/H);
+    const [x,y]=position(this.destination);
+    Object.assign(this.ring.style,{left:innerWidth/2+(x-W/2)*scale+'px',
+      top:innerHeight/2+(y+TOP-H/2)*scale+'px',width:40*scale+'px',height:40*scale+'px'});
     const size=Math.min(56,TOP*1.45*scale);
     const top=(innerHeight-H*scale)/2+(TOP+8)*scale/2;
     Object.assign(this.logo.style,{top:Math.round(top-size/2)+'px',width:size+'px',height:size+'px'});
   }
 
   show(flags:Set<string>, destination:number) {
-    this.canvas.hidden=false;
+    this.destination=destination;
+    this.ring.hidden=this.canvas.hidden=false;
     this.logo.hidden=false;
     this.place();
     const c=this.canvas.getContext('2d')!;
@@ -67,13 +88,13 @@ export class Atlas {
     for(const [t,color] of words){ c.fillStyle=color; c.fillText(t,wx,24); wx+=c.measureText(t).width; }
     label('SOLAR ATLAS',120,47,cream,19);
     label(flags.size+' / 12  FLAGS PLANTED',120,63,'#a7b6d0');
-    const pos=(i:number)=>[40+80*(Math.floor(i/3)%2 ? 2-i%3 : i%3),100+74*Math.floor(i/3)];
+    const pos=position;
     for(let i=1;i<12;i++){
       const [x,y]=pos(i-1), [a,b]=pos(i);
       c.beginPath();c.moveTo(x,y);
       if(x===a) c.bezierCurveTo(x+(x>120?40:-40),y+18,a+(x>120?40:-40),b-18,a,b);
       else c.quadraticCurveTo((x+a)/2,y-22,a,b);
-      c.strokeStyle=i===1?cyan:'#465477';c.lineWidth=1;c.setLineDash(i===1?[]:[2,3]);c.stroke();
+      c.strokeStyle=i===destination?cyan:'#465477';c.lineWidth=1;c.setLineDash(i===destination?[]:[2,3]);c.stroke();
     }
     c.setLineDash([]);
     stops.forEach(([name,tint],i)=>{
@@ -83,7 +104,7 @@ export class Atlas {
       if(i===destination){
         c.strokeStyle=cyan;c.beginPath();c.arc(x,y,19,0,Math.PI*2);c.stroke();
       }
-      c.globalAlpha=i<2?1:.65;
+      c.globalAlpha=i===destination || done?1:.83;
       for(let dy=-r;dy<=r;dy++) for(let dx=-r;dx<=r;dx++){
         const z=Math.sqrt(r*r-dx*dx-dy*dy);
         if(!Number.isFinite(z)) continue;
@@ -105,9 +126,9 @@ export class Atlas {
       c.globalAlpha=1;
     });
     fill('#3f4867',24,364,192,1);
-    label('ROVER   /   '+(destination?'EARTH → MOON':'MOON → EARTH'),120,384,cyan,9);
-    label(destination?'TAP TO LAUNCH':'TAP TO RETURN',120,406,cream,12);
-    label('Mars and beyond coming later',120,426,'#afb9d0',7);
+    label('NEXT   /   '+stops[destination][0].toUpperCase(),120,384,cyan,9);
+    label('TAP A WORLD TO FLY',120,406,cream,12);
+    label('Tap below the map for the next peak',120,426,'#afb9d0',7);
     c.restore();
     // Canvas text can't wait for a web font: draw again once the interface font is in.
     const font='bold 8px "DejaVu Sans Mono"';

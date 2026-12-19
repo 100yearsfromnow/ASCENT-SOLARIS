@@ -1,0 +1,200 @@
+{
+  "id": "miranda",
+  "world": "Miranda",
+  "peak": "Verona Rupes",
+  "summitM": 20000,
+  "gravity": 0.07848000000000001,
+  "temperatureC": -187,
+  "radiation": {
+    "hoursPerSecond": 0.25,
+    "limitMSv": 250
+  },
+  "weather": {
+    "windKmh": 0,
+    "gustKmh": 0
+  },
+  "sky": {
+    "top": "#060617",
+    "horizon": "#4A6FA5",
+    "stars": 1700,
+    "fog": [
+      220,
+      690
+    ],
+    "sun": {
+      "color": "#B6FF00",
+      "intensity": 2.15,
+      "direction": [
+        -1,
+        0.24,
+        -0.35
+      ]
+    },
+    "ambient": {
+      "color": "#d6deff",
+      "intensity": 2.4
+    }
+  },
+  "palette": {
+    "rock": [
+      "#0E1230",
+      "#4A6FA5",
+      "#B9A7FF",
+      "#B6FF00"
+    ],
+    "cover": [
+      "#B9A7FF",
+      "#B6FF00"
+    ],
+    "holds": [
+      "#a0c1de",
+      "#ffd481",
+      "#fff9dc"
+    ]
+  },
+  "terrain": {
+    "size": 249,
+    "height": 251,
+    "roughness": 1.04,
+    "seed": 870,
+    "slope": 0.09
+  },
+  "hazards": [
+    {
+      "kind": "tremor",
+      "delay": 4.609999999999999,
+      "warning": 1.65,
+      "duration": 1.43,
+      "label": "Fault slip"
+    },
+    {
+      "kind": "shadow",
+      "delay": 5.609999999999999,
+      "warning": 1.65,
+      "duration": 1.43
+    }
+  ],
+  "hazard": {
+    "type": "vacuum",
+    "staminaM": 0,
+    "energyCost": 5.42,
+    "checkpointSteps": 13,
+    "recoverySec": 1.05,
+    "restSec": 2.3
+  },
+  "climb": {
+    "metresPerRow": 167,
+    "exposure": 1,
+    "rowGap": 0.55
+  },
+  "zones": [
+    {
+      "name": "Verona Rupes · Approach",
+      "fromM": 0,
+      "temperatureC": -169,
+      "windKmh": 0,
+      "radiationUSvH": 55,
+      "rock": [
+        "#0E1230",
+        "#4A6FA5",
+        "#B9A7FF",
+        "#B6FF00"
+      ],
+      "cover": [
+        "#B9A7FF",
+        "#B6FF00"
+      ],
+      "snow": 0.5,
+      "strata": 0.22,
+      "stones": {
+        "jug": 5,
+        "edge": 3,
+        "crimp": 1,
+        "sloper": 1,
+        "ice": 1
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#B9A7FF",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    },
+    {
+      "name": "Verona Rupes · Traverse",
+      "fromM": 6666,
+      "temperatureC": -178,
+      "windKmh": 0,
+      "radiationUSvH": 68.75,
+      "rock": [
+        "#0E1230",
+        "#4A6FA5",
+        "#B9A7FF",
+        "#B6FF00"
+      ],
+      "cover": [
+        "#B9A7FF",
+        "#B6FF00"
+      ],
+      "snow": 0.72,
+      "strata": 0.44,
+      "stones": {
+        "jug": 3,
+        "edge": 3,
+        "crimp": 2,
+        "sloper": 1,
+        "ice": 2
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#4A6FA5",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    },
+    {
+      "name": "Verona Rupes · Crown",
+      "fromM": 13333,
+      "temperatureC": -187,
+      "windKmh": 0,
+      "radiationUSvH": 82.5,
+      "rock": [
+        "#0E1230",
+        "#4A6FA5",
+        "#B9A7FF",
+        "#B6FF00"
+      ],
+      "cover": [
+        "#B9A7FF",
+        "#B6FF00"
+      ],
+      "snow": 0.94,
+      "strata": 0.66,
+      "stones": {
+        "jug": 1,
+        "edge": 3,
+        "crimp": 3,
+        "sloper": 1,
+        "ice": 3
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#B9A7FF",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    }
+  ],
+  "opening": "I recognised the ledge above me. I had just left it.",
+  "ending": [
+    "The last cliff was the first one upside down.",
+    "Next stop · Triton"
+  ],
+  "notes": "Fictional expedition. Heights, climate, radiation and event timings are gameplay parameters."
+}

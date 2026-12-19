@@ -1,0 +1,200 @@
+{
+  "id": "vesta",
+  "world": "Vesta",
+  "peak": "Rheasilvia",
+  "summitM": 22000,
+  "gravity": 0.24525000000000002,
+  "temperatureC": -120,
+  "radiation": {
+    "hoursPerSecond": 0.25,
+    "limitMSv": 250
+  },
+  "weather": {
+    "windKmh": 0,
+    "gustKmh": 0
+  },
+  "sky": {
+    "top": "#060617",
+    "horizon": "#1B1464",
+    "stars": 1700,
+    "fog": [
+      220,
+      690
+    ],
+    "sun": {
+      "color": "#F2EEE3",
+      "intensity": 2.15,
+      "direction": [
+        -1,
+        0.24,
+        -0.35
+      ]
+    },
+    "ambient": {
+      "color": "#d6deff",
+      "intensity": 2.4
+    }
+  },
+  "palette": {
+    "rock": [
+      "#07051A",
+      "#1B1464",
+      "#C77DFF",
+      "#F2EEE3"
+    ],
+    "cover": [
+      "#C77DFF",
+      "#F2EEE3"
+    ],
+    "holds": [
+      "#a0c1de",
+      "#ffd481",
+      "#fff9dc"
+    ]
+  },
+  "terrain": {
+    "size": 221,
+    "height": 199,
+    "roughness": 0.93,
+    "seed": 458,
+    "slope": 0.21
+  },
+  "hazards": [
+    {
+      "kind": "tremor",
+      "delay": 5.29,
+      "warning": 1.65,
+      "duration": 1.27,
+      "label": "Impact tremor"
+    },
+    {
+      "kind": "ray",
+      "delay": 6.29,
+      "warning": 1.65,
+      "duration": 0.32
+    }
+  ],
+  "hazard": {
+    "type": "vacuum",
+    "staminaM": 0,
+    "energyCost": 4.779999999999999,
+    "checkpointSteps": 13,
+    "recoverySec": 1.05,
+    "restSec": 2.3
+  },
+  "climb": {
+    "metresPerRow": 230,
+    "exposure": 1,
+    "rowGap": 0.55
+  },
+  "zones": [
+    {
+      "name": "Rheasilvia · Approach",
+      "fromM": 0,
+      "temperatureC": -102,
+      "windKmh": 0,
+      "radiationUSvH": 55,
+      "rock": [
+        "#07051A",
+        "#1B1464",
+        "#C77DFF",
+        "#F2EEE3"
+      ],
+      "cover": [
+        "#C77DFF",
+        "#F2EEE3"
+      ],
+      "snow": 0.07,
+      "strata": 0.22,
+      "stones": {
+        "jug": 5,
+        "edge": 3,
+        "crimp": 1,
+        "sloper": 1,
+        "ice": 0
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#C77DFF",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    },
+    {
+      "name": "Rheasilvia · Traverse",
+      "fromM": 7333,
+      "temperatureC": -111,
+      "windKmh": 0,
+      "radiationUSvH": 68.75,
+      "rock": [
+        "#07051A",
+        "#1B1464",
+        "#C77DFF",
+        "#F2EEE3"
+      ],
+      "cover": [
+        "#C77DFF",
+        "#F2EEE3"
+      ],
+      "snow": 0.16,
+      "strata": 0.44,
+      "stones": {
+        "jug": 3,
+        "edge": 3,
+        "crimp": 2,
+        "sloper": 1,
+        "ice": 0
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#1B1464",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    },
+    {
+      "name": "Rheasilvia · Crown",
+      "fromM": 14666,
+      "temperatureC": -120,
+      "windKmh": 0,
+      "radiationUSvH": 82.5,
+      "rock": [
+        "#07051A",
+        "#1B1464",
+        "#C77DFF",
+        "#F2EEE3"
+      ],
+      "cover": [
+        "#C77DFF",
+        "#F2EEE3"
+      ],
+      "snow": 0.25,
+      "strata": 0.66,
+      "stones": {
+        "jug": 1,
+        "edge": 3,
+        "crimp": 3,
+        "sloper": 1,
+        "ice": 0
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#C77DFF",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    }
+  ],
+  "opening": "The stones rose beside me, weightless.",
+  "ending": [
+    "One never came back down.",
+    "Next stop · Io"
+  ],
+  "notes": "Fictional expedition. Heights, climate, radiation and event timings are gameplay parameters."
+}

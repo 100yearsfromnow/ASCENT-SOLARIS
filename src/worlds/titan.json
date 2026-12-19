@@ -1,0 +1,200 @@
+{
+  "id": "titan",
+  "world": "Titan",
+  "peak": "Mithrim Montes",
+  "summitM": 3337,
+  "gravity": 1.3734000000000002,
+  "temperatureC": -179,
+  "radiation": {
+    "hoursPerSecond": 0.25,
+    "limitMSv": 250
+  },
+  "weather": {
+    "windKmh": 16,
+    "gustKmh": 48
+  },
+  "sky": {
+    "top": "#060617",
+    "horizon": "#0F6E75",
+    "stars": 360,
+    "fog": [
+      220,
+      690
+    ],
+    "sun": {
+      "color": "#E8C98A",
+      "intensity": 2.15,
+      "direction": [
+        -1,
+        0.24,
+        -0.35
+      ]
+    },
+    "ambient": {
+      "color": "#d6deff",
+      "intensity": 2.4
+    }
+  },
+  "palette": {
+    "rock": [
+      "#3B2414",
+      "#0F6E75",
+      "#D9A21B",
+      "#E8C98A"
+    ],
+    "cover": [
+      "#D9A21B",
+      "#E8C98A"
+    ],
+    "holds": [
+      "#a0c1de",
+      "#ffd481",
+      "#fff9dc"
+    ]
+  },
+  "terrain": {
+    "size": 235,
+    "height": 225,
+    "roughness": 0.66,
+    "seed": 664,
+    "slope": 0.34
+  },
+  "hazards": [
+    {
+      "kind": "gust",
+      "delay": 4.949999999999999,
+      "warning": 1.65,
+      "duration": 1.3499999999999999,
+      "label": "Methane squall"
+    },
+    {
+      "kind": "shadow",
+      "delay": 5.949999999999999,
+      "warning": 1.65,
+      "duration": 1.3499999999999999
+    }
+  ],
+  "hazard": {
+    "type": "wind",
+    "staminaM": 0,
+    "energyCost": 5.1,
+    "checkpointSteps": 11,
+    "recoverySec": 1.05,
+    "restSec": 2.3
+  },
+  "climb": {
+    "metresPerRow": 31,
+    "exposure": 1,
+    "rowGap": 0.55
+  },
+  "zones": [
+    {
+      "name": "Mithrim Montes · Approach",
+      "fromM": 0,
+      "temperatureC": -161,
+      "windKmh": 16,
+      "radiationUSvH": 4,
+      "rock": [
+        "#3B2414",
+        "#0F6E75",
+        "#D9A21B",
+        "#E8C98A"
+      ],
+      "cover": [
+        "#D9A21B",
+        "#E8C98A"
+      ],
+      "snow": 0.5,
+      "strata": 0.22,
+      "stones": {
+        "jug": 5,
+        "edge": 3,
+        "crimp": 1,
+        "sloper": 1,
+        "ice": 1
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#D9A21B",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    },
+    {
+      "name": "Mithrim Montes · Traverse",
+      "fromM": 1112,
+      "temperatureC": -170,
+      "windKmh": 20,
+      "radiationUSvH": 5,
+      "rock": [
+        "#3B2414",
+        "#0F6E75",
+        "#D9A21B",
+        "#E8C98A"
+      ],
+      "cover": [
+        "#D9A21B",
+        "#E8C98A"
+      ],
+      "snow": 0.72,
+      "strata": 0.44,
+      "stones": {
+        "jug": 3,
+        "edge": 3,
+        "crimp": 2,
+        "sloper": 1,
+        "ice": 2
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#0F6E75",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    },
+    {
+      "name": "Mithrim Montes · Crown",
+      "fromM": 2224,
+      "temperatureC": -179,
+      "windKmh": 24,
+      "radiationUSvH": 6,
+      "rock": [
+        "#3B2414",
+        "#0F6E75",
+        "#D9A21B",
+        "#E8C98A"
+      ],
+      "cover": [
+        "#D9A21B",
+        "#E8C98A"
+      ],
+      "snow": 0.94,
+      "strata": 0.66,
+      "stones": {
+        "jug": 1,
+        "edge": 3,
+        "crimp": 3,
+        "sloper": 1,
+        "ice": 3
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#D9A21B",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    }
+  ],
+  "opening": "Rain climbed the rope ahead of me.",
+  "ending": [
+    "The sea was hanging from the sky.",
+    "Next stop · Iapetus"
+  ],
+  "notes": "Fictional expedition. Heights, climate, radiation and event timings are gameplay parameters."
+}

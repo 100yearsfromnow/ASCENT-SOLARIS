@@ -1,0 +1,200 @@
+{
+  "id": "io",
+  "world": "Io",
+  "peak": "Boösaule Montes",
+  "summitM": 17500,
+  "gravity": 1.7658,
+  "temperatureC": -143,
+  "radiation": {
+    "hoursPerSecond": 0.25,
+    "limitMSv": 250
+  },
+  "weather": {
+    "windKmh": 0,
+    "gustKmh": 0
+  },
+  "sky": {
+    "top": "#060617",
+    "horizon": "#9E0B2B",
+    "stars": 1700,
+    "fog": [
+      220,
+      690
+    ],
+    "sun": {
+      "color": "#F5E9C8",
+      "intensity": 2.15,
+      "direction": [
+        -1,
+        0.24,
+        -0.35
+      ]
+    },
+    "ambient": {
+      "color": "#d6deff",
+      "intensity": 2.4
+    }
+  },
+  "palette": {
+    "rock": [
+      "#050303",
+      "#9E0B2B",
+      "#FFE600",
+      "#F5E9C8"
+    ],
+    "cover": [
+      "#FFE600",
+      "#F5E9C8"
+    ],
+    "holds": [
+      "#a0c1de",
+      "#ffd481",
+      "#fff9dc"
+    ]
+  },
+  "terrain": {
+    "size": 228,
+    "height": 212,
+    "roughness": 1.13,
+    "seed": 561,
+    "slope": 0.29
+  },
+  "hazards": [
+    {
+      "kind": "tremor",
+      "delay": 5.12,
+      "warning": 1.65,
+      "duration": 1.3099999999999998,
+      "label": "Volcanic pulse"
+    },
+    {
+      "kind": "ray",
+      "delay": 6.12,
+      "warning": 1.65,
+      "duration": 0.32
+    }
+  ],
+  "hazard": {
+    "type": "vacuum",
+    "staminaM": 0,
+    "energyCost": 4.9399999999999995,
+    "checkpointSteps": 10,
+    "recoverySec": 1.05,
+    "restSec": 2.3
+  },
+  "climb": {
+    "metresPerRow": 172,
+    "exposure": 1,
+    "rowGap": 0.55
+  },
+  "zones": [
+    {
+      "name": "Boösaule Montes · Approach",
+      "fromM": 0,
+      "temperatureC": -125,
+      "windKmh": 0,
+      "radiationUSvH": 2200,
+      "rock": [
+        "#050303",
+        "#9E0B2B",
+        "#FFE600",
+        "#F5E9C8"
+      ],
+      "cover": [
+        "#FFE600",
+        "#F5E9C8"
+      ],
+      "snow": 0.07,
+      "strata": 0.22,
+      "stones": {
+        "jug": 5,
+        "edge": 3,
+        "crimp": 1,
+        "sloper": 1,
+        "ice": 0
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#FFE600",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    },
+    {
+      "name": "Boösaule Montes · Traverse",
+      "fromM": 5833,
+      "temperatureC": -134,
+      "windKmh": 0,
+      "radiationUSvH": 2750,
+      "rock": [
+        "#050303",
+        "#9E0B2B",
+        "#FFE600",
+        "#F5E9C8"
+      ],
+      "cover": [
+        "#FFE600",
+        "#F5E9C8"
+      ],
+      "snow": 0.16,
+      "strata": 0.44,
+      "stones": {
+        "jug": 3,
+        "edge": 3,
+        "crimp": 2,
+        "sloper": 1,
+        "ice": 0
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#9E0B2B",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    },
+    {
+      "name": "Boösaule Montes · Crown",
+      "fromM": 11666,
+      "temperatureC": -143,
+      "windKmh": 0,
+      "radiationUSvH": 3300,
+      "rock": [
+        "#050303",
+        "#9E0B2B",
+        "#FFE600",
+        "#F5E9C8"
+      ],
+      "cover": [
+        "#FFE600",
+        "#F5E9C8"
+      ],
+      "snow": 0.25,
+      "strata": 0.66,
+      "stones": {
+        "jug": 1,
+        "edge": 3,
+        "crimp": 3,
+        "sloper": 1,
+        "ice": 0
+      },
+      "sky": {
+        "top": "#060617",
+        "horizon": "#FFE600",
+        "fog": [
+          220,
+          690
+        ]
+      }
+    }
+  ],
+  "opening": "A second heartbeat shook the wall.",
+  "ending": [
+    "For a moment our pulses matched.",
+    "Next stop · Titan"
+  ],
+  "notes": "Fictional expedition. Heights, climate, radiation and event timings are gameplay parameters."
+}
