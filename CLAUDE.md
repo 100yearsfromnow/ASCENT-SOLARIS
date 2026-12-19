@@ -13,11 +13,12 @@ Deployed to GitHub Pages from `main` (Vite `base` is `/ASCENT-SOLARIS/`; Pages p
   gravity, temperature, sky, hazard and hold route. No world data in code.
   The file's shape is `src/worlds/World.ts`; `earth.json` is the example.
   Its `zones` set rock colour, stones, temperature, wind and sky by altitude.
-- **One control: tap a stone.** Two hands and two feet, one limb at a time. A
-  tap during the bright interval moves a limb to that stone: above the hips a
-  hand, below a boot, the one on that side first. Rings mark stones in reach;
-  the circled one is a suggestion. Dynos happen automatically on far stones and
-  need gold. A rescue tap can land anywhere.
+- **Simple by default, every limb on demand.** Tap anywhere during the bright
+  interval to step the whole body up; hold to brace; swipe up to leap a gap; tap
+  to catch a fall. Drag a hand or boot onto a lit stone to place that one limb:
+  the holds (`src/climber/Holds.ts`) and the body's balance (`src/climber/Body.ts`)
+  then matter. Strides never pull a placed limb down; no limb passes a rest ledge.
+  Keyboard and mouse mirror touch. `?controls=classic` is one limb per tap.
 - **Breathing.** Cyan accepts a move. Gold rewards precision. Mandatory rest ledges fully recharge stamina.
 - **Almost no text on screen.** The suit is a single ring around the climber;
   it carries all status (breath, grip, heat, radiation).

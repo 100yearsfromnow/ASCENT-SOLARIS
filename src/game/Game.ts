@@ -22,20 +22,19 @@ import { cliffWindow } from '../worlds/Mountain';
 import * as THREE from 'three';
 import { Climber } from '../climber/Climber';
 import { PixelRenderer } from '../fx/PixelRenderer';
-import { Touch } from '../input/Touch';
+import { Touch, type KeyAction } from '../input/Touch';
+import { HOLDS, slick, slipReason, type Texture } from '../climber/Holds';
+import { balance, emptyBalance, keepHigher, limbCap } from '../climber/Body';
 import { Breath } from '../suit/Breath';
 import { SuitRing } from '../suit/SuitRing';
 import { buildLevel } from '../worlds/Level';
 import { LF, RF, stance, type Stone } from '../worlds/Route';
-import type { StoneKind, World } from '../worlds/World';
+import type { World } from '../worlds/World';
 import { Reach, type Move } from '../climber/Reach';
 import { Climate } from '../hazards/Climate';
 import { Radiation } from '../hazards/Radiation';
 import { Flashes } from '../fx/Flashes';
 
-/** How hard each kind of stone is to hold, for a hand and for a boot. */
-const HAND: Record<StoneKind, number> = { jug: .75, edge: 1, crimp: 1.35, sloper: 1.25, ice: 1.15, brittle: 1, ledge: .8, summit: .5 };
-const BOOT: Record<StoneKind, number> = { jug: .9, edge: .95, crimp: 1.15, sloper: 1.1, ice: 1.1, brittle: 1, ledge: .8, summit: 1 };
 const CAMERA = new THREE.Vector3(3.9, 1.05, 5.3); // from the climber
 const DIM = new THREE.Color(0x9fc3d4), CYAN = new THREE.Color(0x7fe8f0), GOLD = new THREE.Color(0xffdf81);
 
@@ -84,6 +83,24 @@ export class Game {
     if(this.training || this.guided) return {gap:this.training && this.lesson===2,row:this.current+(this.training && this.lesson===2?2:1)};
     if(this.line) return branchStep(this.line,this.current,this.last,this.challenge!.rules.checkpointSteps);
     return nextStep(this.current,this.last,this.challenge?.rules.checkpointSteps??12);}
+  /**
+   * The next stride, from where the body is: a boot placed higher lets the body
+   * press up to it in one move, and over a gap without leaping.
+   */
+  private get ahead(){
+    const step=this.step;
+    if(this.training || !this.challenge) return step;
+    const s=this.route.stones, high=Math.max(s[this.grips[LF]].row,s[this.grips[RF]].row);
+    const cap=Math.min(limbCap(2,this.current,this.challenge.rules.checkpointSteps,this.last),this.last-4);
+    return high>=step.row && high>this.current+1 && high<=cap ? {gap:false,row:high} : step;
+  }
+  /** The limb the player is dragging, or -1; the stone under it, and which limbs the player placed. */
+  private dragging=-1;
+  private aim?:Move;
+  private readonly placed=[false,false,false,false];
+  private readonly body=emptyBalance();
+  private readonly kept=[0,0,0,0];
+  private readonly point=new THREE.Vector3();
   private readonly card=document.createElement('a');
   private readonly score: Score;
   private challenge?: Ascent;
@@ -140,7 +157,7 @@ export class Game {
   private readonly breath = new Breath();
   private readonly ring = new SuitRing();
   private readonly chalk=new Chalk();
-  private contact?:{limb:number;heavy:boolean;gold:boolean};
+  private contact?:{limb:number;heavy:boolean;gold:boolean;texture?:Texture};
   private readonly climber = new Climber();
   private readonly story = document.createElement('div');
   private page = 0;
@@ -203,7 +220,9 @@ export class Game {
     this.hint.setAttribute('role', 'status');
     container.appendChild(this.hint);
     new Touch(this.pixel.renderer.domElement,()=>this.classic,
-      (x,y,swipe,beat)=>this.tap(x,y,swipe,beat),on=>{ this.braced=on; },()=>this.breath.value);
+      (x,y,swipe,beat)=>this.tap(x,y,swipe,beat),on=>{ this.braced=on; },()=>this.breath.value,
+      {grab:(x,y)=>this.limbAt(x,y),drag:(l,x,y)=>this.dragLimb(l,x,y),drop:(l,x,y,b)=>this.dropLimb(l,x,y,b),release:()=>this.releaseLimb()},
+      (action,down,limb)=>this.key(action,down,limb));
 
     window.addEventListener('pagehide',()=>{
       if(this.ui.screen==='play' && this.challenge && !this.travelling && this.atlas.canvas.hidden && !this.briefing && !this.climber.busy && !this.falling){
@@ -314,6 +333,7 @@ export class Game {
       case 'pause':
         if(!this.climber.busy && !this.falling){ this.saved=-1;this.save(); }
         this.braced=false;
+        this.releaseLimb();
         this.run.take();
         this.score.pause(true);
         ui.pause(!!this.daily,this.training);
@@ -404,20 +424,23 @@ export class Game {
     this.contact=undefined;
     this.chalk.reset();
     this.grips = stance(this.route, row,this.offset);
+    this.placed.fill(false);
+    this.releaseLimb();
     this.climber.setStance(this.grips.map(i => this.route.stones[i].pos));
     this.reachDirty = true;
   }
 
   /** Recompute the stones in reach, the suggested one and the rings. */
   private updateReach(): void {
+    this.weigh();
+    this.reach.update(this.grips, this.broken); // every limb's options, for dragging and the keys
     if(!this.classic){
-      const {row,gap}=this.step;
+      const {row,gap}=this.ahead;
       const pair=stance(this.route,row,this.offset);
       const index=row>=this.last-3 ? this.route.rows[this.last][0].index : pair[row%2];
       this.suggested={limb:row%2,stone:this.route.stones[index],dyno:gap,stretch:0};
       return;
     }
-    this.reach.update(this.grips, this.broken);
     this.suggested = this.reach.suggest(this.grips);
     let n = 0;
     for (const m of this.reach.moves) {
@@ -430,6 +453,16 @@ export class Game {
       n++;
     }
     this.level.stones.mark(this.ringStones, this.ringFeet, this.ringDyno, n);
+  }
+
+  /** Where the weight is: the hips settle over it, and a poor stance sways and recovers slowly. */
+  private weigh(){
+    const s=this.route.stones, g=this.grips;
+    const footing=(HOLDS[s[g[2]].kind].stability+HOLDS[s[g[3]].kind].stability)/2;
+    const grip=(HOLDS[s[g[0]].kind].grip+HOLDS[s[g[1]].kind].grip)/2;
+    balance(g.map(i=>s[i].pos),footing,grip,this.gravity,this.body);
+    this.climber.weight=this.body.feet;
+    this.climber.steady=this.body.steady;
   }
 
   private enter(index: number, resume=false, daily?: Daily): void {
@@ -607,10 +640,10 @@ export class Game {
     if(location.hash==='#atlas') history.replaceState(null,'',location.pathname+location.search);
   }
 
-  private land(limb:number,heavy:boolean,gold:boolean){
+  private land(limb:number,heavy:boolean,gold:boolean,texture?:Texture){
     const x=(i:number)=>this.toScreen(this.climber.rests(i)).x;
     const contactX=limb<0 ? (x(0)+x(1))*.5 : x(limb);
-    this.score.contact(heavy,2*contactX/innerWidth-1);
+    this.score.contact(heavy,2*contactX/innerWidth-1,texture);
     if(!this.vivid) return;
     const amount=heavy?12:gold?8:4;
     if(limb<0){
@@ -621,18 +654,18 @@ export class Game {
     navigator.vibrate?.(heavy?22:gold?12:6);
   }
 
-  private feedbackGrip(beat:boolean,heavy:boolean,limb=-1){
-    this.contact={limb,heavy,gold:beat};
+  private feedbackGrip(beat:boolean,heavy:boolean,limb=-1,texture?:Texture){
+    this.contact={limb,heavy,gold:beat,texture};
     if(!this.vivid) return;
     this.hud.fire(beat?'gold':this.classic?'slip':'tap');
     if(beat) this.target.burst();
   }
 
   private stride(swipe:boolean,timing=this.breath.value){
-    const {gap,row}=this.step;
+    const {gap,row}=this.ahead;
     const r=this.run;
     if(this.training && (this.lesson===1 || this.lesson===3)) return;
-    if(this.encounter.force || this.encounter.active==='shadow' || this.braced) return;
+    if(this.encounter.force || this.encounter.active==='shadow' || this.braced || this.dragging>=0) return;
     if(gap && !swipe && !this.assisted && !r.flow) return;
     const beat=timing>=.82;
     const config=settings[this.difficulty];
@@ -643,7 +676,13 @@ export class Game {
       this.score.play('miss');
       return;
     }
-    const scale=this.climate.cost*this.radiation.cost*config.cost*(this.line?routes[this.line].cost:1);
+    const next=stance(this.route,row,this.offset);
+    const stones=this.route.stones;
+    if(!this.training) keepHigher(next,this.grips,i=>stones[i].row,i=>stones[i].pos.x,this.kept);
+    else this.kept.splice(0,4,...next);
+    // The hands' new stones set the effort: jugs are cheap, crimps and slopers cost more.
+    const holds=(HOLDS[stones[this.kept[0]].kind].hand+HOLDS[stones[this.kept[1]].kind].hand)/2;
+    const scale=holds*this.climate.cost*this.radiation.cost*config.cost*(this.line?routes[this.line].cost:1);
     const risk=this.challenge?.attempt(beat,gap,this.training || r.flow ? 0:scale);
     if(risk){
       if(risk==='exhausted' && this.difficulty!=='Extreme'){
@@ -657,14 +696,15 @@ export class Game {
     if(this.training && gap) this.lesson=3;
     this.target.hide();
     this.story.textContent='';
-    this.grips=stance(this.route,row,this.offset);
+    for(let i=0;i<4;i++) this.placed[i]&&=this.kept[i]===this.grips[i];
+    this.grips=this.kept.slice();
     if(row>=this.last-3){
       const top=this.route.rows[this.last][0].index;
       this.grips[0]=this.grips[1]=top;
       this.grips[2]=this.route.rows[this.last-3][0].index;
       this.grips[3]=this.route.rows[this.last-3][1].index;
       this.current=this.last;
-    } else this.current=row;
+    } else this.current=Math.max(row,Math.min(stones[this.grips[LF]].row,stones[this.grips[RF]].row));
     this.reachDirty=true;
     this.climber.stride(this.grips.map(i=>this.route.stones[i].pos),
       gap?Math.min(1.75,.48/Math.sqrt(this.gravity)):
@@ -818,16 +858,15 @@ export class Game {
     const from = this.route.stones[this.grips[limb]].pos;
     const distance = from.distanceTo(stone.pos);
     const c = this.climate;
-    const scale = (hand ? HAND : BOOT)[stone.kind] * (1 + .6*Math.max(0, move.stretch - .7)) * c.cost * this.radiation.cost;
+    const scale = HOLDS[stone.kind][hand ? 'hand' : 'boot'] * (1 + .6*Math.max(0, move.stretch - .7)) * c.cost * this.radiation.cost;
     const risk=this.challenge?.attempt(beat,dyno,scale);
     if(risk) { this.fall(risk); return; }
     if(dyno && !beat) { this.fall('slip'); return; }
-    const slick = stone.kind==='ice' || (hand && (c.numb || (stone.kind==='sloper' && c.temperature>15)));
-    if(slick && !beat) {
+    if(slick(stone.kind,hand,c) && !beat) {
       this.climber.reach(limb, stone.pos, 'slip', .55);
       this.score.groove(false);
       this.score.play('miss');
-      this.feedback = stone.kind==='ice' ? 'Ice  ·  Grip it on gold' : c.numb ? (c.stress<0 ? 'Numb hands  ·  Grip on gold' : 'Suit overheating  ·  Grip on gold') : 'Wet sloper  ·  Grip it on gold';
+      this.feedback = slipReason(stone.kind,c);
       this.feedbackLeft = 1.6;
       this.cleanRow = false;
       return;
@@ -856,12 +895,205 @@ export class Game {
     this.ring.steady();
   }
 
+  // ---------- One limb at a time, by choice ----------
+
+  private said='';
+  /** A short line under the climber about the last limb move. */
+  private say(text:string,seconds:number){
+    this.feedback=this.said=text;
+    this.feedbackLeft=seconds;
+  }
+
+  /** The player can take a limb now: climbing, still, and not in the training lessons or classic mode. */
+  private get handsFree(){
+    const a=this.challenge;
+    return this.ui.screen==='play' && !this.classic && !this.training && !!a && !this.briefing && !this.travelling &&
+      this.atlas.canvas.hidden && this.summitTime<0 && !this.falling && !this.climber.busy && !this.reachDirty &&
+      !a.resting && this.current<this.last && !this.run.queued;
+  }
+
+  /** The limb under a finger, or -1. Hands and boots are generous targets, the nearest wins. */
+  private limbAt(x:number,y:number):number{
+    if(!this.handsFree) return -1;
+    let best=-1, distance=.8*holdRadius(innerWidth);
+    for(let i=0;i<4;i++){
+      const p=this.toScreen(this.climber.rests(i));
+      const d=Math.hypot(p.x-x,p.y-y);
+      if(d<distance){ distance=d; best=i; }
+    }
+    return best;
+  }
+
+  /** A limb move the game will take: no boot past the next rest ledge, no hand far beyond it. */
+  private canPlace(m:Move){
+    const a=this.challenge;
+    if(!a || this.broken(m.stone.index)) return false;
+    return m.stone.kind==='summit' || m.stone.row<=limbCap(m.limb,this.current,a.rules.checkpointSteps,this.last);
+  }
+
+  /** The stone a dragged limb would take at this point of the screen. */
+  private aimAt(limb:number,x:number,y:number):Move|undefined{
+    let best:Move|undefined, distance=this.tapRadius;
+    for(const m of this.reach.moves){
+      if(m.limb!==limb || !this.canPlace(m)) continue;
+      const p=this.toScreen(m.stone.pos);
+      const d=Math.hypot(p.x-x,p.y-y);
+      if(d<distance){ distance=d; best=m; }
+    }
+    return best;
+  }
+
+  private dragLimb(limb:number,x:number,y:number){
+    if(this.dragging!==limb){
+      if(!this.handsFree) return;
+      this.dragging=limb;
+      // Rings on every stone this limb can take; in a shadow, feel for them blind.
+      let n=0;
+      if(this.encounter.active!=='shadow') for(const m of this.reach.moves) if(m.limb===limb && this.canPlace(m)){
+        this.ringStones[n]=m.stone; this.ringFeet[n]=limb>=2; this.ringDyno[n]=m.dyno; n++;
+      }
+      this.level.stones.mark(this.ringStones,this.ringFeet,this.ringDyno,n);
+      this.score.contact(false,0);
+    }
+    this.aim=this.aimAt(limb,x,y);
+    if(this.aim) this.point.copy(this.aim.stone.pos);
+    else {
+      // Lean toward the finger across the face, no further than an arm.
+      const rest=this.climber.rests(limb);
+      this.point.set(2*x/innerWidth-1,1-2*y/innerHeight,.5).unproject(this.camera).sub(this.camera.position);
+      const t=(rest.z-this.camera.position.z)/(this.point.z || -1e-6);
+      this.point.multiplyScalar(Math.max(0,t)).add(this.camera.position);
+      this.point.sub(rest).clampLength(0,.8).add(rest);
+    }
+    this.climber.hover(limb,this.point);
+  }
+
+  /** Let go of a dragged limb without moving it. */
+  private releaseLimb(){
+    if(this.dragging<0) return;
+    this.dragging=-1;
+    this.aim=undefined;
+    this.climber.hover(-1);
+    this.level?.stones.mark(this.ringStones,this.ringFeet,this.ringDyno,0);
+  }
+
+  /** A dragged limb let go over the face. False when not over a stone, so the gesture still counts. */
+  private dropLimb(limb:number,x:number,y:number,timing:number):boolean{
+    if(this.dragging!==limb) return false;
+    const move=this.aimAt(limb,x,y);
+    this.releaseLimb();
+    if(!move){
+      if(!this.nearStone(x,y)) return false;
+      this.say('Out of reach',1);
+      this.score.play('miss');
+      return true;
+    }
+    this.limbMove(move,timing);
+    return true;
+  }
+
+  /**
+   * Move one limb, chosen by the player. The holds and the body decide the
+   * cost; slick stones need gold and slip back otherwise; a far hand is a dyno
+   * timed like a leap; a crumbling stone gives way if a limb stays on it.
+   */
+  private limbMove(move:Move,timing:number){
+    const a=this.challenge!, r=this.run, c=this.climate;
+    const {limb,stone,dyno}=move;
+    const hand=limb<2, beat=timing>=.82;
+    if(this.encounter.force || this.braced){
+      this.say('Hold on  ·  Move when it passes',1.2);
+      this.score.play('miss');
+      return;
+    }
+    const config=settings[this.difficulty];
+    if(dyno && !this.assisted && !r.flow && timing<config.leap){
+      if(this.difficulty==='Extreme') return this.fall('slip');
+      this.say('Almost · Jump on cyan or gold',1);
+      this.score.play('miss');
+      return;
+    }
+    const scale=HOLDS[stone.kind][hand?'hand':'boot']*(1+.6*Math.max(0,move.stretch-.7))*c.cost*this.radiation.cost*
+      config.cost*(this.line?routes[this.line].cost:1);
+    const risk=a.attempt(beat,dyno,r.flow?0:scale);
+    if(risk){
+      if(risk==='exhausted' && this.difficulty!=='Extreme'){
+        this.say('Rest a moment · Release to recover',1);
+        return;
+      }
+      return this.fall(risk);
+    }
+    if(slick(stone.kind,hand,c) && !beat){
+      // A controlled slip: the limb skates off and comes back. Try again on gold.
+      this.climber.reach(limb,stone.pos,'slip',.55);
+      this.score.groove(false);
+      this.score.play('miss');
+      r.move(false);
+      this.say(slipReason(stone.kind,c),1.6);
+      this.hud.fire('slip');
+      return;
+    }
+    this.story.textContent='';
+    this.target.hide();
+    this.grips[limb]=stone.index;
+    this.placed[limb]=true;
+    this.reachDirty=true;
+    const s=this.route.stones;
+    this.current=stone.kind==='summit' ? this.last : Math.max(this.current,Math.min(s[this.grips[LF]].row,s[this.grips[RF]].row));
+    for(;this.best<this.current;this.best++) this.daily?.move(this.best+1,beat);
+    r.move(beat);
+    c.moved();
+    this.caption.textContent=this.altitude();
+    if(dyno && beat) a.energy=Math.min(100,a.energy+8); // a timed gold dyno restores enough for another reach
+    const from=this.climber.rests(limb), distance=from.distanceTo(stone.pos);
+    const seconds=dyno ? THREE.MathUtils.clamp(.8*Math.sqrt(2*distance/this.world.gravity),.35,2.5) : (beat?.26:.34)+(hand?0:.04);
+    this.climber.reach(limb,stone.pos,dyno?'leap':'reach',seconds);
+    this.feedbackGrip(beat,dyno||HOLDS[stone.kind].grip>=.95,limb,HOLDS[stone.kind].texture);
+    this.score.groove(beat);
+    this.score.play(dyno?'jump':beat?'perfect':'grab');
+    this.ring.steady();
+  }
+
+  /** Keyboard play: the same moves as touch. */
+  private key(action:KeyAction,down:boolean,limb=-1){
+    if(action==='brace'){
+      if(this.ui.screen==='play' && !this.classic) this.braced=down && !this.falling;
+      return;
+    }
+    if(!down || !this.atlas.canvas.hidden) return; // the atlas is chosen by touch
+    if(action==='pause'){
+      if(this.ui.screen==='pause') this.action('resume');
+      else if(this.ui.screen==='play' && this.challenge && !this.briefing && !this.travelling &&
+        this.atlas.canvas.hidden && this.summitTime<0) this.action('pause');
+      return;
+    }
+    if(action==='limb'){
+      if(!this.handsFree) return;
+      const move=this.reach.suggest(this.grips,limb,m=>this.canPlace(m));
+      if(move) this.limbMove(move,this.breath.value);
+      else {
+        this.say('No stone for that '+(limb<2?'hand':'boot'),1);
+      }
+      return;
+    }
+    if(this.classic){
+      // Classic mode picks a limb per stone: the keys take the circled stone.
+      if(this.suggested && this.ui.screen==='play' && !this.falling){
+        const p=this.toScreen(this.suggested.stone.pos);
+        this.tap(p.x,p.y,false,this.breath.value);
+      } else this.tap(0,0,false,this.breath.value);
+      return;
+    }
+    this.tap(innerWidth/2,innerHeight/2,action==='leap',this.breath.value);
+  }
+
   private stanceAt(row: number): THREE.Vector3[] {
     return stance(this.route, row,this.offset).map(i => this.route.stones[i].pos);
   }
 
   private fall(reason: Risk) {
     this.contact=undefined;
+    this.releaseLimb();
     if(this.vivid) navigator.vibrate?.([10,40,10]);
     const a=this.challenge!;
     this.run.take();
@@ -933,9 +1165,11 @@ export class Game {
       }
     }
     // A limb on a crumbling stone starts its clock; it shakes as it gives.
+    // In simple play only a stone the player chose can crumble: the automatic stance avoids them.
     let brittle=false;
-    for (const i of this.grips) if (this.route.stones[i].kind==='brittle') brittle=true;
-    if(!this.classic) brittle=false;
+    this.grips.forEach((i,limb)=>{
+      if(this.route.stones[i].kind==='brittle' && (this.classic || this.placed[limb])) brittle=true;
+    });
     if (brittle && !a.brittle) this.score.play('break');
     a.brittle=brittle;
     if(this.current===this.last) return;
@@ -964,10 +1198,12 @@ export class Game {
         if(!a.energy && this.difficulty==='Extreme') return this.fall('exhausted');
       }
     }
+    // Hanging still recovers fastest with the boots under the hips on good stones, in low gravity.
+    const rest=this.classic ? 1 : this.body.rest;
     if(!busy && !this.braced && !this.classic && !a.resting && a.idle>.32){
-      a.energy=Math.min(100,a.energy+dt*14);
+      a.energy=Math.min(100,a.energy+dt*14*rest);
     }
-    const risk=a.tick(dt,busy || this.braced);
+    const risk=a.tick(dt,busy || this.braced,rest);
     if(rested && !a.resting) {
       this.discovery='';
       this.saved=-1;
@@ -994,13 +1230,19 @@ export class Game {
     c.update(dt, a.resting);
     if(!this.classic){
       const e=this.encounter;
+      if(a.brittle) this.grips.forEach((i,limb)=>{
+        if(this.placed[limb] && this.route.stones[i].kind==='brittle') this.level.stones.crack(i,a.crack/a.breakSec);
+      });
       this.feedbackLeft=Math.max(0,this.feedbackLeft-dt);
       const guide=this.training && this.lesson===1 ? (this.braced?'Keep holding…':'Hold anywhere to brace against wind'):
         this.training && this.lesson===2 ? 'Release, then swipe up to leap':
-        this.guided ? (this.current<5?'Tap anywhere to climb':'Tap on gold for a faster, cheaper move'):'';
-      const msg=a.resting?(this.discovery || a.message()):guide || [e.message,rad.warning?'Solar flare · Hold still':''].filter(Boolean).join(' · ') || (
+        this.guided ? (this.current<5?'Tap anywhere to climb':this.current<8?'Tap on gold for a faster, cheaper move':'Or drag a hand or boot onto a stone'):'';
+      // Danger first, then what the player's own limb just did, then the guide.
+      const limbNote=a.brittle?a.message():this.feedbackLeft>0 && this.feedback===this.said?this.feedback:'';
+      const danger=[e.message,rad.warning?'Solar flare · Hold still':''].filter(Boolean).join(' · ');
+      const msg=a.resting?(this.discovery || a.message()):(this.training?'':danger) || limbNote || guide || danger || (
         rad.flaring?'Solar flare · Shelter':this.braced?'Braced':this.feedbackLeft>0 && this.feedback.startsWith('Almost')?this.feedback:
-        a.energy<12?'Release to restore stamina':this.step.gap?(this.assisted||this.run.flow?'Tap to leap':this.difficulty==='Extreme'?'Swipe up on gold':this.difficulty==='Relaxed'?'Swipe up to leap':'Swipe up on cyan or gold'):
+        a.energy<12?'Release to restore stamina':this.ahead.gap?(this.assisted||this.run.flow?'Tap to leap':this.difficulty==='Extreme'?'Swipe up on gold':this.difficulty==='Relaxed'?'Swipe up to leap':'Swipe up on cyan or gold'):
         a.energy<26?'Low stamina · Pause to recover':hint);
       if(this.hint.textContent!==msg) this.hint.textContent=msg;
       return;
@@ -1077,9 +1319,9 @@ export class Game {
     if(this.vivid) this.chalk.update(dt,this.gravity);
     else if(this.chalk.object.visible) this.chalk.reset();
     if(this.contact && !this.climber.busy){
-      const {limb,heavy,gold}=this.contact;
+      const {limb,heavy,gold,texture}=this.contact;
       this.contact=undefined;
-      this.land(limb,heavy,gold);
+      this.land(limb,heavy,gold,texture);
     }
     if(this.challenge?.resting) this.climber.rest(this.breath.value);
     if(!this.climber.busy && !this.falling && this.reachDirty) {
@@ -1102,7 +1344,7 @@ export class Game {
       this.save();
       if(this.checkpointChoice()) return;
     }
-    if(this.run.queued && !this.climber.busy && !this.falling && !this.reachDirty){
+    if(this.run.queued && !this.climber.busy && !this.falling && !this.reachDirty && this.dragging<0){
       const q=this.run.take()!;
       if(!this.challenge?.resting && this.current<this.last) this.stride(q.swipe,q.timing);
     }
@@ -1202,14 +1444,16 @@ export class Game {
     const ready=this.current<last && !this.falling && !this.climber.busy && !a?.resting && !this.reachDirty && this.summitTime<0;
     this.level.stones.shadow(ready && this.encounter.active==='shadow'?this.suggested?.stone.index:-1);
     this.target.sonar(!!this.falling && !this.classic && !this.falling.final && !this.falling.caught && this.gravity<.3);
-    if(ready && this.suggested && this.encounter.active!=='shadow'){
+    // While a limb is dragged, the circle follows the stone it would take.
+    const shown=this.dragging>=0 ? this.aim : this.suggested;
+    if((ready || this.dragging>=0) && shown && this.encounter.active!=='shadow'){
       this.target.vivid=this.vivid;
-      this.target.gap(!this.classic && this.step.gap);
-      const p=this.toScreen(this.suggested.stone.pos);
+      this.target.gap(!this.classic && this.dragging<0 && this.ahead.gap);
+      const p=this.toScreen(shown.stone.pos);
       this.target.draw(p.x,p.y,this.breath,!!a?.warning,dt);
     } else this.target.hide();
     // Rings on every stone in reach, brightening with the breath.
-    this.level.stones.rings.visible=ready && this.classic;
+    this.level.stones.rings.visible=ready && this.classic || this.dragging>=0;
     const b=this.breath;
     this.level.stones.glow(a?.warning ? DIM : b.onBreath ? GOLD : b.open ? CYAN : DIM, b.open ? 1 : .5, b.onBreath);
     const danger=this.encounter.force || !!this.falling || !!a && (a.warning || a.brittle);

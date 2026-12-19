@@ -58,6 +58,18 @@ export class Climber {
   private momentum=0;
   expressive=false;
   slowDrop=false;
+  /** Share of the weight on the boots, from Body.balance: the hips settle over it. */
+  weight=.5;
+  /** 0 swinging .. 1 planted: a poor stance sways a little. */
+  steady=1;
+  private hips=.5;
+  private hovering=-1;
+  private readonly hoverAt=new THREE.Vector3();
+  /** Reach a limb toward a point while the player drags it, or stop (-1). */
+  hover(limb:number,point?:THREE.Vector3){
+    this.hovering=limb;
+    if(point) this.hoverAt.copy(point);
+  }
   get flight(){return this.leaping ? lift(this.t) : 0;}
   get plunge(){return this.slowDrop && this.busy ? lift(this.t) : 0;}
   land(force:number){
@@ -230,7 +242,11 @@ export class Climber {
         p.z+=.15*Math.sin(Math.PI*phase);
         if(this.motion==='slip') p.y-=.18*Math.sin(Math.PI*Math.min(1,t*3));
       }
-      else if (i !== this.limb || t >= 1) p.copy(this.to[i]);
+      else if (i !== this.limb || t >= 1) {
+        p.copy(this.to[i]);
+        // A dragged limb lifts off and leans toward the finger, without letting go.
+        if (i === this.hovering && t >= 1) { p.lerp(this.hoverAt, .32); p.z += .1; }
+      }
       else if (this.motion === 'slip') {
         p.lerpVectors(this.from[i], this.slipAt, .85*Math.sin(Math.PI*t)); // reach, slide off, come back
         p.y -= .12*Math.max(0, t-.5);
@@ -248,6 +264,9 @@ export class Climber {
     this.hands.addVectors(this.now[0], this.now[1]).multiplyScalar(.5);
     this.feet.addVectors(this.now[2], this.now[3]).multiplyScalar(.5);
     this.center.addVectors(this.hands, this.feet).multiplyScalar(0.5);
+    // Sideways, the hips hang under the hands or stand over the boots, wherever the weight is.
+    this.hips += (this.weight - this.hips) * Math.min(1, dt * 5);
+    this.center.x = this.hands.x + (this.feet.x - this.hands.x) * this.hips;
     this.center.y += arc*.12*(this.to[Math.max(0,this.limb)].y-this.from[Math.max(0,this.limb)].y) - .095;
     this.center.z += OUT + (GRIP_OUT - OUT) * this.grip + arc*.2;
 
@@ -263,6 +282,10 @@ export class Climber {
       this.object.position.y-=.12*recoil+(.045-.12*this.momentum)*swing;
       this.object.rotation.y+=this.lead*.18*swing;
       this.object.rotation.x+=.09*recoil;
+      // An unsteady stance sways slowly on its arms.
+      const sway=(1-this.steady)*(fall?0:1);
+      this.object.position.x+=.05*sway*Math.sin(this.clock*2.3);
+      this.object.rotation.z+=.06*sway*Math.sin(this.clock*2.3+.6);
     }
     this.object.updateMatrixWorld();
 
