@@ -1,3 +1,4 @@
+import { trips } from '../worlds/tripPresets';
 import * as THREE from 'three';
 import { createStarfield } from './Starfield';
 import { createMassif } from '../worlds/Massif';
@@ -26,7 +27,7 @@ export class Turntable {
     const night = new THREE.Color(sky.top).multiplyScalar(0.3);
     const glow = new THREE.Color(sky.horizon).lerp(new THREE.Color(sky.sun.color), 0.3).multiplyScalar(0.55);
     this.scene.background = night;
-    this.scene.add(this.stage = stage(night, glow));
+    this.scene.add(this.stage = stage(night, glow,world.id));
     const stars = createStarfield(Math.max(sky.stars, 1200), 900);
     stars.rotation.x = -Math.PI / 2; // turn the star dome to face the camera, behind the model
     this.backdrop.add(stars);
@@ -67,7 +68,7 @@ export class Turntable {
   }
 
   /** Matches the climb camera's lens so the model fits a portrait screen. */
-  update(dt: number, lens: THREE.PerspectiveCamera): void {
+  update(dt: number, lens: THREE.PerspectiveCamera,vivid:boolean): void {
     this.time += dt;
     this.model.rotation.y = this.time * SPIN;
 
@@ -82,6 +83,8 @@ export class Turntable {
     cam.lookAt(0, 0.45, 0);
     this.backdrop.position.copy(cam.position);
     this.stage.material.uniforms.aspect.value = cam.aspect;
+    this.stage.material.uniforms.time.value=this.time;
+    this.stage.material.uniforms.strength.value=vivid?.82:0;
   }
 
   dispose(): void {
@@ -94,11 +97,13 @@ export class Turntable {
 }
 
 /** Full-screen backdrop: a stepped, dithered glow behind the peak fading into night. */
-function stage(night: THREE.Color, glow: THREE.Color): THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> {
+export function stage(night: THREE.Color, glow: THREE.Color,id:string): THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> {
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(2, 2),
     new THREE.ShaderMaterial({
-      uniforms: { night: { value: night }, glow: { value: glow }, aspect: { value: 0.5 } },
+      uniforms: {
+        ink:{value:trips[id].palette.map(hex=>new THREE.Color(hex))},
+        time:{value:0},strength:{value:0},night: { value: night }, glow: { value: glow }, aspect: { value: 0.5 } },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
         void main() {
@@ -107,7 +112,8 @@ function stage(night: THREE.Color, glow: THREE.Color): THREE.Mesh<THREE.PlaneGeo
         }`,
       fragmentShader: /* glsl */ `
         uniform vec3 night, glow;
-        uniform float aspect;
+        uniform float aspect,time,strength;
+        uniform vec3 ink[4];
         varying vec2 vUv;
         void main() {
           vec2 p = vUv - vec2(0.5, 0.62);
@@ -119,6 +125,18 @@ function stage(night: THREE.Color, glow: THREE.Color): THREE.Mesh<THREE.PlaneGeo
           float band = floor((g + dither) * 6.0) / 6.0;
           vec3 col = mix(night, glow, band);
           col *= mix(0.35, 1.0, smoothstep(0.0, 0.6, vUv.y)); // darker toward the bottom
+          if(strength>0.){
+            vec2 q=p*(1.+.26*dot(p,p));
+            float radius=length(q);
+            float turn=atan(q.y,q.x+.00001)+radius*9.-time*.38;
+            float flow=sin(3.*turn+sin(13.*q.x+time*.43)+cos(9.*q.y-time*.32));
+            float ribbon=.5+.5*sin(5.*flow+time*.6+radius*14.);
+            float edge=floor(7.*ribbon+dither)/7.;
+            vec3 paint=mix(mix(ink[0],ink[1],edge),mix(ink[2],ink[3],edge),.5+.5*flow);
+            float scan=.82+.18*mod(floor(gl_FragCoord.y),2.);
+            float shade=.08+.43*smoothstep(.08,.48,radius);
+            col=mix(col,paint*scan*shade,strength);
+          }
           gl_FragColor = vec4(col, 1.0);
           #include <colorspace_fragment>
         }`,

@@ -1,4 +1,6 @@
-import { CREAM } from './brand';
+import { trips } from '../worlds/tripPresets';
+import { pose } from './hud';
+import { CREAM, NIGHT } from './brand';
 
 // Schematic flight path in campaign order. Planet positions are not to scale.
 const stops = [
@@ -16,6 +18,33 @@ function position(i:number){
 
 export class Atlas {
   private destination=0;
+  private readonly chart=document.createElement('canvas');
+  private readonly labels:{str:string;x:number;y:number;color:string;px:number}[]=[];
+  private time=0;
+  private last=-1;
+  get background(){return trips[stops[this.destination][0].toLowerCase()];}
+
+  update(dt:number,vivid:boolean){
+    this.time+=dt;
+    const frame=vivid?Math.floor(this.time*24):0;
+    if(this.last===frame) return;
+    this.last=frame;
+    const c=this.canvas.getContext('2d')!;
+    c.clearRect(0,0,W,H);
+    c.drawImage(this.chart,0,0);
+    c.textAlign='center';
+    for(const {str,x,y,color,px} of this.labels){
+      c.font='bold '+px+'px "DejaVu Sans Mono",monospace';
+      const step=c.measureText('M').width;
+      let cx=x-(str.length-1)*step/2;
+      for(let i=0;i<str.length;i++,cx+=step){
+        if(str[i]===' ') continue;
+        const dy=vivid?pose(this.time+y*.01,i,px>10?1.5:.66,1,'tap',5,false).y:0;
+        c.fillStyle=NIGHT;c.fillText(str[i],cx+1,y+TOP+dy+1);
+        c.fillStyle=color;c.fillText(str[i],cx,y+TOP+dy);
+      }
+    }
+  }
   private ring=document.createElement('div');
   pick(x:number,y:number){
     const scale=Math.min(innerWidth/W,innerHeight/H);
@@ -61,17 +90,19 @@ export class Atlas {
     this.ring.hidden=this.canvas.hidden=false;
     this.logo.hidden=false;
     this.place();
-    const c=this.canvas.getContext('2d')!;
+    this.labels.length=0;
+    this.chart.width=W;
+    this.chart.height=H;
+    const c=this.chart.getContext('2d')!;
     const cream=CREAM, cyan='#86edff';
     const fill=(color:string,x:number,y:number,w=1,h=1)=>{
       c.fillStyle=color;c.fillRect(x,y,w,h);
     };
     const label=(str:string,x:number,y:number,color:string,px=8)=>{
-      c.fillStyle=color;c.font='bold '+px+'px "DejaVu Sans Mono",monospace';
-      c.textAlign='center';c.fillText(str,x,y);
+      this.labels.push({str,x,y,color,px});
     };
     c.save();
-    fill('#070b1c',0,0,W,H);
+    fill('#070b1c55',0,0,W,H);
     let seed=237;
     const random=()=> (seed=seed*16807%2147483647)/2147483647;
     for(let i=0;i<970;i++) {
@@ -80,12 +111,7 @@ export class Atlas {
       fill(bright?'#526189':i%9?'#202844':'#8d96a9',Math.floor(x),Math.floor(y));
     }
     c.translate(0,TOP);
-    // The wordmark under the logo: cream.
-    c.font='bold 7px "DejaVu Sans Mono",monospace';
-    c.textAlign='left';
-    const words:[string,string][]=[['A S C E N T   ',cream],['/ /',CREAM],['   S O L A R I S',cream]];
-    let wx=120-words.reduce((sum,[t])=>sum+c.measureText(t).width,0)/2;
-    for(const [t,color] of words){ c.fillStyle=color; c.fillText(t,wx,24); wx+=c.measureText(t).width; }
+    label('A S C E N T   / /   S O L A R I S',120,24,cream,7);
     label('SOLAR ATLAS',120,47,cream,19);
     label(flags.size+' / 12  FLAGS PLANTED',120,63,'#a7b6d0');
     const pos=position;
@@ -130,6 +156,8 @@ export class Atlas {
     label('TAP A WORLD TO FLY',120,406,cream,12);
     label('Tap below the map for the next peak',120,426,'#afb9d0',7);
     c.restore();
+    this.last=-1;
+    this.update(0,false);
     // Canvas text can't wait for a web font: draw again once the interface font is in.
     const font='bold 8px "DejaVu Sans Mono"';
     if(!document.fonts.check(font)) void document.fonts.load(font).then(()=>{

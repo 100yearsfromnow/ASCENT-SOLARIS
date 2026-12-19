@@ -1,3 +1,4 @@
+import { Hud } from '../ui/hud';
 import { Echoes } from '../fx/Echoes';
 import { Encounter, nextStep, catchSeconds } from '../hazards/Encounter';
 import { trips } from '../worlds/tripPresets';
@@ -99,6 +100,8 @@ export class Game {
   private readonly story = document.createElement('div');
   private page = 0;
   private saved = -1;
+  private readonly hud:Hud;
+  private readonly summitTitle=document.createElement('div');
   private readonly caption = document.createElement('div');
   private readonly hint = document.createElement('div');
   private current = 0;
@@ -164,7 +167,6 @@ export class Game {
       }
     });
     window.addEventListener('resize', () => this.resize());
-    this.resize();
     this.dailyButton.className='card daily';
     this.dailyButton.hidden=true;
     this.dailyButton.onclick=()=>{
@@ -184,6 +186,12 @@ export class Game {
       }
     };
     container.append(this.dailyButton,this.shareButton);
+    this.summitTitle.className='summit-title';
+    this.summitTitle.textContent='SUMMIT';
+    this.summitTitle.hidden=true;
+    container.append(this.summitTitle);
+    this.hud=new Hud(container);
+    this.resize();
     const dailyLink = location.hash==='#daily';
     let active = dailyLink ? '' : location.hash.slice(1);
     try { active ||= localStorage.getItem('solaris:active') ?? ''; } catch { /* Private mode */ }
@@ -425,8 +433,8 @@ export class Game {
   private feedbackGrip(beat:boolean){
     if(!this.vivid) return;
     if(beat) navigator.vibrate?.(12);
-    this.caption.animate([{translate:'0 0'},{translate:beat?'0 -3px':'2px 1px',color:beat?'#ffdf81':'#ff7381'},
-      {translate:'0 0'}],{duration:260});
+    this.hud.fire(beat?'gold':'slip');
+    if(beat) this.target.burst();
   }
 
   private stride(swipe:boolean){
@@ -460,6 +468,7 @@ export class Game {
 
   private tap(x:number,y:number,swipe:boolean): void {
     if(swipe && (this.falling || this.briefing || this.travelling || this.summitTime>=0)) return;
+    this.hud.fire('tap');
     this.score.unlock();
     if(!this.atlas.canvas.hidden){
       const selected=this.atlas.pick(x,y);
@@ -511,6 +520,7 @@ export class Game {
     const move=this.pickAt(x,y);
     if (!move || (!this.breath.open && !a?.gust)) {
       this.target.miss();
+      this.hud.fire('slip');
       this.feedback=move?'Wait for the bright ring':this.nearStone(x,y)?'Out of reach':'Tap a lit stone';
       this.feedbackLeft=.8;
       this.score.play('miss');
@@ -644,6 +654,7 @@ export class Game {
     const final=(this.classic && (reason==='exhausted' || target===checkpoint));
     if(final) target=checkpoint;
     this.falling={target,checkpoint,caught:false,final,reason};
+    this.hud.fire('slip');
     this.score.play('fall');
     if(reason==='crumble') this.score.play('break');
     this.hint.textContent=final ? (reason==='exhausted'?'Exhausted  ·  Returning':'Back to ledge') : 'Falling  ·  Tap to catch!';
@@ -759,19 +770,33 @@ export class Game {
     this.camera.updateProjectionMatrix();
     this.target.resize(this.camera);
     this.pixel.resize(w, h);
+    this.hud.resize(w/this.pixel.renderer.domElement.width);
   }
 
   private frame(): void {
     const elapsed=this.clock.getDelta();
     const dt = Math.min(elapsed, 0.1);
-    if(!this.atlas.canvas.hidden) return;
+    const menu=!!this.briefing || this.travelling || !this.atlas.canvas.hidden;
+    const summit=!menu && this.summitTime>=0;
+    const showTitle=summit && this.summitTime<1.8;
+    if(this.summitTitle.hidden===showTitle) this.summitTitle.hidden=!showTitle;
+    this.caption.classList.toggle('summit',summit);
+    const intensity=menu?1:this.pixel.trip.value==='full-psych'?1:Math.min(1,
+      this.current/this.last+.4*this.strain+(this.encounter.active ? .45:0));
+    this.hud.update(dt,this.vivid,!menu && !summit,intensity);
+    this.target.tick(dt,this.vivid);
+    if(!this.atlas.canvas.hidden){
+      this.atlas.update(dt,this.vivid);
+      this.pixel.menu(this.atlas.background,this.camera.aspect,dt,this.vivid);
+      return;
+    }
     if(this.travelling && this.transit){
       if(this.transit.update(dt,this.camera.aspect)) this.arrive();
       else this.pixel.render(this.transit.scene,this.transit.camera);
       return;
     }
     if (this.briefing) {
-      this.briefing.update(this.reduced.matches?0:dt, this.camera);
+      this.briefing.update(this.vivid?dt:0, this.camera,this.vivid);
       this.pixel.render(this.briefing.scene, this.briefing.camera);
       return;
     }
@@ -800,6 +825,7 @@ export class Game {
       this.summitTime = 0;
       this.daily?.finish(this.world.summitM);
       this.score.play('summit');
+      this.hud.fire('summit');
       this.story.textContent='';
       this.hint.textContent='';
       this.caption.textContent = this.world.peak + '  /  ' + this.world.summitM.toLocaleString('en-GB') + ' m';
@@ -894,6 +920,7 @@ export class Game {
     const danger=this.encounter.force || !!this.falling || !!a && (a.warning || a.brittle);
     const rad=this.radiation;
     const exposed=rad.flaring && !a?.resting && this.summitTime<0;
+    this.ring.vivid=this.vivid;
     this.ring.update(dt,this.breath,this.falling?100:a?.energy,danger,a?.resting,this.climate.stress,rad.load,exposed);
     if(this.flashes.update(dt,rad.rate,this.camera.aspect) && this.summitTime<0) this.score.play('tick');
 
