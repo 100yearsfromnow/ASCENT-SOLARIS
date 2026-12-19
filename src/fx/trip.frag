@@ -4,6 +4,7 @@ uniform int mode;
 uniform float arrival, finale;
 uniform float intensity, time, breath, gust, shadowFlip, flash;
 varying vec2 vUv;
+#include <visions>
 
 float brightness(vec3 c) {
   return sqrt(max(0.,dot(c,vec3(.2126,.7152,.0722))));
@@ -138,6 +139,7 @@ void main(){
     ink=k<1.?palette[0]:k<2.?palette[1]:k<3.?palette[2]:palette[3];
   }
   vec3 color=mix(raw,ink,intensity);
+  color=apparition(color,vUv);
   if(shadowFlip>.5) color=1.-clamp(color,0.,1.);
   color=mix(color,vec3(1.),flash*(1.-smoothstep(.09,.32,abs(p.y+.57*p.x-.91))));
   color*=1.-finale;
