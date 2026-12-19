@@ -80,6 +80,38 @@ export class Climber {
     return this.t < 1;
   }
 
+  // Pull onto the ledge, stand upright and drive the staff into the summit.
+  plant(summit: THREE.Vector3, seconds: number): void {
+    const rise=THREE.MathUtils.smoothstep(seconds,0,1.05);
+    const press=THREE.MathUtils.smoothstep(seconds,1,1.65);
+    this.target.copy(summit).add(this.local.set(0,1.17,.55));
+    this.center.lerp(this.target,rise);
+    this.center.z+=.32*Math.sin(rise*Math.PI);
+    this.object.position.copy(this.center);
+    this.object.rotation.x*=1-rise;
+    this.object.rotation.y=-.5*rise;
+    this.object.updateMatrixWorld();
+    for(let i=0;i<2;i++){
+      const side=i===0?-1:1;
+      this.target.copy(this.to.foot);
+      this.target.x+=side*FOOT_SPREAD;
+      this.target.y+=.21*i;
+      this.target.lerp(this.local.set(side*.18,summit.y+.27,.55+.07*side),rise);
+      this.target.z+=.28*Math.sin(rise*Math.PI);
+      this.aim(this.legs[i],DOWN,LEG,side);
+
+      this.target.copy(this.to.hand);
+      this.target.x+=side*HAND_SPREAD;
+      this.target.y-=.15*i;
+      const reach=THREE.MathUtils.smoothstep(seconds,.02,.44);
+      this.target.lerp(this.local.set(side*.19,summit.y+.25,.78),reach);
+      if(i===0) this.local.set(.01,summit.y+1.6-.45*press,0);
+      else this.local.set(.36,summit.y+.93,.72);
+      this.target.lerp(this.local,THREE.MathUtils.smoothstep(seconds,.52,1.04));
+      this.aim(this.arms[i],UP,ARM,side);
+    }
+  }
+
   hangAt(hold: Hold): void {
     this.from = this.to = hold;
     this.t = 1;
@@ -105,15 +137,19 @@ export class Climber {
     let kTrail = smooth;
     let kFeet = Math.max(0, (smooth - 0.3) / 0.7);
     let lift = 0;
+    let arc = 0;
     if (this.motion === 'fall') kLead = kTrail = kFeet = t * t; // gravity: accelerate down
     if (this.motion === 'leap') {
-      kLead = kTrail = kFeet = smooth;
-      lift = Math.sin(Math.PI * t) * 0.6; // ballistic arc
+      kLead = kTrail = kFeet = t;
+      arc = 4*t*(1-t);
+      lift = arc * .16 * (this.to.hand.y-this.from.hand.y);
     }
 
     // Body centre: halfway between hands and feet, out from the wall.
     this.hand.lerpVectors(this.from.hand, this.to.hand, (kLead + kTrail) / 2);
     this.foot.lerpVectors(this.from.foot, this.to.foot, kFeet);
+    this.hand.z += arc*.36;
+    this.foot.z += arc*.36;
     this.foot.y += 0.25 * this.grip; // knees tuck in on a grip
     this.center.addVectors(this.hand, this.foot).multiplyScalar(0.5);
     this.center.y += lift - .095;
@@ -136,13 +172,15 @@ export class Climber {
       const k = s === lead ? kLead : kTrail;
       this.target.lerpVectors(this.from.hand, this.to.hand, k);
       this.target.x += side * HAND_SPREAD;
-      this.target.y += lift - .15*s;
+      this.target.z += arc*.36;
+      this.target.y += lift - .15*s-arc*.26*s;
       if (fall) this.target.copy(this.center).add(this.local.set(side * 0.45, 0.9, 0)); // arms flung up
       this.aim(this.arms[s], UP, ARM, side);
 
       this.target.lerpVectors(this.from.foot, this.to.foot, kFeet);
       this.target.x += side * FOOT_SPREAD;
-      this.target.y += lift + 0.25 * this.grip + .21*s;
+      this.target.z += arc*.36;
+      this.target.y += arc*.24 + lift + 0.25 * this.grip + .21*s;
       this.aim(this.legs[s], DOWN, LEG, side);
     }
   }

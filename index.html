@@ -34,7 +34,7 @@
         image-rendering: pixelated;
         image-rendering: crisp-edges;
       }
-      .hint {
+      .hint, .caption {
         position: fixed;
         bottom: calc(7% + env(safe-area-inset-bottom));
         width: 100%;
@@ -47,6 +47,34 @@
         text-shadow: 0 2px 2px #101637, 0 0 8px #101637;
         pointer-events: none;
       }
+      .caption {
+        top: calc(7% + env(safe-area-inset-top));
+        bottom: auto;
+        font-size: 11px;
+        white-space: pre;
+      }
+      .story {
+        position: fixed;
+        inset: auto 0 0;
+        padding: 15vh 7% calc(6vh + 7vh + env(safe-area-inset-bottom));
+        color: #fff4d6;
+        font: 500 clamp(16px,4.5vw,22px)/1.32 Georgia,"DejaVu Serif","DejaVu Sans Mono",serif;
+        z-index: 1;
+        text-align: center;
+        text-wrap: balance;
+        white-space: pre-line;
+        text-shadow: 0 1px 4px #080b15;
+        background: linear-gradient(transparent, #080b16d9 58%);
+        pointer-events: none;
+      }
+      .story:empty { display: none; }
+      canvas.atlas {
+        pointer-events: none;
+        background: #070b1c;
+        object-fit: contain;
+        z-index: 3;
+      }
+      canvas[hidden] { display: none; }
     </style>
   </head>
   <body>

@@ -13,12 +13,13 @@ export interface World {
   /** Typical summit air temperature during the climb, °C. */
   temperatureC: number;
   /** Rough radiation dose rate at the summit, µSv/h. */
-  radiationUSvH: number;
+  radiationUSvH?: number;
   weather: { windKmh: number; gustKmh: number };
   sky: {
     top: Hex;
     horizon: Hex;
     stars: number;
+    earth?: { direction: [number, number, number]; radius: number };
     /** Fog near and far, metres. */
     fog: [number, number];
     sun: { color: Hex; intensity: number; direction: [number, number, number] };
@@ -34,8 +35,9 @@ export interface World {
   };
   /** Height-map mountain, in game metres. */
   terrain: { size: number; height: number; roughness: number; seed: number };
-  hazard: { type: string; everySec: number; lastsSec: number };
-  /** Holds bottom to top as [x, y] metres: x across the face, y up from the first hold. Last = summit. */
-  route: [number, number][];
+  hazard?: { type: string; everySec: number; lastsSec: number };
+  climb: { metresPerMove:number; exposure:number; gapEvery:number; gap:number };
+  opening: string;
+  ending: string[];
   notes?: string;
 }

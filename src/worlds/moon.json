@@ -1,0 +1,77 @@
+{
+  "id": "moon",
+  "world": "Moon",
+  "peak": "Mons Huygens",
+  "summitM": 5500,
+  "gravity": 1.62,
+  "temperatureC": -170,
+  "weather": {
+    "windKmh": 0,
+    "gustKmh": 0
+  },
+  "sky": {
+    "top": "#03040b",
+    "horizon": "#03040b",
+    "stars": 2850,
+    "fog": [
+      1250,
+      1800
+    ],
+    "sun": {
+      "color": "#fff6e2",
+      "intensity": 3.8,
+      "direction": [
+        -1,
+        0.35,
+        0.25
+      ]
+    },
+    "ambient": {
+      "color": "#ccd3ed",
+      "intensity": 1.45
+    },
+    "earth": {
+      "direction": [
+        -1,
+        0.224,
+        -0.311
+      ],
+      "radius": 0.078
+    }
+  },
+  "palette": {
+    "rock": [
+      "#100f1a",
+      "#353542",
+      "#767684",
+      "#b8b6b7"
+    ],
+    "cover": [
+      "#ddd9d2",
+      "#fff9e3"
+    ],
+    "holds": [
+      "#6e788a",
+      "#a6ecff",
+      "#fff7cc"
+    ]
+  },
+  "terrain": {
+    "size": 320,
+    "height": 800,
+    "roughness": 1.18,
+    "seed": 74
+  },
+  "notes": "Height above the surrounding plain is approximate. Temperature represents deep shadow. Earth is enlarged for the poster composition.",
+  "climb": {
+    "metresPerMove": 25,
+    "exposure": 0.95,
+    "gapEvery": 9,
+    "gap": 4.15
+  },
+  "opening": "For the first time, I could see every mountain I’d ever climbed.",
+  "ending": [
+    "The flag stood still.\nBehind it, Earth turned in the dark.",
+    "I already knew where I wanted to go next.\nOlympus Mons, Mars."
+  ]
+}

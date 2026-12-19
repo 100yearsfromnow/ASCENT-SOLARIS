@@ -1,3 +1,4 @@
+import { cliffWindow } from './Mountain';
 import * as THREE from 'three';
 import type { World } from './World';
 
@@ -15,7 +16,21 @@ const SUMMIT_GAP = 1; // last hold sits this far below the summit
  * Places the world's route on the mountain face that looks toward +z,
  * ending just under the summit.
  */
-export function placeRoute(route: World['route'], mountain: THREE.Mesh, summit: THREE.Vector3): Hold[] {
+export function placeRoute(world: World, mountain: THREE.Mesh, summit: THREE.Vector3): Hold[] {
+  const {metresPerMove,exposure,gapEvery,gap} = world.climb;
+  const moves = Math.ceil(world.summitM*exposure/metresPerMove);
+  const route: [number,number][] = [[0,0]];
+  let seed=world.terrain.seed;
+  const random=()=> (seed=seed*16807%2147483647)/2147483647;
+  let nextGap = gapEvery;
+  for(let i=1; i<=moves; i++){
+    const jump = i===nextGap && i<moves-2;
+    if(jump) nextGap+=Math.round(gapEvery*(.8+.5*random()));
+    const [x,y] = route[i-1];
+    const offset = jump ? -.35 : (random()>.5 ? 1 : -1)*(.45+random()*.35);
+    const nextX = i===moves ? 0 : THREE.MathUtils.clamp(x+offset,-1.1,1.1);
+    route.push([nextX,y+(jump ? gap+.25*random() : 1.1+.32*random())]);
+  }
   const base = summit.y - SUMMIT_GAP - route[route.length - 1][1];
   const ray = new THREE.Raycaster();
   const dir = new THREE.Vector3(0, 0, -1);
@@ -23,6 +38,7 @@ export function placeRoute(route: World['route'], mountain: THREE.Mesh, summit: 
 
   const surface = (x: number, y: number): THREE.Vector3 => {
     origin.set(summit.x + x, y, summit.z + 500);
+    cliffWindow(mountain,y,1,1);
     ray.set(origin, dir);
     const hit = ray.intersectObject(mountain)[0];
     return hit ? hit.point.clone() : new THREE.Vector3(summit.x + x, y, summit.z);
@@ -85,6 +101,8 @@ export class RouteView {
     const from = this.holds[current].hand;
     const last = this.holds.length - 1;
     this.meshes.forEach((m, i) => {
+      m.visible = Math.abs(i-current) <= 6;
+      if (!m.visible) return;
       const d = from.distanceTo(this.holds[i].hand);
       m.children[0].visible = i === current + 1;
       if (i === last) m.material = this.summit;

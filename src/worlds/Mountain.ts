@@ -10,7 +10,11 @@ function noise(x: number, y: number) {
 export function createMountain(terrain: World['terrain'], palette: World['palette']) {
   const {height, roughness, seed, size} = terrain;
   const summit = new THREE.Vector3(0, height, 0);
-  const vertices: number[] = [], colors: number[] = [];
+  const sides = 48;
+  const rows = Math.ceil(height / .41);
+  const length = (2*rows-1)*sides*9;
+  const vertices = new Float32Array(length), colors = new Float32Array(length);
+  let cursor=0;
   const stone = [...palette.rock, ...palette.cover].map(c => new THREE.Color(c));
   const a = new THREE.Vector3(), b = new THREE.Vector3();
   function face(p: THREE.Vector3, q: THREE.Vector3, r: THREE.Vector3) {
@@ -20,17 +24,18 @@ export function createMountain(terrain: World['terrain'], palette: World['palett
     const tone = n.y > .63 + band ? (light > .53 ? 5 : 4)
       : THREE.MathUtils.clamp(Math.floor(1.4 + light*2.9 + band),0,3);
     for (const v of [p,q,r]) {
-      vertices.push(v.x,v.y,v.z);
-      colors.push(stone[tone].r,stone[tone].g,stone[tone].b);
+      v.toArray(vertices,cursor);
+      stone[tone].toArray(colors,cursor);
+      cursor+=3;
     }
   }
-  const sides = 80;
+
   let previous: THREE.Vector3[] = [];
-  for (let j=0;j<=120;j++) {
+  for (let j=0;j<=rows;j++) {
     const row: THREE.Vector3[] = [];
-    const drop = j < 100 ? j*.41 : 41 + (height-41)*(j-100)/20;
-    const width = Math.min(1,drop*.9) * (1.72 + .024*drop + .17*Math.sin(drop*1.8))
-      + Math.max(0,drop-41)*size/(height*3);
+    const drop = j * height / rows;
+    const width = Math.min(1,drop*.9) * (2.14 + .30*Math.sin(drop*.22) + .14*Math.sin(drop*1.8))
+      + Math.max(0,drop-height*.92)*size/(height*3);
     for (let i=0;i<sides;i++) {
       const theta = 2*Math.PI*i/sides;
       const s = Math.sin(theta), c = Math.cos(theta);
@@ -38,7 +43,7 @@ export function createMountain(terrain: World['terrain'], palette: World['palett
       const x = (width + .21*jitter)*s;
       const y = height-drop + (j ? .28*(noise(j+seed,i)-.5) : 0);
       const z = (.26*drop + Math.min(drop,1)*.58)
-        - (1-c)*(.64 + .03*drop) - Math.pow(Math.max(0,-c),2)*.5*drop + Math.min(drop,1)*
+        - (1-c)*(.64 + .03*Math.min(drop,38)) - Math.pow(Math.max(0,-c),2)*.5*Math.min(drop,40) + Math.min(drop,1)*
           (.19*jitter + .08*Math.sin(5*x + y*1.8) + .045*Math.sin(y*6+x));
       row.push(j ? new THREE.Vector3(x,y,z) : summit);
     }
@@ -50,11 +55,25 @@ export function createMountain(terrain: World['terrain'], palette: World['palett
     previous = row;
   }
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
-  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geo.setAttribute('position',new THREE.BufferAttribute(vertices,3));
+  geo.setAttribute('color',new THREE.BufferAttribute(colors,3));
   geo.computeVertexNormals();
+  geo.userData.rowSize = sides*6;
+  geo.userData.rows = rows;
+  geo.userData.height = height;
   const material = new THREE.MeshLambertMaterial({vertexColors:true, flatShading:true});
   const mesh = new THREE.Mesh(geo,material);
   mesh.receiveShadow = true;
   return {mesh,summit};
+}
+
+
+// Limit raycasts and drawing to the relevant horizontal strips of the cliff.
+export function cliffWindow(mesh: THREE.Mesh, y: number, below: number, above: number) {
+  const g=mesh.geometry;
+  const {height,rows,rowSize}=g.userData;
+  const start=Math.max(0,Math.floor((height-y-above)*rows/height)-1);
+  const end=Math.min(rows,Math.ceil((height-y+below)*rows/height)+1);
+  const first=Math.max(0,start*rowSize-rowSize/2);
+  g.setDrawRange(first, end*rowSize-rowSize/2-first);
 }
