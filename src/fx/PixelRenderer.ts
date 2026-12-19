@@ -75,6 +75,7 @@ export class PixelRenderer {
     this.renderer.render(this.atlas,this.screen);
   }
 
+  sync=false;
   climb(scene:THREE.Scene,camera:THREE.Camera,preset:TripPreset,progress:number,
         dt:number,breath:number,gust:number,shadow:boolean,flash:number,hazard:boolean){
     const r=this.renderer, u=this.uniforms;
@@ -87,7 +88,7 @@ export class PixelRenderer {
         preset.palette.forEach((hex,i)=>u.palette.value[i].set(hex));
         u.mode.value=Math.max(0,modes.indexOf(preset.shader));
       }
-      u.time.value+=dt;
+      u.time.value+=dt*(this.sync ? .5+breath : 1);
       u.arrival.value=this.arrival;
       u.finale.value=this.finale;
       u.breath.value=breath;

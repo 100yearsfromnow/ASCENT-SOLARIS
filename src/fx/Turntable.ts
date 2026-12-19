@@ -60,6 +60,12 @@ export class Turntable {
       new THREE.BufferGeometry().setFromPoints(path).setAttribute('color', new THREE.Float32BufferAttribute(lineColors, 3)),
       new THREE.LineBasicMaterial({ vertexColors: true }),
     );
+    const interval=world.hazard?.checkpointSteps??12;
+    const rows=Math.ceil(world.summitM*world.climb.exposure/world.climb.metresPerRow);
+    const rests=[];
+    for(let r=interval;r<rows;r+=interval) rests.push(path[Math.round(r*(path.length-1)/rows)]);
+    this.model.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(rests),
+      new THREE.PointsMaterial({color:0x99ffff,size:2,sizeAttenuation:false})));
     const you = marker(path[climbed], YOU, 4);
     const top = marker(path[path.length - 1], new THREE.Color(0xffffff), 3);
 
