@@ -4,33 +4,42 @@ import type { Breath } from './Breath';
 const DIM = new THREE.Color(0x7ba7bc);
 const LIT = new THREE.Color(0x7fe8f0);
 const FLASH = new THREE.Color(0xffffff);
+const REST = new THREE.Color(0x53cfff);
+const LOW = new THREE.Color(0xffbc53);
+const DANGER = new THREE.Color(0xff5340);
+const RADIUS = 1.15;
+const SEGMENTS = 96;
 
-const RADIUS = 1.15; // metres: wide enough to circle the climber
-const WIDTH = 0.024;
-
-/** Breathing is a visual cue. Each move gives the ring a brief flash. */
 export class SuitRing {
-  readonly object = makeRing(RADIUS - WIDTH / 2, RADIUS + WIDTH / 2);
+  readonly object = new THREE.Group();
+  private readonly arc = makeRing(.032);
   private flash = 0;
 
-  setHome(x: number, y: number, z: number): void {
-    this.object.position.set(x, y, z);
+  constructor() {
+    const track = makeRing(.022);
+    track.renderOrder=9;
+    track.material.color.setHex(0x253250);
+    this.object.add(track,this.arc);
   }
 
-  steady(): void {
-    this.flash = 1;
+  setHome(x:number,y:number,z:number) {
+    this.object.position.set(x,y,z);
   }
 
-  update(dt: number, breath: Breath): void {
-    this.flash = Math.max(0, this.flash - dt * 4);
-    this.object.scale.setScalar(.88 + .24 * breath.value);
-    this.object.material.color.copy(breath.onBreath ? LIT : DIM).lerp(FLASH, this.flash);
+  steady() { this.flash=1; }
+
+  update(dt:number, breath:Breath, energy=100, danger=false, resting=false) {
+    this.flash=Math.max(0,this.flash-dt*4);
+    this.object.scale.setScalar(.88+.24*breath.value);
+    this.arc.geometry.setDrawRange(0,6*Math.ceil(SEGMENTS*energy/100));
+    const color=resting ? REST : danger ? DANGER : energy<26 ? LOW : breath.onBreath ? LIT : DIM;
+    this.arc.material.color.copy(color).lerp(FLASH,danger?0:this.flash);
   }
 }
 
-function makeRing(inner: number, outer: number): THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> {
-  const material = new THREE.MeshBasicMaterial({ depthTest: false, depthWrite: false, fog: false });
-  const mesh = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 48), material);
-  mesh.renderOrder = 10;
+function makeRing(width:number) {
+  const material = new THREE.MeshBasicMaterial({depthTest:false,depthWrite:false,fog:false});
+  const mesh = new THREE.Mesh(new THREE.RingGeometry(RADIUS-width/2,RADIUS+width/2,SEGMENTS,1,Math.PI/2),material);
+  mesh.renderOrder=10;
   return mesh;
 }

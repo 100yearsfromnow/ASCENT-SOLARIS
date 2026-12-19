@@ -55,6 +55,8 @@ export function placeRoute(world: World, mountain: THREE.Mesh, summit: THREE.Vec
 export class RouteView {
   readonly object = new THREE.Group();
   private readonly meshes: THREE.Mesh[];
+  private readonly brittle = new THREE.MeshBasicMaterial({color:0xff4135});
+  private readonly rest = new THREE.MeshBasicMaterial({color:0x52caff});
   private readonly dim: THREE.MeshBasicMaterial;
   private readonly leap: THREE.MeshBasicMaterial;
   private readonly reach: THREE.MeshBasicMaterial;
@@ -97,7 +99,7 @@ export class RouteView {
     });
   }
 
-  show(current: number, reach: number): void {
+  show(current: number, reach: number, challenge?: import('../hazards/Ascent').Ascent): void {
     const from = this.holds[current].hand;
     const last = this.holds.length - 1;
     this.meshes.forEach((m, i) => {
@@ -105,10 +107,29 @@ export class RouteView {
       if (!m.visible) return;
       const d = from.distanceTo(this.holds[i].hand);
       m.children[0].visible = i === current + 1;
-      if (i === last) m.material = this.summit;
+      const kind = challenge?.rock(i);
+      m.scale.setScalar(1);
+      m.rotation.z=0;
+      m.position.copy(this.holds[i].hand);
+      if (kind==='rest' && i>0) {
+        m.material=this.rest;
+        m.scale.set(1.85,1.25,1.2);
+      }
+      else if (kind==='brittle' && i>=current) {
+        m.material=this.brittle;
+        m.scale.setScalar(1.35);
+      }
+      else if (i === last) m.material = this.summit;
       else if (i !== current + 1) m.material = this.dim;
       else if (d <= reach) m.material = this.reach;
       else m.material = this.leap;
     });
+  }
+
+  crack(index:number, fraction:number) {
+    const mesh=this.meshes[index];
+    mesh.position.y=this.holds[index].hand.y-.08*fraction;
+    mesh.scale.x=1.35-.9*fraction;
+    mesh.rotation.z=.17*fraction*Math.sin(fraction*50);
   }
 }

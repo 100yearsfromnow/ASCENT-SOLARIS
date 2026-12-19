@@ -58,7 +58,16 @@
   "hazard": {
     "type": "wind",
     "everySec": 9,
-    "lastsSec": 1.6
+    "lastsSec": 1.6,
+    "staminaM": 2000,
+    "brittleM": 4000,
+    "gustM": 6000,
+    "deathZoneM": 8000,
+    "breakSec": 3,
+    "recoverySec": 1.25,
+    "checkpointSteps": 25,
+    "restSec": 2.5,
+    "energyCost": 5.5
   },
   "notes": "Summit values for the May climbing window. Gravity from 9.81 m/s² reduced for 28°N latitude and 8.8 km altitude. Temperature: sources give about -25 to -30 °C in May. Wind: 20-40 km/h in the window, 80+ km/h when the jet stream returns. Radiation is an estimate: expedition studies give about 1 mSv per Everest expedition; no published summit rate found.",
   "climb": {

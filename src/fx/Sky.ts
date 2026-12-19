@@ -85,7 +85,7 @@ export function ranges(world: World) {
 
 /** A sparse veil of windblown ice. One draw call, no per-frame geometry updates. */
 export function spindrift() {
-  const vertices = new Float32Array(220*3);
+  const vertices = new Float32Array(1350*3);
   for(let i=0;i<vertices.length;i++) vertices[i]=THREE.MathUtils.seededRandom()*16.-8.;
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.BufferAttribute(vertices,3));

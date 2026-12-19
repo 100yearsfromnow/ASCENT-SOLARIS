@@ -1,48 +1,7 @@
 import * as THREE from 'three';
 import { earthrise } from './Lunar';
 
-function rover(){
-  const body=new THREE.Group();
-  function box(color:number,w:number,h:number,d:number,x:number,y:number,z:number){
-    const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color}));
-    m.position.set(x,y,z);body.add(m);return m;
-  }
-  const white=0xfff3d9, dark=0x20243a, orange=0xff6119;
-  box(dark,1.44,.44,2.45,0,0,0);
-  box(white,1.52,.31,2.22,0,.29,0);
-  box(orange,1.1,.48,1.02,0,.63,-.43);
-  box(0x253451,1.13,.29,.85,0,.77,-.46);
-  box(white,1.21,.09,1.01,0,.96,-.46);
-  box(dark,.04,.92,.04,-.48,1.4,-.27);
-  box(orange,.11,.11,.11,-.48,1.86,-.27);
-  for(let j=0;j<5;j++) box(dark,.79,.08,.055,0,.47,.1+j*.19);
-  const jets:THREE.Mesh[]=[];
-  for(const side of [-1,1]){
-    box(orange,.28,.18,2.48,.76*side,.31,0);
-    box(white,.28,.57,.18,.7*side,.49,.57);
-    for(const z of [-.94,0,.94]){
-      const tire = new THREE.Mesh(new THREE.CylinderGeometry(.397,.397,.39,12),new THREE.MeshLambertMaterial({color:0x161725}));
-      tire.rotation.z=Math.PI/2;
-      tire.position.set(side*.93,-.17,z);body.add(tire);
-      const hub=new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.41,10),new THREE.MeshLambertMaterial({color:orange}));
-      hub.rotation.z=Math.PI/2;hub.position.copy(tire.position);body.add(hub);
-      for(let j=0;j<10;j++){
-        const a=j*Math.PI/5;
-        box(0x3c4051,.4,.055,.1,side*.93,-.17+.4*Math.cos(a),z+.4*Math.sin(a)).rotation.x=a;
-      }
-    }
-    const engine=new THREE.Mesh(new THREE.CylinderGeometry(.26,.32,.54,10),new THREE.MeshLambertMaterial({color:0x535976}));
-    engine.position.set(side*.46,.07,1.18);engine.rotation.x=Math.PI/2;body.add(engine);
-    const core=new THREE.Mesh(new THREE.CircleGeometry(.235,12),new THREE.MeshBasicMaterial({color:0xf2ffff}));
-    core.position.set(side*.46,.07,1.46);body.add(core);
-    const jet=new THREE.Mesh(new THREE.ConeGeometry(.22,1,10),new THREE.MeshBasicMaterial({
-      color:0x4deaff,transparent:true,opacity:.64,blending:THREE.AdditiveBlending,depthWrite:false
-    }));
-    jet.rotation.x=Math.PI/2;
-    jet.position.copy(core.position);body.add(jet);jets.push(jet);
-  }
-  return {body,jets};
-}
+import { rover } from './Rover';
 
 function moon(){
   const geo=new THREE.IcosahedronGeometry(1,5);
@@ -126,11 +85,11 @@ export class Transit {
     this.camera.updateProjectionMatrix();
     this.camera.position.set(0,0,0);
     const {body,jets}=this.vehicle;
-    body.position.set(.33*Math.sin(t*1.4),-1.82-.82*speed,-7.8-5*speed);
-    body.rotation.set(.32+.1*speed,-.33*Math.cos(t*1.05),.18*Math.sin(t*1.8));
+    body.position.set(.33*Math.sin(t*1.4),-1.82-.82*speed,-8.85-4*speed);
+    body.rotation.set(.32+.1*speed,-.48*Math.cos(t*1.05),.18*Math.sin(t*1.8));
     for(const jet of jets){
-      jet.scale.y=.4+speed*3.6+.13*Math.cos(t*25);
-      jet.position.z=1.46+jet.scale.y/2;
+      jet.scale.y=jet.userData.length*(.54+speed*3.6+.10*Math.cos(t*25));
+      jet.position.z=1.62+jet.scale.y/2;
     }
     this.target.position.set(0,7*arrival,-60);
     const radius=1.7+12*arrival;

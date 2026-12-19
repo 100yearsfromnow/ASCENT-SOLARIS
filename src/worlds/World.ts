@@ -35,7 +35,7 @@ export interface World {
   };
   /** Height-map mountain, in game metres. */
   terrain: { size: number; height: number; roughness: number; seed: number };
-  hazard?: { type: string; everySec: number; lastsSec: number };
+  hazard?: import('../hazards/Ascent').Conditions;
   climb: { metresPerMove:number; exposure:number; gapEvery:number; gap:number };
   opening: string;
   ending: string[];

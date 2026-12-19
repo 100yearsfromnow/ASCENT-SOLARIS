@@ -112,6 +112,25 @@ export class Climber {
     }
   }
 
+  /** Brace on the shelf and lower one arm while breathing. */
+  rest(hold:Hold,breath:number) {
+    this.center.y-=.12-.04*breath;
+    this.center.z+=.12;
+    this.object.position.copy(this.center);
+    this.object.updateMatrixWorld();
+    for(let i=0;i<2;i++){
+      const side=i===0?-1:1;
+      this.target.copy(hold.foot);
+      this.target.x+=side*.2;
+      this.target.z+=.2;
+      this.aim(this.legs[i],DOWN,LEG,side);
+      this.target.copy(hold.hand);
+      this.target.x+=side*.2;
+      if(i===1) this.target.copy(this.center).add(this.local.set(.33,-.24,-.13));
+      this.aim(this.arms[i],UP,ARM,side);
+    }
+  }
+
   hangAt(hold: Hold): void {
     this.from = this.to = hold;
     this.t = 1;

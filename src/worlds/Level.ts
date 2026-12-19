@@ -1,3 +1,4 @@
+import { horizon } from '../fx/Horizon';
 import * as THREE from 'three';
 import { createSky, ranges, spindrift } from '../fx/Sky';
 import { earthrise, highlands, mare } from '../fx/Lunar';
@@ -31,6 +32,22 @@ export function buildLevel(world: World) {
   if (ice) scene.add(ice);
   const mountain = createMountain(terrain, palette);
   const holds = placeRoute(world, mountain.mesh, mountain.summit);
+  if(world.hazard){
+    const interval=world.hazard.checkpointSteps;
+    const count=Math.floor((holds.length-2)/interval);
+    const stone=new THREE.CylinderGeometry(.8,.58,.36,8);
+    stone.scale(1.25,1,.82);
+    const shelf=new THREE.InstancedMesh(stone,new THREE.MeshLambertMaterial({color:palette.rock[3],flatShading:true}),count);
+    const rim=new THREE.InstancedMesh(new THREE.CylinderGeometry(.82,.82,.045,8).scale(1.25,1,.82),
+      new THREE.MeshBasicMaterial({color:0x56caff}),count);
+    const place=new THREE.Matrix4();
+    for(let j=0;j<count;j++){
+      const f=holds[(j+1)*interval].foot;
+      shelf.setMatrixAt(j,place.makeTranslation(f.x,f.y-.25,f.z+.15));
+      rim.setMatrixAt(j,place.makeTranslation(f.x,f.y-.106,f.z+.18));
+    }
+    scene.add(shelf,rim);
+  }
   const route = new RouteView(holds, palette.holds);
   const flag=summitFlag(mountain.summit,world.weather.windKmh);
   const cap=new THREE.CylinderGeometry(.92,1.4,1.05,12,3);
@@ -47,6 +64,7 @@ export function buildLevel(world: World) {
   crown.position.y-=.325;
   crown.receiveShadow=true;
   scene.add(mountain.mesh,route.object,flag.object,crown);
-  return { scene, backdrop, landscape, ice, globe, holds, route, summit:mountain.summit,
+  const updateHorizon=horizon(!!globe,backdrop,landscape,world.gravity);
+  return { updateHorizon,scene, backdrop, landscape, ice, globe, holds, route, summit:mountain.summit,
     cliff: mountain.mesh, flag };
 }

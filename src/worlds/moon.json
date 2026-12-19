@@ -52,7 +52,7 @@
     ],
     "holds": [
       "#6e788a",
-      "#a6ecff",
+      "#ffd481",
       "#fff7cc"
     ]
   },
@@ -73,5 +73,13 @@
   "ending": [
     "The flag stood still.\nBehind it, Earth turned in the dark.",
     "I already knew where I wanted to go next.\nOlympus Mons, Mars."
-  ]
+  ],
+  "hazard": {
+    "type": "vacuum",
+    "staminaM": 0,
+    "energyCost": 4.15,
+    "checkpointSteps": 20,
+    "recoverySec": 1.25,
+    "restSec": 2.2
+  }
 }
