@@ -1,0 +1,46 @@
+# ASCENT // SOLARIS
+
+A 3D mobile web game: a futuristic free solo climber scales the highest peak on
+every world in the solar system, under each world's real gravity, temperature,
+weather and radiation.
+
+Stack: Three.js + TypeScript + Vite. Portrait, phone-first, touch only.
+Deployed to GitHub Pages from `main` (Vite `base` is `/ascent-solaris/`).
+
+## Rules
+
+- **One world = one JSON file in `src/worlds`.** Each file holds that world's
+  gravity, temperature, sky, hazard and hold route. No world data in code.
+- **One control.** Tap holds, press and hold to grip, swipe to leap. Nothing else.
+- **Climb on the breath.** Climbing is timed with the suit's breathing pulse:
+  moves made on the breath are fast and steady, moves off the breath slip.
+- **Almost no text on screen.** The suit is a single ring around the climber;
+  it carries all status (breath, grip, heat, radiation).
+- **Pixel-3D look.** Render at low resolution, upscale with sharp pixels
+  (nearest neighbour, no smoothing), limited palette per world.
+- **Keep code simple and in these folders.** Only change what each prompt asks.
+- **Must run smoothly on a phone browser.** Low poly counts, few draw calls,
+  no post-processing chains, no per-frame allocations.
+
+## Folders
+
+| Folder          | Holds                                              |
+| --------------- | -------------------------------------------------- |
+| `src/game`      | Game loop, scene setup, state                      |
+| `src/climber`   | Climber model, limbs, movement                     |
+| `src/suit`      | Suit ring, breathing pulse, suit status            |
+| `src/worlds`    | One JSON per world, terrain/height-map building    |
+| `src/hazards`   | Weather, cold/heat, radiation, falling rock        |
+| `src/fx`        | Pixel renderer, sky, particles                     |
+| `src/input`     | Touch: tap, hold, swipe                            |
+| `src/ui`        | The few on-screen elements                         |
+| `public/models` | 3D models                                          |
+| `public/skies`  | Sky textures                                       |
+| `public/audio`  | Sound and music                                    |
+| `docs`          | Design notes                                       |
+
+## Commands
+
+- `npm run dev` – dev server (also on LAN, for testing on a phone)
+- `npm run build` – type-check and build to `dist/`
+- `npm run preview` – serve the build
