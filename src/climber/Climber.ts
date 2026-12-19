@@ -1,3 +1,4 @@
+import { dropFraction, lift, settle } from './Motion';
 import { ORANGE } from '../ui/brand';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -51,6 +52,18 @@ export class Climber {
 
   private readonly shell=new THREE.MeshLambertMaterial({color:SUIT,emissive:0x9c2904,flatShading:true});
   private strain=0;
+  private lead=1;
+  private landingAge=1;
+  private impact=0;
+  private momentum=0;
+  expressive=false;
+  slowDrop=false;
+  get flight(){return this.leaping ? lift(this.t) : 0;}
+  get plunge(){return this.slowDrop && this.busy ? lift(this.t) : 0;}
+  land(force:number){
+    this.impact=force;
+    this.landingAge=0;
+  }
   private clock=0;
   get leaping(){return this.busy && this.motion==='leap';}
   react(stress:number,thermal:number,dose:number){
@@ -155,6 +168,8 @@ export class Climber {
     for (let i = 0; i < 4; i++) this.place(this.from[i], points[i], i).copy(this.from[i]);
     for (let i = 0; i < 4; i++) this.to[i].copy(this.from[i]);
     this.t = 1;
+    this.impact=this.momentum=0;
+    this.lead=1;
   }
 
   /** Move one limb to a stone. A slip reaches for it and comes straight back. */
@@ -170,6 +185,8 @@ export class Climber {
   }
 
   stride(points:THREE.Vector3[],duration:number,leap:boolean,beat:boolean){
+    this.momentum=Math.min(1,this.momentum+.42);
+    this.lead*=-1;
     this.fallTo(points,duration);
     this.motion=leap?'leap':beat?'reach':'slip';
   }
@@ -197,6 +214,8 @@ export class Climber {
     if (this.t < 1) this.t = Math.min(1, this.t + dt / this.duration);
     this.grip += ((this.gripping ? 1 : 0) - this.grip) * Math.min(1, dt * 10);
     const t = this.t;
+    this.landingAge+=dt;
+    this.momentum*=Math.exp(-dt*1.05);
     const smooth = t * t * (3 - 2 * t);
     const fall = this.motion === 'fall' && t < 1;
     const arc = this.motion === 'leap' ? 4*t*(1-t) : 0;
@@ -204,7 +223,7 @@ export class Climber {
     // Limbs: the moving one arcs out from the wall and over to its stone.
     for (let i = 0; i < 4; i++) {
       const p = this.now[i];
-      if (fall) p.lerpVectors(this.from[i], this.to[i], t * t);
+      if (fall) p.lerpVectors(this.from[i], this.to[i], this.slowDrop ? dropFraction(t) : t*t);
       else if(this.limb===-1 && t<1){
         const phase=this.motion==='leap'?t:THREE.MathUtils.smoothstep(t,[0,.22,.32,.1][i], [.68,.9,1,.78][i]);
         p.lerpVectors(this.from[i],this.to[i],phase);
@@ -236,6 +255,15 @@ export class Climber {
     this.axis.subVectors(this.hands, this.feet);
     this.object.position.copy(this.center);
     this.object.rotation.set(Math.atan2(this.axis.z, this.axis.y), 0, -.55*Math.atan2(this.axis.x, this.axis.y));
+    // Keep center and all four anchors independent of cosmetic weight transfer.
+    const swing=this.expressive && !fall && this.limb===-1 ? lift(t) : 0;
+    if(this.expressive){
+      const recoil=this.impact*settle(this.landingAge);
+      this.object.position.x+=this.lead*.095*swing;
+      this.object.position.y-=.12*recoil+(.045-.12*this.momentum)*swing;
+      this.object.rotation.y+=this.lead*.18*swing;
+      this.object.rotation.x+=.09*recoil;
+    }
     this.object.updateMatrixWorld();
 
     // Breathing chest.
@@ -247,9 +275,19 @@ export class Climber {
       const side = s === 0 ? -1 : 1;
       this.target.copy(this.now[s]);
       this.target.x+=.022*this.strain*Math.sin(this.clock*47+s*3);
-      if (fall) this.target.copy(this.center).add(this.local.set(side * 0.45, 0.9, 0)); // arms flung up
+      if(fall){
+        this.local.set(side*.45,.9,0).add(this.center);
+        // Let go progressively, then reach back toward the wall.
+        this.target.lerp(this.local,this.expressive ? 4*t*(1-t) : 1);
+      }
       this.aim(this.arms[s], UP, ARM, side);
       this.target.copy(this.now[2+s]);
+      if(this.expressive && (fall || arc>0)){
+        const kick=fall ? lift(t) : swing;
+        this.target.x+=side*.21*kick;
+        this.target.y+=kick*(side===this.lead ? .24 : -.14);
+        this.target.z+=.15*kick;
+      }
       this.aim(this.legs[s], DOWN, LEG, side);
     }
   }

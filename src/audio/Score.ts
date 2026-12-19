@@ -123,7 +123,8 @@ export class Score {
         this.filter?.frequency.setTargetAtTime(15000-13900*s,t,.24);
         this.tone(88,t,.15,.085+s*.065,'sine',39);
         this.tone(67,t+.17,.14,.05+s*.04,'sine',34);
-        this.hiss(t+.34,.9,.009+.048*s,660+420*s);
+        this.hiss(t+.34,.9-.32*s,.009+.048*s,660+420*s);
+        if(s>.48) this.hiss(t+.9,.38,(s-.48)*.075,1250);
         if(lunar) this.tone(45,t,.64,.026,'triangle',32);
       }
       const tier=flight?3:this.tier;
@@ -199,6 +200,13 @@ export class Score {
       layer.gain.setTargetAtTime(i<=tier?1:0,now,i<=tier?.04:.25);
     });
     if(rising && !this.muted && tier>=2) this.hiss(now,.55,.045,2600+tier*900); // a swell as a layer comes in
+  }
+
+  contact(heavy:boolean){
+    if(!this.ctx || this.muted) return;
+    const t=this.ctx.currentTime;
+    this.hiss(t,heavy?.14:.065,heavy?.14:.055,1800);
+    if(heavy) this.tone(124,t,.16,.105,'sine',47);
   }
 
   play(cue:Cue){
