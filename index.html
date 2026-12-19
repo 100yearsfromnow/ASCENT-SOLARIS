@@ -8,11 +8,20 @@
     />
     <meta name="theme-color" content="#0B1023" />
     <link rel="icon" type="image/svg+xml" href="/brand/ascent-mark.svg" />
+    <link rel="preload" href="/fonts/dejavu-sans-mono-bold.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>ASCENT // SOLARIS</title>
     <style>
+      /* The interface font ships with the game: iPhones have no DejaVu and would fall back to Courier. */
+      @font-face {
+        font-family: "DejaVu Sans Mono";
+        font-weight: 700;
+        font-style: normal;
+        font-display: block;
+        src: url("/fonts/dejavu-sans-mono-bold.woff2") format("woff2");
+      }
       html,
       body {
         margin: 0;
@@ -20,6 +29,8 @@
         background: #000;
         overflow: hidden;
         overscroll-behavior: none;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
         touch-action: none;
         -webkit-user-select: none;
         user-select: none;
