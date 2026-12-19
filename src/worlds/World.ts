@@ -69,6 +69,7 @@ export interface World {
   };
   /** Height-map mountain, in game metres. */
   terrain: { size: number; height: number; roughness: number; seed: number };
+  hazards: import('../hazards/Encounter').Hazard[];
   hazard?: import('../hazards/Ascent').Conditions;
   /**
    * The route: rows of stones up the face. A row stands for metresPerRow of real

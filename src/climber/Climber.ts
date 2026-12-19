@@ -1,8 +1,9 @@
+import { ORANGE } from '../ui/brand';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 /** Suit colours; the same suit on every world. */
-const SUIT = 0xff5911;
+const SUIT = ORANGE;
 const DARK = 0x14172d;
 const GLOW = 0x7fe8f0;
 
@@ -66,6 +67,7 @@ export class Climber {
     this.object.add(fallback);
     new GLTFLoader().load(import.meta.env.BASE_URL+'models/expedition.glb', ({scene}) => {
       scene.traverse(node => {
+        node.layers.set(1);
         if (node instanceof THREE.Mesh) {
           node.castShadow = true;
           node.material = new THREE.MeshLambertMaterial({color:node.material.color,flatShading:true});
@@ -76,7 +78,7 @@ export class Climber {
     });
     for (const side of [-1, 1]) this.arms.push(limb(this.object, side * 0.26, 0.32, ARM, 0.11, suit, UP));
     for (const side of [-1, 1]) this.legs.push(limb(this.object, side * 0.11, -0.24, LEG, 0.16, suit, DOWN));
-    this.object.traverse(node => { node.castShadow = true; });
+    this.object.traverse(node => { node.layers.set(1); node.castShadow = true; });
   }
 
   get busy(): boolean {
@@ -157,6 +159,11 @@ export class Climber {
     this.t = 0;
   }
 
+  stride(points:THREE.Vector3[],duration:number,leap:boolean,beat:boolean){
+    this.fallTo(points,duration);
+    this.motion=leap?'leap':beat?'reach':'slip';
+  }
+
   /** Come off the rock and drop onto a new stance. */
   fallTo(points: THREE.Vector3[], duration: number): void {
     for (let i = 0; i < 4; i++) {
@@ -188,6 +195,12 @@ export class Climber {
     for (let i = 0; i < 4; i++) {
       const p = this.now[i];
       if (fall) p.lerpVectors(this.from[i], this.to[i], t * t);
+      else if(this.limb===-1 && t<1){
+        const phase=this.motion==='leap'?t:THREE.MathUtils.smoothstep(t,[0,.22,.32,.1][i], [.68,.9,1,.78][i]);
+        p.lerpVectors(this.from[i],this.to[i],phase);
+        p.z+=.15*Math.sin(Math.PI*phase);
+        if(this.motion==='slip') p.y-=.18*Math.sin(Math.PI*Math.min(1,t*3));
+      }
       else if (i !== this.limb || t >= 1) p.copy(this.to[i]);
       else if (this.motion === 'slip') {
         p.lerpVectors(this.from[i], this.slipAt, .85*Math.sin(Math.PI*t)); // reach, slide off, come back

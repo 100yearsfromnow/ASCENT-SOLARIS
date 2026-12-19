@@ -11,7 +11,7 @@
     "limitMSv": 250,
     "flare": {
       "everySec": 48,
-      "warnSec": 5,
+      "warnSec": 1.8,
       "lastsSec": 7,
       "rateUSvH": 60000,
       "braced": 0.15
@@ -185,6 +185,10 @@
   "ending": [
     "The flag stood still.\nBehind it, Earth turned in the dark.",
     "I already knew where I wanted to go next.\nOlympus Mons, Mars."
+  ],
+  "hazards": [
+    {"kind":"shadow","delay":4,"warning":1.5,"duration":1.3},
+    {"kind":"ray","delay":3,"warning":1.4,"duration":0.32}
   ],
   "hazard": {
     "type": "vacuum",

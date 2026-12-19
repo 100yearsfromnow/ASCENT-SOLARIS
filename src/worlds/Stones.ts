@@ -6,7 +6,7 @@ const MAX_RINGS = 32;
 const ICE = new THREE.Color(0xd8f4ff);
 const RED = new THREE.Color(0xff4135);
 const WHITE = new THREE.Color(0xffffff);
-const CREAM = new THREE.Color(0xfff4d6);
+const CHALK = new THREE.Color(0xfff4d6);
 
 /** One shape per kind of stone, so each reads at a glance. */
 function shape(kind: StoneKind): THREE.BufferGeometry {
@@ -44,7 +44,7 @@ export class StoneView {
       if (!kinds.has(s.kind)) kinds.set(s.kind, []);
       kinds.get(s.kind)!.push(s);
     }
-    const zoneColors = world.zones.map(z => new THREE.Color(z.rock[3]).lerp(CREAM, .22));
+    const zoneColors = world.zones.map(z => new THREE.Color(z.rock[3]).lerp(CHALK, .22));
     for (const [kind, list] of kinds) {
       const mesh = new THREE.InstancedMesh(shape(kind),
         new THREE.MeshLambertMaterial({flatShading: true}), list.length);
@@ -102,8 +102,22 @@ export class StoneView {
     this.object.add(this.rings);
   }
 
+  private hiddenIndex=-1;
+  /** Suppress just the instance, never change the hold position or broken set. */
+  shadow(index=-1){
+    if(index===this.hiddenIndex) return;
+    const previous=this.hiddenIndex;
+    this.hiddenIndex=index;
+    for(const i of [previous,index]){
+      if(!this.slot[i]) continue;
+      this.pose(this.route.stones[i],0);
+      this.slot[i][0].instanceMatrix.needsUpdate=true;
+    }
+  }
+
   /** Put every stone back, crumbled ones included. */
   reset(): void {
+    this.hiddenIndex=-1;
     this.broken.clear();
     for (const s of this.route.stones) if (s.kind !== 'ledge') this.pose(s, 0);
     for (const mesh of this.meshes.values()) {
@@ -126,7 +140,7 @@ export class StoneView {
 
   private pose(s: Stone, crack: number): void {
     const [mesh, i] = this.slot[s.index];
-    const gone = this.broken.has(s.index);
+    const gone = this.hiddenIndex===s.index || this.broken.has(s.index);
     this.euler.set(.25*Math.sin(s.index*1.7), .6*Math.sin(s.index*2.3), .17*crack*Math.sin(crack*50));
     this.turn.setFromEuler(this.euler);
     this.size.setScalar(gone ? 0 : 1 - .45*crack);

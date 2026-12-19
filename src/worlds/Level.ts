@@ -69,6 +69,9 @@ export function buildLevel(world: World) {
   crown.position.y-=.325;
   crown.receiveShadow=true;
   scene.add(mountain.mesh,stones.object,flag.object,crown);
+  flag.object.traverse(node=>node.layers.set(1));
+  stones.rings.layers.set(1);
+  scene.traverse(node=>{ if(node instanceof THREE.Light) node.layers.enable(1); });
   const updateHorizon=horizon(!!globe,backdrop,landscape,world.gravity);
   // The sky by altitude: hazy and warm low down, a cloud layer to climb through,
   // then thin dark air near the summit. Blends into each zone over its last 250 m.
