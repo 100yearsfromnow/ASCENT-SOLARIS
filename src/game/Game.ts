@@ -1,3 +1,4 @@
+import { Branches, branchStep, routes, paths, notes, journalStats, type Path } from './Branches';
 import { Chalk } from '../fx/Chalk';
 import { Expedition } from '../ui/Expedition';
 import { Launch } from '../fx/Launch';
@@ -42,6 +43,32 @@ export class Game {
   private readonly ui:Expedition;
   private readonly launch=new Launch();
   private run=new Session();
+  private branches?:Branches;
+  private journalIndex=0;
+  private found=new Set(Object.keys(notes).flatMap(id=>paths.map(path=>id+'/'+path))
+    .filter(key=>read('note:'+key)==='1'));
+  private discovery='';
+  private get line(){return this.branches?.active;}
+  private get offset(){return this.line ? routes[this.line].offset : 0;}
+  private checkpointChoice(){
+    const b=this.branches;
+    if(!b || this.current===this.last) return false;
+    const reward=b.rewardAt(this.current);
+    if(reward){
+      const key=this.world.id+'/'+reward;
+      if(!this.found.has(key)){
+        this.found.add(key);
+        store('note:'+key,'1');
+        this.discovery='New field note · '+reward+' +'+routes[reward].points;
+        this.score.play('arrive');
+      }
+    }
+    if(this.current!==b.next) return false;
+    this.braced=false;
+    this.run.take();
+    this.ui.fork(b.choices.length+1,Math.round(this.metres()),this.found,this.world.id);
+    return true;
+  }
   private training=false;
   private lesson=0;
   private holdTime=0;
@@ -55,6 +82,7 @@ export class Game {
   private get gravity(){return trips[this.world.id].gravity;}
   private get step(){
     if(this.training || this.guided) return {gap:this.training && this.lesson===2,row:this.current+(this.training && this.lesson===2?2:1)};
+    if(this.line) return branchStep(this.line,this.current,this.last,this.challenge!.rules.checkpointSteps);
     return nextStep(this.current,this.last,this.challenge?.rules.checkpointSteps??12);}
   private readonly card=document.createElement('a');
   private readonly score: Score;
@@ -79,7 +107,7 @@ export class Game {
   private readonly echoes=new Echoes();
   private readonly callsign=document.createElement('input');
   private readonly reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  private get vivid(){return !this.reduced.matches && this.pixel.trip.value!=='poster-0';}
+  private get vivid(){return !this.reduced.matches;}
   private strain=0;
   private time=0;
   private reveal=0;
@@ -213,6 +241,9 @@ export class Game {
       if(document.hidden && this.ui.screen==='play' && this.level && !this.briefing &&
         !this.travelling && this.atlas.canvas.hidden && this.summitTime<0) this.action('pause');
     });
+    const motion=()=>document.body.classList.toggle("quiet",this.reduced.matches);
+    motion();
+    this.reduced.addEventListener("change",motion);
     this.resize();
     const dailyLink = location.hash==='#daily';
     let active = dailyLink ? '' : location.hash.slice(1);
@@ -249,7 +280,23 @@ export class Game {
     const ui=this.ui;
     if(key==='resume' || key==='home') this.score.pause(false);
     if(key!=='pause' && !this.paused) this.score.unlock();
+    if(ui.screen==='fork' && this.branches && paths.includes(key as Path)){
+      this.branches.choices.push(key as Path);
+      this.saved=-1;
+      this.save();
+      this.reachDirty=true;
+      this.clock.getDelta();
+      ui.play('climb');
+      return;
+    }
     switch(key){
+      case 'previous': case 'next': case 'journal': {
+        const count=this.worlds.length;
+        this.journalIndex=key==='journal'?this.index:(this.journalIndex+(key==='next'?1:-1)+count)%count;
+        const w=this.worlds[this.journalIndex];
+        ui.journal(w.id,w.world,this.found);
+        break;
+      }
       case 'home': this.showHome(); break;
       case 'start': this.training=false; this.score.play('launch'); ui.film(); break;
       case 'skip': this.enter(0); break;
@@ -295,7 +342,7 @@ export class Game {
       case 'confirm':ui.confirm();break;
       case 'abandon':
         if(!this.preview && !this.practice && !this.daily && !this.training){
-          for(const prefix of ['route2:','stats:','dose:','run:']) store(prefix+this.world.id,null);
+          for(const prefix of ['route2:','stats:','dose:','run:','lines:']) store(prefix+this.world.id,null);
           if(read('active')===this.world.id) store('active',null);
         }
         this.showHome();break;
@@ -317,7 +364,8 @@ export class Game {
       this.world.summitM.toLocaleString('en-GB')+' m  ·  '+clock(r.seconds),
       a.perfect+' perfect moves  ·  '+r.longest+'× best flow',
       a.falls+' falls  ·  '+r.catches+' catches',
-      'Personal best  '+clock(best)
+      'Personal best  '+clock(best),
+      this.branches ? this.branches.choices.join(' · ')+'\nJournal · '+journalStats(this.found).points+' pts' : ''
     ].join('\n'),this.card.getAttribute('href')??'',this.card.download);
   }
 
@@ -331,6 +379,7 @@ export class Game {
     if(this.training || this.preview || this.practice || this.daily) return; // neither touches the expedition's save
     if(this.current===this.last) this.flags.add(this.world.id);
     try {
+      if(this.branches) store('lines:'+this.world.id,this.branches.choices.join(','));
       store('run:'+this.world.id,this.run.snapshot());
       if(this.challenge) localStorage.setItem('solaris:stats:'+this.world.id,this.challenge.snapshot());
       store('active',this.current===this.last ? null : this.world.id);
@@ -354,7 +403,7 @@ export class Game {
   private setStance(row: number): void {
     this.contact=undefined;
     this.chalk.reset();
-    this.grips = stance(this.route, row);
+    this.grips = stance(this.route, row,this.offset);
     this.climber.setStance(this.grips.map(i => this.route.stones[i].pos));
     this.reachDirty = true;
   }
@@ -363,7 +412,7 @@ export class Game {
   private updateReach(): void {
     if(!this.classic){
       const {row,gap}=this.step;
-      const pair=stance(this.route,row);
+      const pair=stance(this.route,row,this.offset);
       const index=row>=this.last-3 ? this.route.rows[this.last][0].index : pair[row%2];
       this.suggested={limb:row%2,stone:this.route.stones[index],dyno:gap,stretch:0};
       return;
@@ -447,6 +496,10 @@ export class Game {
       try {snapshot=localStorage.getItem('solaris:stats:'+world.id);} catch { /* session only */ }
     }
     this.run=new Session(snapshot?read('run:'+world.id):null);
+    this.discovery='';
+    this.branches=this.classic || this.preview || this.practice || this.training || this.daily ? undefined :
+      new Branches(this.last,this.challenge!.rules.checkpointSteps,this.current,
+        resume && this.current>0 ? read('lines:'+world.id) : null);
     this.challenge?.resume(this.current,snapshot);
     this.climate.at(this.metres());
     if (resume && this.current>0 && !this.practice && !this.daily) {
@@ -590,7 +643,7 @@ export class Game {
       this.score.play('miss');
       return;
     }
-    const scale=this.climate.cost*this.radiation.cost*config.cost;
+    const scale=this.climate.cost*this.radiation.cost*config.cost*(this.line?routes[this.line].cost:1);
     const risk=this.challenge?.attempt(beat,gap,this.training || r.flow ? 0:scale);
     if(risk){
       if(risk==='exhausted' && this.difficulty!=='Extreme'){
@@ -604,7 +657,7 @@ export class Game {
     if(this.training && gap) this.lesson=3;
     this.target.hide();
     this.story.textContent='';
-    this.grips=stance(this.route,row);
+    this.grips=stance(this.route,row,this.offset);
     if(row>=this.last-3){
       const top=this.route.rows[this.last][0].index;
       this.grips[0]=this.grips[1]=top;
@@ -804,7 +857,7 @@ export class Game {
   }
 
   private stanceAt(row: number): THREE.Vector3[] {
-    return stance(this.route, row).map(i => this.route.stones[i].pos);
+    return stance(this.route, row,this.offset).map(i => this.route.stones[i].pos);
   }
 
   private fall(reason: Risk) {
@@ -916,6 +969,7 @@ export class Game {
     }
     const risk=a.tick(dt,busy || this.braced);
     if(rested && !a.resting) {
+      this.discovery='';
       this.saved=-1;
       this.score.play('catch');
     }
@@ -944,7 +998,7 @@ export class Game {
       const guide=this.training && this.lesson===1 ? (this.braced?'Keep holding…':'Hold anywhere to brace against wind'):
         this.training && this.lesson===2 ? 'Release, then swipe up to leap':
         this.guided ? (this.current<5?'Tap anywhere to climb':'Tap on gold for a faster, cheaper move'):'';
-      const msg=a.resting?a.message():guide || [e.message,rad.warning?'Solar flare · Hold still':''].filter(Boolean).join(' · ') || (
+      const msg=a.resting?(this.discovery || a.message()):guide || [e.message,rad.warning?'Solar flare · Hold still':''].filter(Boolean).join(' · ') || (
         rad.flaring?'Solar flare · Shelter':this.braced?'Braced':this.feedbackLeft>0 && this.feedback.startsWith('Almost')?this.feedback:
         a.energy<12?'Release to restore stamina':this.step.gap?(this.assisted||this.run.flow?'Tap to leap':this.difficulty==='Extreme'?'Swipe up on gold':this.difficulty==='Relaxed'?'Swipe up to leap':'Swipe up on cyan or gold'):
         a.energy<26?'Low stamina · Pause to recover':hint);
@@ -978,7 +1032,7 @@ export class Game {
     const elapsed=this.clock.getDelta();
     const dt = Math.min(elapsed, 0.1);
     if(this.ui.screen!=='play'){
-      if(this.paused || this.ui.screen==='report' || this.ui.screen==='training') return;
+      if(this.paused || this.ui.screen==='fork' || this.ui.screen==='report' || this.ui.screen==='training') return;
       const film=this.ui.screen==='intro';
       this.launch.update(dt,this.camera.aspect,film?this.ui.intro:-1,this.vivid);
       this.pixel.render(this.launch.scene,this.launch.camera);
@@ -990,9 +1044,7 @@ export class Game {
     const showTitle=summit && this.summitTime<1.8;
     if(this.summitTitle.hidden===showTitle) this.summitTitle.hidden=!showTitle;
     this.caption.classList.toggle('summit',summit);
-    const intensity=menu?1:this.pixel.trip.value==='full-psych'?1:Math.min(1,
-      this.current/this.last+.4*this.strain+(this.encounter.active ? .45:0));
-    this.hud.update(dt,this.vivid,!menu && !summit,intensity);
+    this.hud.update(dt,this.vivid,!menu && !summit,1);
     this.target.tick(dt,this.vivid);
     if(!this.atlas.canvas.hidden){
       this.atlas.update(dt,this.vivid);
@@ -1005,7 +1057,7 @@ export class Game {
       return;
     }
     if (this.briefing) {
-      this.briefing.update(this.vivid?dt:0, this.camera,this.vivid);
+      this.briefing.update(this.vivid?dt:0, this.camera);
       this.pixel.render(this.briefing.scene, this.briefing.camera);
       return;
     }
@@ -1038,7 +1090,7 @@ export class Game {
     if(this.summitTime<0){
       this.run.tick(dt);
       this.run.assisted ||= this.assisted;
-      this.ui.badge(this.run.badge);
+      this.ui.badge([this.line,this.run.badge].filter(Boolean).join(' · '));
       this.score.flow=this.run.streak>=3 || this.run.flow>0;
     }
     this.hazards(dt);
@@ -1046,7 +1098,10 @@ export class Game {
       this.radiation.flaring || !!this.challenge?.warning || !!this.falling;
     this.score.mix(this.current/this.last,this.current<this.last && audioDanger,!!this.challenge?.resting);
     if(this.ui.screen!=='play') return;
-    if (!this.climber.busy && !this.falling) this.save();
+    if (!this.climber.busy && !this.falling){
+      this.save();
+      if(this.checkpointChoice()) return;
+    }
     if(this.run.queued && !this.climber.busy && !this.falling && !this.reachDirty){
       const q=this.run.take()!;
       if(!this.challenge?.resting && this.current<this.last) this.stride(q.swipe,q.timing);
@@ -1178,16 +1233,14 @@ export class Game {
         progress*gust*gust*(this.world.weather.gustKmh-this.world.weather.windKmh))/12;
     }
     cliffWindow(this.level.cliff,c.y,27,22);
-    this.pixel.trip.sample(elapsed);
     if(this.vivid && this.summitTime<0){
       this.echoes.update(this.climber.object,dt,this.time,this.world.id,this.climber.leaping || this.climber.busy && (this.run.streak>=10 || this.run.flow>0),this.strain);
     } else this.echoes.reset();
     const e=this.encounter;
     this.pixel.sync=this.run.streak>=15 || this.run.flow>0;
     this.pixel.climb(this.level.scene,this.camera,this.preview??trips[this.world.id],
-      this.preview || this.run.flow?1:this.current/last,dt,b.value,e.force?.45+.55*progress:a?.gust?1:0,
-      e.active==='shadow',e.active==='ray'?Math.min(1,e.remaining*5):0,
-      !!e.active || !!a?.gust || exposed);
+      this.vivid?dt:0,this.vivid?b.value:.5,this.vivid?(e.force?.45+.55*progress:a?.gust?1:0):0,
+      e.active==='shadow',e.active==='ray'?Math.min(1,e.remaining*5):0);
     if(!this.practice && !this.daily && this.summitTime>=1.8 && this.card.hidden){
       this.card.download='Ascent-Solaris-'+this.world.id+'.png';
       this.card.href=postcard(this.pixel.renderer.domElement,this.world,this.challenge && Math.min(this.challenge.stars,this.radiation.over?2:3));

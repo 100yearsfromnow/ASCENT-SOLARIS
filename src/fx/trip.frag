@@ -142,7 +142,7 @@ void main(){
   color=apparition(color,vUv);
   if(shadowFlip>.5) color=1.-clamp(color,0.,1.);
   color=mix(color,vec3(1.),flash*(1.-smoothstep(.09,.32,abs(p.y+.57*p.x-.91))));
-  color*=1.-finale;
+  color=mix(color,mix(palette[1],palette[2],.5+.5*sin(28.*length(p-.5)-t*2.)),finale*.45);
   gl_FragColor=vec4(color,1.);
   #include <colorspace_fragment>
 }

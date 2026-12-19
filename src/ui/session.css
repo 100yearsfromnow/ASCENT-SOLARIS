@@ -55,3 +55,9 @@ body:has(.expedition:not([hidden])) :is(.story,.caption,.hint,.streak,.brand,.ca
   body:not(.quiet) .expedition button:nth-child(even) span {animation-delay:-1.4s}
 }
 @keyframes drift {from{transform:rotate(-.55deg)}to{transform:rotate(.55deg) translateY(-1px)}}
+.expedition[data-page=journal] nav button:not(:last-child){grid-column:auto}
+.expedition[data-page=journal] p {font-size:16px;min-height:15em}
+.expedition[data-page=fork] button span{min-height:54px}
+.expedition[data-page=fork] button:nth-child(2) span{color:#99ddff}
+.expedition[data-page=fork] button:nth-child(3) span{color:#ff8cd6}
+@media(max-height:650px){.expedition[data-page=home]{justify-content:safe flex-end}}

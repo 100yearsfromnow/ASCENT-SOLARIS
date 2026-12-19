@@ -20,7 +20,7 @@ export class Launch {
     const u=this.sky.material.uniforms;
     u.time.value=this.time;
     u.aspect.value=aspect;
-    u.strength.value=vivid?.54:0;
+    u.strength.value=1;
     const zoom=vivid?Math.max(0,intro)**3:0;
     this.globe.position.set(0,intro<0?1.24:.54,-5);
     this.globe.scale.setScalar(Math.min(.81,aspect*1.44)*(1+zoom*4));
