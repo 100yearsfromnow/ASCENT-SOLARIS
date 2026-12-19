@@ -11,6 +11,7 @@ Deployed to GitHub Pages from `main` (Vite `base` is `/ASCENT-SOLARIS/`; Pages p
 
 - **One world = one JSON file in `src/worlds`.** Each file holds that world's
   gravity, temperature, sky, hazard and hold route. No world data in code.
+  The file's shape is `src/worlds/World.ts`; `earth.json` is the example.
 - **One control.** Tap holds, press and hold to grip, swipe to leap. Nothing else.
 - **Climb on the breath.** Climbing is timed with the suit's breathing pulse:
   moves made on the breath are fast and steady, moves off the breath slip.

@@ -7,8 +7,8 @@ const LIT = new THREE.Color(0x7fe8f0);
 const FLASH = new THREE.Color(0xffffff);
 const WARN = new THREE.Color(0xff5a36);
 
-const RADIUS = 0.6;
-const WIDTH = 0.09;
+const RADIUS = 1.15; // metres: wide enough to circle the climber
+const WIDTH = 0.07;
 
 /**
  * The suit: a single ring around the climber. It breathes (grows and lights up
@@ -34,7 +34,7 @@ export class SuitRing {
     this.object.add(this.ring, this.lock);
   }
 
-  /** Where the ring sits in camera space (where the climber will be). */
+  /** Where the ring sits in camera space: around the climber. */
   setHome(x: number, y: number, z: number): void {
     this.home.set(x, y, z);
   }
@@ -76,7 +76,7 @@ export class SuitRing {
     this.object.scale.setScalar(scale);
 
     // Shake while slipping.
-    const shake = this.slip * 0.07;
+    const shake = this.slip * 0.14;
     this.object.position.set(
       this.home.x + this.kick.x + (Math.random() - 0.5) * shake,
       this.home.y + this.kick.y + (Math.random() - 0.5) * shake,
