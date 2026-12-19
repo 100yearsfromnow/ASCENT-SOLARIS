@@ -18,6 +18,8 @@ import { LF, RF, stance, type Stone } from '../worlds/Route';
 import type { StoneKind, World } from '../worlds/World';
 import { Reach, type Move } from '../climber/Reach';
 import { Climate } from '../hazards/Climate';
+import { Radiation } from '../hazards/Radiation';
+import { Flashes } from '../fx/Flashes';
 
 /** How hard each kind of stone is to hold, for a hand and for a boot. */
 const HAND: Record<StoneKind, number> = { jug: .75, edge: 1, crimp: 1.35, sloper: 1.25, ice: 1.15, brittle: 1, ledge: .8, summit: .5 };
@@ -55,6 +57,8 @@ export class Game {
   private grips = [0, 0, 0, 0];
   private reach!: Reach;
   private climate!: Climate;
+  private radiation!: Radiation;
+  private readonly flashes = new Flashes();
   private suggested?: Move;
   private reachDirty = true;
   private readonly ringStones: Stone[] = [];
@@ -108,7 +112,7 @@ export class Game {
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.bias = -.0006;
     this.sun = sun;
-    this.camera.add(this.ring.object);
+    this.camera.add(this.ring.object, this.flashes.object);
     this.story.className = 'story';
     container.appendChild(this.story);
     this.caption.className = 'caption';
@@ -168,6 +172,7 @@ export class Game {
       if(this.challenge) localStorage.setItem('solaris:stats:'+this.world.id,this.challenge.snapshot());
       localStorage.setItem('solaris:active',this.world.id);
       localStorage.setItem('solaris:route2:'+this.world.id,String(this.current));
+      localStorage.setItem('solaris:dose:'+this.world.id,this.radiation.dose.toFixed(3));
       if (this.current===this.last) localStorage.setItem('solaris:flag:'+this.world.id,'1');
     } catch { /* The game still runs if storage is disabled. */ }
   }
@@ -228,6 +233,7 @@ export class Game {
     this.level.stones.reset();
     this.reach = new Reach(this.route, world.gravity);
     this.climate = new Climate(world);
+    this.radiation = new Radiation(world);
     this.page=0;
     this.saved=-1;
     this.ring.object.visible = true;
@@ -249,6 +255,9 @@ export class Game {
     }
     this.challenge?.resume(this.current,snapshot);
     this.climate.at(this.metres());
+    if (resume && this.current>0 && !this.practice && !this.daily) {
+      try { this.radiation.dose = Math.max(0, Number(localStorage.getItem('solaris:dose:'+world.id)) || 0); } catch { /* a fresh dose */ }
+    }
     this.best = this.current;
     this.cleanRow = true;
     this.feedbackLeft=0;
@@ -456,7 +465,7 @@ export class Game {
     const from = this.route.stones[this.grips[limb]].pos;
     const distance = from.distanceTo(stone.pos);
     const c = this.climate;
-    const scale = (hand ? HAND : BOOT)[stone.kind] * (1 + .6*Math.max(0, move.stretch - .7)) * c.cost;
+    const scale = (hand ? HAND : BOOT)[stone.kind] * (1 + .6*Math.max(0, move.stretch - .7)) * c.cost * this.radiation.cost;
     const risk=this.challenge?.attempt(beat,dyno,scale);
     if(risk) { this.fall(risk); return; }
     if(dyno && !beat) { this.fall('slip'); return; }
@@ -567,7 +576,12 @@ export class Game {
     }
     if(risk) { this.fall(risk); return; }
     if(!warned && a.warning) this.score.play('wind');
-    this.climber.gripping=a.warning && !busy;
+    // Radiation: background dose, and solar flares to sit out braced or on a ledge.
+    const rad=this.radiation, alerted=rad.warning, over=rad.over;
+    rad.update(dt, this.metres(), a.started, busy, a.resting);
+    if(!alerted && rad.warning) this.score.play('flare');
+    if(!over && rad.over) { this.feedback='Dose limit  ·  Moves cost more'; this.feedbackLeft=3.2; }
+    this.climber.gripping=(a.warning || rad.warning || rad.flaring) && !busy;
     // Weather where the climber is: gusts add wind chill; the suit soaks up cold or heat.
     const w=this.world.weather;
     const gust=a.gust ? w.gustKmh-w.windKmh : a.warning ? .4*(w.gustKmh-w.windKmh) : 0;
@@ -584,7 +598,9 @@ export class Game {
     this.feedbackLeft=Math.max(0,this.feedbackLeft-dt);
     const urgent=a.warning || a.resting || (a.started && a.brittle);
     const cold=c.numb ? (c.stress<0 ? 'Hands numb  ·  Keep moving' : 'Suit overheating  ·  Keep moving') : '';
-    const msg=urgent ? a.message() : this.feedbackLeft>0 ? this.feedback :
+    const flare=rad.warning ? 'Solar flare in '+rad.countdown+'s  ·  Hold still' :
+      rad.flaring ? (a.resting ? 'Solar flare  ·  Sheltered' : 'Solar flare  ·  Hold still') : '';
+    const msg=flare && !a.brittle ? flare : urgent ? a.message() : this.feedbackLeft>0 ? this.feedback :
       !a.started ? 'Tap a lit stone when the ring glows' : cold || a.message();
     if(this.hint.textContent!==msg) this.hint.textContent=msg;
   }
@@ -630,7 +646,12 @@ export class Game {
       this.story.textContent='';
       this.hint.textContent='';
       this.caption.textContent = this.world.peak + '  /  ' + this.world.summitM.toLocaleString('en-GB') + ' m';
-      if(this.challenge) this.caption.textContent+='\n'+'★'.repeat(this.challenge.stars)+'☆'.repeat(3-this.challenge.stars);
+      if(this.challenge) {
+        // Past the dose budget, the summit is worth two stars at most.
+        const stars=Math.min(this.challenge.stars,this.radiation.over?2:3);
+        this.caption.textContent+='\n'+'★'.repeat(stars)+'☆'.repeat(3-stars);
+        if(this.world.radiation) this.caption.textContent+='  ·  '+this.radiation.label();
+      }
       this.ring.object.visible = false;
       this.ring.steady();
     }
@@ -691,7 +712,10 @@ export class Game {
     const b=this.breath;
     this.level.stones.glow(a?.warning ? DIM : b.onBreath ? GOLD : b.open ? CYAN : DIM, b.open ? 1 : .5, b.onBreath);
     const danger=!!this.falling || !!a && (a.warning || a.brittle);
-    this.ring.update(dt,this.breath,this.falling?100:a?.energy,danger,a?.resting,this.climate.stress);
+    const rad=this.radiation;
+    const exposed=rad.flaring && !a?.resting && this.summitTime<0;
+    this.ring.update(dt,this.breath,this.falling?100:a?.energy,danger,a?.resting,this.climate.stress,rad.load,exposed);
+    if(this.flashes.update(dt,rad.rate,this.camera.aspect) && this.summitTime<0) this.score.play('tick');
 
     const {base}=this.route;
     const progress=THREE.MathUtils.clamp((c.y-base)/(this.level.summit.y-base),0,1);
@@ -710,7 +734,7 @@ export class Game {
     this.pixel.render(this.level.scene, this.camera);
     if(!this.practice && !this.daily && this.summitTime>=1.8 && this.card.hidden){
       this.card.download='Ascent-Solaris-'+this.world.id+'.png';
-      this.card.href=postcard(this.pixel.renderer.domElement,this.world,this.challenge?.stars);
+      this.card.href=postcard(this.pixel.renderer.domElement,this.world,this.challenge && Math.min(this.challenge.stars,this.radiation.over?2:3));
       this.card.hidden=false;
     }
   }

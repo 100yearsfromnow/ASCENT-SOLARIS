@@ -6,6 +6,10 @@
   "gravity": 9.77,
   "temperatureC": -26,
   "radiationUSvH": 1.5,
+  "radiation": {
+    "hoursPerSecond": 0.25,
+    "limitMSv": 250
+  },
   "weather": {
     "windKmh": 30,
     "gustKmh": 80
@@ -81,6 +85,7 @@
       "name": "Arun gorge  ·  wet gneiss",
       "temperatureC": 21,
       "windKmh": 6,
+      "radiationUSvH": 0.1,
       "rock": [
         "#14201f",
         "#283a33",
@@ -112,6 +117,7 @@
       "name": "Khumbu moraine  ·  granite",
       "temperatureC": 8,
       "windKmh": 12,
+      "radiationUSvH": 0.25,
       "rock": [
         "#1d1a22",
         "#3c3640",
@@ -144,6 +150,7 @@
       "name": "Into the cloud  ·  icefall",
       "temperatureC": -6,
       "windKmh": 16,
+      "radiationUSvH": 0.5,
       "rock": [
         "#1c2236",
         "#36405e",
@@ -176,6 +183,7 @@
       "name": "Rongbuk gneiss",
       "temperatureC": -13,
       "windKmh": 24,
+      "radiationUSvH": 0.7,
       "rock": [
         "#131833",
         "#26335b",
@@ -208,6 +216,7 @@
       "name": "North Col schist",
       "temperatureC": -20,
       "windKmh": 32,
+      "radiationUSvH": 1.0,
       "rock": [
         "#120f1c",
         "#2a2336",
@@ -240,6 +249,7 @@
       "name": "Yellow Band  ·  marble",
       "temperatureC": -24,
       "windKmh": 42,
+      "radiationUSvH": 1.3,
       "rock": [
         "#2b1d12",
         "#5a3f22",
@@ -272,6 +282,7 @@
       "name": "Summit limestone",
       "temperatureC": -26,
       "windKmh": 50,
+      "radiationUSvH": 1.5,
       "rock": [
         "#1b1f2e",
         "#3a4256",

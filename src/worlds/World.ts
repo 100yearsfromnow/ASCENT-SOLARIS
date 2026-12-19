@@ -17,6 +17,8 @@ export interface Zone {
   temperatureC: number;
   /** Mean wind at fromM, km/h. */
   windKmh: number;
+  /** Background dose rate at fromM, µSv/h (cosmic rays, the solar wind). Blends to the next zone. */
+  radiationUSvH?: number;
   /** Steep faces, dark to light. */
   rock: [Hex, Hex, Hex, Hex];
   /** Gentle faces (snow, dust, moss), dark to light. */
@@ -44,6 +46,8 @@ export interface World {
   temperatureC: number;
   /** Rough radiation dose rate at the summit, µSv/h. */
   radiationUSvH?: number;
+  /** How radiation plays on this world: dose budget, clock and solar flares. */
+  radiation?: import('../hazards/Radiation').RadiationRules;
   weather: { windKmh: number; gustKmh: number };
   sky: {
     top: Hex;

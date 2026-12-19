@@ -1,6 +1,6 @@
 import { BREATH_SEC } from '../suit/Breath';
 
-type Cue = 'miss'|'grab'|'perfect'|'jump'|'rest'|'break'|'fall'|'catch'|'wind'|'summit'|'launch'|'arrive';
+type Cue = 'miss'|'grab'|'perfect'|'jump'|'rest'|'break'|'fall'|'catch'|'wind'|'summit'|'launch'|'arrive'|'tick'|'flare';
 const chords = [
   [50,57,62,65,69],[46,53,60,62,65],[41,48,57,60,65],[48,55,60,64,67],
   [50,57,62,65,72],[43,50,58,62,69],[46,53,60,65,69],[45,52,59,64,67]
@@ -200,6 +200,8 @@ export class Score {
       case 'fall':this.tone(390,t,.62,.055,'square',76);this.hiss(t,.7,.12,470);break;
       case 'catch':chime([62,74,81],.06);break;
       case 'wind':this.hiss(t,1.95,.31,560);this.tone(480,t,.7,.08,'sine',720);break;
+      case 'tick':this.hiss(t,.012,.16,3600+Math.random()*1800);break; // one Geiger click
+      case 'flare':this.tone(620,t,.24,.045,'sine',940);this.tone(620,t+.3,.24,.045,'sine',940);this.tone(620,t+.6,.32,.05,'sine',1240);break;
       case 'summit':chime([50,57,62,65,69,74,77,81],.15);break;
       case 'launch':this.hiss(t,1.9,.3,330);this.tone(47,t,1.85,.2,'triangle',890);break;
       case 'arrive':chime([81,76,69,74],.14);

@@ -5,6 +5,18 @@
   "summitM": 5500,
   "gravity": 1.62,
   "temperatureC": -170,
+  "radiationUSvH": 57,
+  "radiation": {
+    "hoursPerSecond": 0.25,
+    "limitMSv": 250,
+    "flare": {
+      "everySec": 48,
+      "warnSec": 5,
+      "lastsSec": 7,
+      "rateUSvH": 60000,
+      "braced": 0.15
+    }
+  },
   "weather": {
     "windKmh": 0,
     "gustKmh": 0
@@ -74,6 +86,7 @@
       "name": "Mare basalt  ·  sunlit",
       "temperatureC": 95,
       "windKmh": 0,
+      "radiationUSvH": 57,
       "rock": [
         "#0d0d14",
         "#26262f",
@@ -98,6 +111,7 @@
       "name": "Highland anorthosite",
       "temperatureC": 60,
       "windKmh": 0,
+      "radiationUSvH": 57,
       "rock": [
         "#1c1c26",
         "#4a4a57",
@@ -122,6 +136,7 @@
       "name": "Shadowed gully  ·  frost",
       "temperatureC": -150,
       "windKmh": 0,
+      "radiationUSvH": 30,
       "rock": [
         "#05060c",
         "#12141f",
@@ -145,6 +160,7 @@
       "name": "Sunlit crest",
       "temperatureC": 110,
       "windKmh": 0,
+      "radiationUSvH": 57,
       "rock": [
         "#141320",
         "#3d3d4a",
