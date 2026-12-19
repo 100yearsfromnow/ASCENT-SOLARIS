@@ -88,12 +88,17 @@ export class Transit {
     this.camera.fov=57+18*speed;
     this.camera.updateProjectionMatrix();
     this.camera.position.set(0,0,0);
-    const {body,jets}=this.vehicle;
+    const {body,hull,jets}=this.vehicle;
     body.position.set(.33*Math.sin(t*1.4),-1.82-.82*speed,-8.85-4*speed);
     body.rotation.set(.32+.1*speed,-.48*Math.cos(t*1.05),.18*Math.sin(t*1.8));
+    // The model's wheels are not separate meshes: a gentle bounce on the suspension instead.
+    if(!this.reduced){
+      hull.position.y=.035*Math.sin(t*7.3)+.018*Math.sin(t*12.9+1);
+      hull.rotation.x=.012*Math.sin(t*5.1);
+    }
     for(const jet of jets){
       jet.scale.y=jet.userData.length*(.54+speed*3.6+.10*Math.cos(t*25));
-      jet.position.z=1.62+jet.scale.y/2;
+      jet.position.z=jet.userData.rear+jet.scale.y/2;
     }
     this.target.position.set(0,7*arrival,-60);
     const radius=1.7+12*arrival;

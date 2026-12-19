@@ -1,7 +1,7 @@
 import { dropFraction, lift, settle } from './Motion';
 import { ORANGE } from '../ui/brand';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { CLIMB, FALL, IDLE, JUMP, Rig, VICTORY } from './Rig';
 
 /** Suit colours; the same suit on every world. */
 const SUIT = ORANGE;
@@ -82,7 +82,16 @@ export class Climber {
     this.strain=stress;
     this.shell.emissive.setRGB(.31+Math.max(0,thermal)*.57,
       .02+.28*Math.min(1,dose)+.42*Math.max(0,-thermal),.65*Math.max(0,-thermal));
+    this.rig.suit.emissive.copy(this.shell.emissive);
   }
+
+  /** The Tripo model; the box rig stands in until it loads, or if it never does. */
+  private readonly rig:Rig;
+  /** How firmly IK holds the model's limbs to their stones, against the clip's own pose. */
+  private hold=1;
+  private climbRate=1;
+  private resting=false;
+  private summit=false;
 
   constructor() {
     const suit=this.shell;
@@ -100,20 +109,14 @@ export class Climber {
     );
 
     this.object.add(fallback);
-    new GLTFLoader().load(import.meta.env.BASE_URL+'models/expedition.glb', ({scene}) => {
-      scene.traverse(node => {
-        node.layers.set(1);
-        if (node instanceof THREE.Mesh) {
-          node.castShadow = true;
-          node.material = new THREE.MeshLambertMaterial({color:node.material.color,flatShading:true});
-        }
-      });
-      this.object.remove(fallback);
-      this.object.add(scene);
-    });
     for (const side of [-1, 1]) this.arms.push(limb(this.object, side * 0.26, 0.32, ARM, 0.11, suit, UP));
     for (const side of [-1, 1]) this.legs.push(limb(this.object, side * 0.11, -0.24, LEG, 0.16, suit, DOWN));
     this.object.traverse(node => { node.layers.set(1); node.castShadow = true; });
+    this.rig=new Rig(import.meta.env.BASE_URL+'models/climber.glb',()=>{
+      for(const part of [fallback,this.torso,...this.arms,...this.legs]) part.visible=false;
+      this.rig.suit.emissive.copy(this.shell.emissive);
+    });
+    this.object.add(this.rig.root);
   }
 
   get busy(): boolean {
@@ -132,6 +135,10 @@ export class Climber {
 
   // Pull onto the ledge, stand upright and drive the staff into the summit.
   plant(summit: THREE.Vector3, seconds: number): void {
+    this.summit=true;
+    this.rig.play(VICTORY);
+    // The model pulls up on its hands, then lets go to celebrate.
+    const hands=1-THREE.MathUtils.smoothstep(seconds,.35,.9);
     const rise=THREE.MathUtils.smoothstep(seconds,0,1.05);
     const press=THREE.MathUtils.smoothstep(seconds,1,1.65);
     this.target.copy(summit).add(this.local.set(0,1.17,.55));
@@ -155,12 +162,15 @@ export class Climber {
       if(i===0) this.local.set(.01,summit.y+1.6-.45*press,0);
       else this.local.set(.36,summit.y+.93,.72);
       this.target.lerp(this.local,THREE.MathUtils.smoothstep(seconds,.52,1.04));
+      this.hold=hands;
       this.aim(this.arms[i],UP,ARM,side);
+      this.hold=1;
     }
   }
 
   /** Stand on the ledge, sink onto the boots and lower one arm while breathing. */
   rest(breath:number) {
+    this.resting=true;
     this.center.y-=.12-.04*breath;
     this.center.z+=.12;
     this.object.position.copy(this.center);
@@ -180,6 +190,7 @@ export class Climber {
     for (let i = 0; i < 4; i++) this.place(this.from[i], points[i], i).copy(this.from[i]);
     for (let i = 0; i < 4; i++) this.to[i].copy(this.from[i]);
     this.t = 1;
+    this.summit=false;
     this.impact=this.momentum=0;
     this.lead=1;
   }
@@ -194,6 +205,16 @@ export class Climber {
     this.motion = motion;
     this.duration = duration;
     this.t = 0;
+    this.animate();
+  }
+
+  // Each move plays its clip: a climb move is half the climb cycle, time-scaled to fit.
+  private animate(){
+    if(this.motion==='leap'){
+      this.rig.play(JUMP,true);
+      this.rig.speed(JUMP,this.rig.duration(JUMP)/Math.max(.2,this.duration));
+    }else if(this.motion==='fall') this.rig.play(FALL);
+    else this.climbRate=this.rig.duration(CLIMB)/2/this.duration;
   }
 
   stride(points:THREE.Vector3[],duration:number,leap:boolean,beat:boolean){
@@ -201,6 +222,7 @@ export class Climber {
     this.lead*=-1;
     this.fallTo(points,duration);
     this.motion=leap?'leap':beat?'reach':'slip';
+    this.animate();
   }
 
   /** Come off the rock and drop onto a new stance. */
@@ -213,6 +235,7 @@ export class Climber {
     this.motion = 'fall';
     this.duration = duration;
     this.t = 0;
+    this.animate();
   }
 
   private place(out: THREE.Vector3, point: THREE.Vector3, limb: number): THREE.Vector3 {
@@ -293,6 +316,19 @@ export class Climber {
     this.clock+=dt;
     const chest = 1 + (.05+.095*this.strain)*breath;
     this.torso.scale.set(chest, 1, chest);
+    if(this.rig.ready){
+      // Falling lets the fall clip flail, then grabs the new stance; a leap shows the jump mid-air.
+      const clip=this.summit ? VICTORY : fall ? FALL : this.motion==='leap' && t<1 ? JUMP
+        : this.gripping || this.resting ? IDLE : CLIMB;
+      this.rig.play(clip);
+      this.rig.speed(CLIMB,t<1 ? this.climbRate : 0);
+      this.resting=false;
+      // Look up the route on the wall; not while flailing or celebrating.
+      this.rig.update(dt,chest,this.axis.set(0,1,0).applyQuaternion(this.object.quaternion),fall || this.summit ? 0 : .8);
+      if(this.summit) return; // plant() places the limbs
+      this.hold=fall ? THREE.MathUtils.smoothstep(t,.7,1) : 1-.6*arc;
+      this.rig.settle(this.now,this.object,this.hold,dt);
+    }
 
     for (let s = 0; s < 2; s++) {
       const side = s === 0 ? -1 : 1;
@@ -313,12 +349,19 @@ export class Climber {
       }
       this.aim(this.legs[s], DOWN, LEG, side);
     }
+    this.hold=1;
   }
 
   // Two equal segments. Project the bend direction perpendicular to the reach
   // so the elbow or knee can flex without lifting the hand or boot off the rock.
   private readonly bend = new THREE.Vector3();
   private aim(pivot: THREE.Object3D, base: THREE.Vector3, length: number, side:number): void {
+    if(this.rig.ready){
+      const limb=base===UP ? this.arms.indexOf(pivot) : 2+this.legs.indexOf(pivot);
+      this.bend.set(.72*side,0,base.y).applyQuaternion(this.object.quaternion);
+      this.rig.reach(limb,this.target,this.bend,this.hold);
+      return;
+    }
     this.local.copy(this.target);
     this.object.worldToLocal(this.local).sub(pivot.position);
     const dist = this.local.length();
