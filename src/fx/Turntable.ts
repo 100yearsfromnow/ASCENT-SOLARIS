@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { createSky } from './Sky';
 import { createStarfield } from './Starfield';
 import { createMassif } from '../worlds/Massif';
 import type { World } from '../worlds/World';
@@ -17,20 +16,28 @@ export class Turntable {
   readonly camera = new THREE.PerspectiveCamera(50, 1, 0.05, 2000);
   private readonly model = new THREE.Group();
   private readonly backdrop = new THREE.Group();
+  private readonly stage: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   private time = 0;
 
   /** progress: 0 at the foot of the route, 1 at the summit. */
   constructor(world: World, progress: number) {
     const { sky, palette } = world;
-    this.scene.background = new THREE.Color(sky.top);
-    this.backdrop.add(createStarfield(sky.stars, 900));
-    if (!sky.earth) this.backdrop.add(createSky(sky));
+    // A dark stage: deep night, with a low ember glow behind the peak.
+    const night = new THREE.Color(sky.top).multiplyScalar(0.3);
+    const glow = new THREE.Color(sky.horizon).lerp(new THREE.Color(sky.sun.color), 0.3).multiplyScalar(0.55);
+    this.scene.background = night;
+    this.scene.add(this.stage = stage(night, glow));
+    const stars = createStarfield(Math.max(sky.stars, 1200), 900);
+    stars.rotation.x = -Math.PI / 2; // turn the star dome to face the camera, behind the model
+    this.backdrop.add(stars);
     this.scene.add(this.backdrop);
 
     const sun = new THREE.DirectionalLight(sky.sun.color, sky.sun.intensity);
     sun.position.fromArray(sky.sun.direction).normalize();
     sun.position.y = Math.max(sun.position.y, 0.45); // keep a low sun from leaving the model black
-    this.scene.add(sun, new THREE.AmbientLight(sky.ambient.color, sky.ambient.intensity * 0.45));
+    const backlight = new THREE.DirectionalLight(glow.clone().multiplyScalar(1 / 0.55), 2.2);
+    backlight.position.set(0.2, 0.35, -1); // from behind: edges the ridges against the glow
+    this.scene.add(sun, backlight, new THREE.AmbientLight(sky.ambient.color, sky.ambient.intensity * 0.22));
 
     const { mesh, path } = createMassif(world);
     const base = new THREE.Mesh(
@@ -74,6 +81,7 @@ export class Turntable {
     cam.position.set(0, 0.45 + Math.sin(tilt) * distance, Math.cos(tilt) * distance);
     cam.lookAt(0, 0.45, 0);
     this.backdrop.position.copy(cam.position);
+    this.stage.material.uniforms.aspect.value = cam.aspect;
   }
 
   dispose(): void {
@@ -83,6 +91,44 @@ export class Turntable {
       for (const mat of ([] as THREE.Material[]).concat(m.material ?? [])) mat.dispose();
     });
   }
+}
+
+/** Full-screen backdrop: a stepped, dithered glow behind the peak fading into night. */
+function stage(night: THREE.Color, glow: THREE.Color): THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> {
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.ShaderMaterial({
+      uniforms: { night: { value: night }, glow: { value: glow }, aspect: { value: 0.5 } },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = position.xy * 0.5 + 0.5;
+          gl_Position = vec4(position.xy, 0.9999, 1.0);
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform vec3 night, glow;
+        uniform float aspect;
+        varying vec2 vUv;
+        void main() {
+          vec2 p = vUv - vec2(0.5, 0.62);
+          p.x *= aspect;
+          p.y *= 1.15; // a little wider than tall, like light spilling along a ridge
+          float g = clamp(1.0 - length(p) / 0.36, 0.0, 1.0);
+          g = g * g * g;
+          float dither = mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) * 0.07;
+          float band = floor((g + dither) * 6.0) / 6.0;
+          vec3 col = mix(night, glow, band);
+          col *= mix(0.35, 1.0, smoothstep(0.0, 0.6, vUv.y)); // darker toward the bottom
+          gl_FragColor = vec4(col, 1.0);
+          #include <colorspace_fragment>
+        }`,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  );
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -10;
+  return mesh;
 }
 
 function marker(at: THREE.Vector3, color: THREE.Color, size: number): THREE.Points {
