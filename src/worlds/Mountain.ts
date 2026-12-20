@@ -39,7 +39,8 @@ export function profile(world: World) {
     return [ramp * (2.4 + .8 * drop), ramp * (2.7 + 1.25 * drop)] as const;
   };
   /** Off the route the rock gets its big shapes; on the route it stays climbable. */
-  const wild = (x: number) => smooth(Math.abs(x), 2.3, 4.8);
+  const everest=world.id==='earth';
+  const wild = (x: number) => everest && x>0 ? smooth(x,5.6,8) : smooth(Math.abs(x), 2.3, 4.8);
   /** z of the face at x, `drop` metres below the summit. */
   function face(x: number, drop: number, coarse = false) {
     const y = height - drop;
@@ -49,6 +50,8 @@ export function profile(world: World) {
     // to the right it spreads into the broad flank.
     const turn = Math.max(0, -x - 1.9);
     z -= x < 0 ? .45 * turn * turn + .06 * x * x + .3 * x * x / Math.max(left, .5) : .33 * x * x / Math.max(right, .5);
+    // A convex shoulder wraps the eastern face away from the main line.
+    if(everest) z-=.92*Math.max(0,Math.min(5,x-1.45));
     const m = wild(x);
     // Buttresses and arêtes, running up the face.
     z += (.1 + 1.7 * m) * tri(x / (3.3 + .8 * Math.sin(x * .21 + phase)) + .015 * y + phase);
@@ -105,6 +108,7 @@ export function posterMaterial(world: World, instanced = false) {
     pal: {value: pal}, zoneInfo: {value: info},
     sunDir: {value: new THREE.Vector3(sun.direction[0], sun.direction[1], Math.abs(sun.direction[2]) + .37).normalize()},
     lightScale: {value: Math.PI / Math.max(.05, lum(sun.color, sun.intensity) + lum(ambient.color, ambient.intensity))},
+    icePeak: {value: world.id==='earth'?world.terrain.height:-1},
     cream: {value: new THREE.Color('#FFF0D6')},
     occlusion: {value: 1},
     pixelScale,
@@ -134,6 +138,7 @@ export function posterMaterial(world: World, instanced = false) {
         uniform vec3 pal[48];
         uniform vec2 zoneInfo[8];
         uniform vec3 sunDir, cream;
+        uniform float icePeak;
         uniform float lightScale, occlusion, pixelScale, hazeDensity, hazeTime;
         uniform vec3 hazeY, hazeColor;
         varying vec2 vInfo;
@@ -168,6 +173,14 @@ export function posterMaterial(world: World, instanced = false) {
         if (L < .09 || crevice > .85) tone = min(tone,1);
         int base = zi*6;
         vec3 posterColor = pal[base+tone];
+        // Vertical ice flutes follow the physical shoulder, even as the camera turns.
+        float east=vWorld.x+${LEAN.toFixed(2)}*(icePeak-vWorld.y);
+        if(icePeak>0. && east>1.58+.23*sin(q.y*1.7)){
+          float flute=fract(east*1.36+.21*sin(q.y*.82)+.12*v);
+          vec3 blue=tone==0?vec3(.013,.057,.16):tone==1?vec3(.023,.24,.42):
+            tone==2?vec3(.12,.61,.81):vec3(.56,.91,1.);
+          posterColor=flute<.068?vec3(.025,.15,.32):blue;
+        }
         if (tone < 2) {
           vec2 dotCell = mod(px,4.)-1.5;
           if (tone==0 && dot(dotCell,dotCell)<1.) posterColor=pal[base+1];

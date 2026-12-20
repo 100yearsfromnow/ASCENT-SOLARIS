@@ -81,7 +81,7 @@ export class Expedition {
     const actions=[['start','Start expedition']];
     if(saved) actions.push(['continue','Continue · '+saved]);
     actions.push(['journal','Expedition journal'],['atlas','Solar atlas'],['daily','Daily summit'],['train','Training'],['settings','Settings']);
-    this.page('home','01 — 12   /   SOLAR EXPEDITION','ASCENT // SOLARIS','One climber. Twelve summits.',actions);
+    this.page('home','MISSION LOG   /   04:17 UTC','ASCENT // SOLARIS','Six years after the expedition disappeared, a signal came from Pluto. I recognised my own voice.',actions);
     this.mark.className='home-mark';
     this.mark.width=this.mark.height=96;
     this.mark.setAttribute('aria-hidden','true');

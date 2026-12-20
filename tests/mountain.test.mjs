@@ -44,3 +44,26 @@ for (const id of ids) test(`${id}: a wide face, and every stone on it`, () => {
     assert.ok(Math.abs(hit.point.z + .06 - s.pos.z) < .02, `stone ${s.index} is on the surface`);
   }
 });
+
+test('Everest has four ice traverses with independent holds and a shared exit',async()=>{
+  const {stance}=await import('../src/worlds/Route.ts');
+  const {crossing}=await import('../src/worlds/Traverse.ts');
+  const w=load('earth'), span=routeSpan(w,w.terrain.height);
+  const m=createMountain(w,span.base);
+  const route=placeRoute(w,m.mesh,m.summit,m.profile.lean);
+  const stride=w.hazard.checkpointSteps;
+  const forks=route.rows.map((_,i)=>i).filter(i=>crossing(i,route.last,stride));
+  assert.deepEqual(forks,[7,43,79,115]);
+  for(const start of forks){
+    const exit=start-7+stride;
+    for(const row of [start,exit]) assert.deepEqual(stance(route,row),stance(route,row,0,stride));
+    for(let row=start;row<exit;row++){
+      const main=stance(route,row);
+      assert.ok(main.every(i=>i<route.ridgeCount));
+      const ice=stance(route,row,0,stride);
+      const next=stance(route,row+1,0,stride);
+      for(let i=0;i<4;i++) assert.ok(route.stones[ice[i]].pos.distanceTo(route.stones[next[i]].pos)<2);
+      if(row===start+13) assert.ok(route.stones[ice[2]].pos.x-route.stones[main[2]].pos.x>3);
+    }
+  }
+});

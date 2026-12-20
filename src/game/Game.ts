@@ -1,3 +1,4 @@
+import {charge, crossing, traverseWidth} from '../worlds/Traverse';
 import {Signal, SUMMIT_SECONDS} from '../fx/Signal';
 import { WorldEntry } from '../fx/WorldEntry';
 import { Branches, branchStep, routes, paths, notes, journalStats, type Path } from './Branches';
@@ -68,6 +69,41 @@ export class Game {
     .filter(key=>read('note:'+key)==='1'));
   private discovery='';
   private get line(){return this.branches?.active;}
+  private east=false;
+  private turn=0;
+  private heard=-1;
+  private get receiver(){
+    return this.side && this.current%this.interval>=19 && this.current%this.interval<=22 &&
+      this.heard!==Math.floor(this.current/this.interval);
+  }
+  private get exploring(){
+    return this.world.id==='earth' && !this.training && !this.practice && !this.daily && !this.classic;
+  }
+  private get interval(){return this.challenge!.rules.checkpointSteps;}
+  private get side(){return this.east && this.exploring ? this.interval:0;}
+  private get junction(){
+    return this.exploring && crossing(this.current,this.last,this.interval);
+  }
+  private direction(key:'left'|'right'|'down',beat:number){
+    if(this.ui.screen!=='play' || this.entry || this.travelling || this.briefing ||
+      !this.atlas.canvas.hidden || !this.level || !this.exploring || this.summitTime>=0) return;
+    if(this.falling){
+      if(key==='down') this.tap(0,0,false,beat);
+      return;
+    }
+    if(this.challenge?.resting || this.dragging>=0 || (this.climber.busy && key!=='down')) return;
+    if(this.junction && !this.climber.busy){
+      this.east=key==='right';
+      this.reachDirty=true;
+      this.saved=-1;
+      this.say(this.east?'East face · Tap to cross':'Ridge · Tap to climb',1.4);
+      this.score.play('tick');
+    }else if(key==='down' && this.run.queued && !this.encounter.force){
+      this.run.take();
+      this.flowBreak();
+      this.say('Move cancelled · Flow lost',1);
+    }
+  }
   private get offset(){return this.line ? routes[this.line].offset : 0;}
   private checkpointChoice(){
     const b=this.branches;
@@ -106,7 +142,7 @@ export class Game {
   private braced=false;
   private get gravity(){return trips[this.world.id].gravity;}
   private get step(){
-    if(this.training || this.guided) return {gap:this.training && this.lesson===2,row:this.current+(this.training && this.lesson===2?2:1)};
+    if(this.side || this.training || this.guided) return {gap:this.training && this.lesson===2,row:this.current+(this.training && this.lesson===2?2:1)};
     if(this.line) return branchStep(this.line,this.current,this.last,this.challenge!.rules.checkpointSteps);
     return nextStep(this.current,this.last,this.challenge?.rules.checkpointSteps??12);}
   /**
@@ -284,9 +320,10 @@ export class Game {
     this.hint.setAttribute('role', 'status');
     container.appendChild(this.hint);
     new Touch(this.pixel.renderer.domElement,()=>this.classic,
-      (x,y,swipe,beat)=>this.tap(x,y,swipe,beat),on=>{ this.braced=on && !this.entry; },()=>this.breath.value,
+      (x,y,swipe,beat,ms)=>this.tap(x,y,swipe,beat,ms),on=>{ this.braced=on && !this.entry; },()=>this.breath.value,
       {grab:(x,y)=>this.limbAt(x,y),drag:(l,x,y)=>this.dragLimb(l,x,y),drop:(l,x,y,b)=>this.dropLimb(l,x,y,b),release:()=>this.releaseLimb()},
-      (action,down,limb)=>this.key(action,down,limb));
+      (action,down,limb)=>this.key(action,down,limb),
+      (direction,beat)=>this.direction(direction,beat));
     // On the rover journey a drag left and right steers through the light rings.
     const steer=(e:PointerEvent)=>{
       if(this.travelling && (e.buttons&1 || e.pointerType==='touch')) this.transit?.steer(2*e.clientX/innerWidth-1);
@@ -498,6 +535,7 @@ export class Game {
     if(this.current===this.last) this.flags.add(this.world.id);
     try {
       if(this.branches) store('lines:'+this.world.id,this.branches.choices.join(','));
+      if(this.exploring) store('east',this.east?String(this.current):null);
       store('run:'+this.world.id,this.run.snapshot());
       store('flow:'+this.world.id,JSON.stringify(this.flow.snapshot()));
       if(this.challenge) localStorage.setItem('solaris:stats:'+this.world.id,this.challenge.snapshot());
@@ -521,7 +559,8 @@ export class Game {
   /** Stand relaxed with the boots on a row. */
   private setStance(row: number): void {
     this.contact=undefined;
-    this.grips = stance(this.route, row,this.offset);
+    if(this.exploring && row%this.interval<7) this.east=false;
+    this.grips = stance(this.route, row,this.offset,this.side);
     this.placed.fill(false);
     this.releaseLimb();
     this.climber.setStance(this.grips.map(i => this.route.stones[i].pos));
@@ -534,7 +573,7 @@ export class Game {
     this.reach.update(this.grips, this.broken); // every limb's options, for dragging and the keys
     if(!this.classic){
       const {row,gap}=this.ahead;
-      const pair=stance(this.route,row,this.offset);
+      const pair=stance(this.route,row,this.offset,this.side);
       const index=row>=this.last-3 ? this.route.rows[this.last][0].index : pair[row%2];
       this.suggested={limb:row%2,stone:this.route.stones[index],dyno:gap,stretch:0};
       return;
@@ -617,6 +656,7 @@ export class Game {
     this.saved=-1;
     this.ring.object.visible = true;
     this.current = 0;
+    this.east=false;this.turn=0;this.heard=-1;
     if(resume){
       try {
         const step=Number(localStorage.getItem('solaris:route2:'+world.id));
@@ -651,6 +691,7 @@ export class Game {
     if (resume && this.current>0 && !this.practice && !this.daily) {
       try { this.radiation.dose = Math.max(0, Number(localStorage.getItem('solaris:dose:'+world.id)) || 0); } catch { /* a fresh dose */ }
     }
+    if(resume && this.exploring && read('east')===String(this.current)) this.east=true;
     this.best = this.current;
     this.cleanRow = true;
     this.feedbackLeft=0;
@@ -799,8 +840,13 @@ export class Game {
     if(beat) this.target.burst();
   }
 
-  private stride(swipe:boolean,timing=this.breath.value){
-    const {gap,row}=this.ahead;
+  private stride(swipe:boolean,timing=this.breath.value,charged=false){
+    let {gap,row}=this.ahead;
+    if(charged && swipe && this.exploring && !this.junction && !gap &&
+       this.current%this.interval>=10 && this.current%this.interval<this.interval-2 && this.current+6<this.last){
+      row=this.current+2;
+      gap=true;
+    }
     const r=this.run;
     if(this.training && (this.lesson===1 || this.lesson===3)) return;
     if(this.encounter.force || this.encounter.active==='shadow' || this.braced || this.dragging>=0) return;
@@ -814,13 +860,17 @@ export class Game {
       this.score.play('miss');
       return;
     }
-    const next=stance(this.route,row,this.offset);
+    const next=stance(this.route,row,this.offset,this.side);
     const stones=this.route.stones;
     if(!this.training) keepHigher(next,this.grips,i=>stones[i].row,i=>stones[i].pos.x,this.kept);
     else this.kept.splice(0,4,...next);
     // The hands' new stones set the effort: jugs are cheap, crimps and slopers cost more.
     const holds=(HOLDS[this.feel(stones[this.kept[0]].kind)].hand+HOLDS[this.feel(stones[this.kept[1]].kind)].hand)/2;
-    const scale=holds*this.climate.cost*this.radiation.cost*config.cost*(this.line?routes[this.line].cost:1);
+    // The sheltered line trades a leap for a longer traverse. A rushed grip
+    // on glazed rock costs stamina; a gold catch bypasses that penalty.
+    const glazed=this.side && stones[this.kept[1]].kind==='ice';
+    const effort=this.side?(glazed && !beat?1.65:.76):1;
+    const scale=effort*holds*this.climate.cost*this.radiation.cost*config.cost*(this.line?routes[this.line].cost:1);
     const risk=this.challenge?.attempt(beat,gap,this.training || r.flow ? 0:scale);
     if(risk){
       if(risk==='exhausted' && this.difficulty!=='Extreme'){
@@ -830,6 +880,7 @@ export class Game {
       }
       return this.fall(risk);
     }
+    if(glazed && !beat) this.say('Ice · Time your grip on gold',1);
     r.move(beat);
     this.flowMove(beat);
     if(this.training && gap) this.lesson=3;
@@ -844,6 +895,7 @@ export class Game {
       this.grips[3]=this.route.rows[this.last-3][1].index;
       this.current=this.last;
     } else this.current=Math.max(row,Math.min(stones[this.grips[LF]].row,stones[this.grips[RF]].row));
+    if(this.side && this.current%this.interval===0) this.east=false;
     this.reachDirty=true;
     this.climber.stride(this.grips.map(i=>this.route.stones[i].pos),
       gap?Math.min(1.75,.48/Math.sqrt(this.gravity)):
@@ -857,7 +909,7 @@ export class Game {
     this.ring.steady();
   }
 
-  private tap(x:number,y:number,swipe:boolean,press=this.breath.value): void {
+  private tap(x:number,y:number,swipe:boolean,press=this.breath.value,ms=0): void {
     if(this.entry){ this.endBriefing(); return; }
     const timing=Math.max(press,this.breath.value);
     if(swipe && (this.falling || this.briefing || this.travelling || this.summitTime>=0)) return;
@@ -925,12 +977,12 @@ export class Game {
     }
     if (this.challenge?.resting || this.current === this.last) return;
     if(!this.classic && (this.climber.busy || this.reachDirty)){
-      this.run.queue(swipe,timing);
+      if(!this.junction) this.run.queue(swipe,timing);
       return;
     }
     if(this.climber.busy || this.reachDirty) return;
     const a=this.challenge;
-    if(!this.classic) return this.stride(swipe,timing);
+    if(!this.classic) return this.stride(swipe,swipe && ms>=200 && this.exploring?this.breath.value:timing,charge(ms));
     const move=this.pickAt(x,y);
     if (!move || (!this.breath.open && !a?.gust)) {
       this.target.miss();
@@ -1303,7 +1355,7 @@ export class Game {
   }
 
   private stanceAt(row: number): THREE.Vector3[] {
-    return stance(this.route, row,this.offset).map(i => this.route.stones[i].pos);
+    return stance(this.route, row,this.offset,this.side).map(i => this.route.stones[i].pos);
   }
 
   private fall(reason: Risk) {
@@ -1406,6 +1458,15 @@ export class Game {
     if (brittle && !a.brittle) this.score.play('break');
     a.brittle=brittle;
     if(this.current===this.last) return;
+    if(this.exploring){
+      this.holdTime=this.braced && !busy ? this.holdTime+dt:0;
+      if(this.receiver && this.holdTime>=.55 && !this.encounter.force){
+        this.heard=Math.floor(this.current/this.interval);
+        this.story.textContent=this.world.recordings?.[this.heard]??this.world.signal;
+        this.score.radio();
+        this.say('Transmission received · Release',2);
+      }
+    }
     const warned=a.warning;
     const rested=a.resting;
     if(this.training && !busy && !a.resting){
@@ -1475,11 +1536,20 @@ export class Game {
       const limbNote=a.brittle?a.message():this.feedbackLeft>0 && this.feedback===this.said?this.feedback:'';
       const danger=[e.message,rad.warning?'Solar flare · Hold still':''].filter(Boolean).join(' · ');
       // Out of Pro mode the hint line only carries the three controls (and danger, and rest).
-      const msg=!this.pro && !this.training ? (a.resting?(this.discovery || a.message()):danger || hint) :
+      const routeHint=this.exploring && !a.resting && !danger && !rad.flaring ?
+        (limbNote || (this.junction ? this.east?'Tap to cross · Swipe left for ridge':'Tap for ridge · Swipe right for ice' :
+          this.receiver?'Radio in the ice · Hold to listen':
+          this.braced && this.current%this.interval>=10 && this.current%this.interval<this.interval-2 ?
+            this.holdTime<.25?'Charging…':this.holdTime<=.9?'Swipe up now to leap':'Release and charge again':
+          this.ahead.gap?'Swipe up on cyan or gold':
+          this.side?'East face · Gold saves grip on ice':
+          this.current%this.interval===12?'Hold briefly, then swipe up to leap':
+          this.current%this.interval===6?'Ahead · Ridge or east face':'')):'';
+      const msg=routeHint || (!this.pro && !this.training ? (a.resting?(this.discovery || a.message()):danger || hint) :
         a.resting?(this.discovery || a.message()):(this.training?'':danger) || limbNote || guide || danger || (
         rad.flaring?'Solar flare · Shelter':this.braced?'Braced':this.feedbackLeft>0 && this.feedback.startsWith('Almost')?this.feedback:
         a.energy<12?'Release to restore stamina':this.ahead.gap?(this.assisted||this.run.flow?'Tap to leap':this.difficulty==='Extreme'?'Swipe up on gold':this.difficulty==='Relaxed'?'Swipe up to leap':'Swipe up on cyan or gold'):
-        a.energy<26?'Low stamina · Pause to recover':hint);
+        a.energy<26?'Low stamina · Pause to recover':hint));
       if(this.hint.textContent!==msg) this.hint.textContent=msg;
       return;
     }
@@ -1727,6 +1797,17 @@ export class Game {
       this.tmp.set(c.x + CAMERA.x*distance + .45*Math.sin(drift*.31), c.y + CAMERA.y + .3*Math.sin(drift*.23),
         c.z + CAMERA.z*distance);
       this.look.copy(c).add(LOOK);
+      const wrap=this.side?traverseWidth(this.current,this.last,this.interval):0;
+      this.turn+=(wrap-this.turn)*(this.snapCamera || !this.vivid?1:1-Math.exp(-dt*4));
+      if(this.turn>.001){
+        // Orbit the actual anchors, keeping screen scale stable across the shoulder.
+        const yaw=.58*this.turn;
+        const dx=this.tmp.x-c.x, dz=this.tmp.z-c.z;
+        this.tmp.x=c.x+dx*Math.cos(yaw)+dz*Math.sin(yaw);
+        this.tmp.z=c.z+dz*Math.cos(yaw)-dx*Math.sin(yaw);
+        this.look.x=c.x+LOOK.x*Math.cos(yaw)+LOOK.z*Math.sin(yaw);
+        this.look.z=c.z+LOOK.z*Math.cos(yaw)-LOOK.x*Math.sin(yaw);
+      }
       // A short glance down the valley while sheltered on a ledge.
       if(this.vivid && this.challenge?.resting){
         const glance=Math.sin(Math.PI*this.challenge.restLeft/this.challenge.rules.restSec);
