@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BloomEffect, BlendFunction, ChromaticAberrationEffect, EffectPass, NoiseEffect, VignetteEffect } from 'postprocessing';
+import { BloomEffect, ChromaticAberrationEffect, EffectPass, VignetteEffect } from 'postprocessing';
 
 import { stage } from './Turntable';
 import { NIGHT } from '../ui/brand';
@@ -8,6 +8,7 @@ import type { TripCurve } from './Trip';
 import type { Moments } from './Moments';
 import { pixelScale } from './pixelScale';
 import { shortSide, type Quality } from './Quality';
+import entry from './entry.glsl?raw';
 import present from './present.frag?raw';
 import trip from './trip.frag?raw';
 import visions from './visions.glsl?raw';
@@ -32,7 +33,7 @@ const buffer=(depth=false)=>new THREE.WebGLRenderTarget(1,1,{
  * frame buffers, then presents it to the canvas, blending in the previous frame
  * during a transition. CSS `image-rendering: pixelated` upscales the canvas with
  * sharp nearest-neighbour pixels. The climb adds the trip pass, then one post
- * chain (bloom, trip-scaled chromatic aberration, grain, vignette), then the
+ * chain (bloom, trip-scaled chromatic aberration, vignette), then the
  * clean overlay, last and sharp.
  */
 export class PixelRenderer {
@@ -47,13 +48,13 @@ export class PixelRenderer {
   private readonly chroma=new ChromaticAberrationEffect({offset:new THREE.Vector2(),radialModulation:true,modulationOffset:.25});
   private readonly effects={
     bloom:new BloomEffect({luminanceThreshold:.8,luminanceSmoothing:.12,intensity:.85,mipmapBlur:true,radius:.55}),
-    grain:new NoiseEffect({blendFunction:BlendFunction.OVERLAY}),
     vignette:new VignetteEffect({offset:.32,darkness:.5})
   };
   private readonly blend=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
-    uniforms:{current:{value:null},previous:{value:null},progress:{value:1},kind:{value:0},
+    uniforms:{entryMode:{value:0},entryProgress:{value:0},lamp:{value:new THREE.Vector2()},
+      current:{value:null},previous:{value:null},progress:{value:1},kind:{value:0},
       aspect:{value:.5},ink:{value:Array.from({length:4},()=>new THREE.Color())}},
-    depthTest:false,depthWrite:false,fragmentShader:present,
+    depthTest:false,depthWrite:false,fragmentShader:present.replace('#include <entry>',entry),
     vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }'
   }));
   private transitionAge=Infinity;
@@ -92,7 +93,6 @@ export class PixelRenderer {
     this.renderer.setPixelRatio(1);
     this.renderer.autoClear=true;
     this.chroma.blendMode.opacity.value=1;
-    this.effects.grain.blendMode.opacity.value=.12;
     container.appendChild(this.renderer.domElement);
   }
 
@@ -102,7 +102,7 @@ export class PixelRenderer {
     this.quality=q;
     this.post?.dispose();
     // Low keeps the cheap part of the chain: no bloom.
-    const list=q==='low'?[this.chroma,this.effects.grain,this.effects.vignette]:[this.effects.bloom,this.chroma,this.effects.grain,this.effects.vignette];
+    const list=q==='low'?[this.chroma,this.effects.vignette]:[this.effects.bloom,this.chroma,this.effects.vignette];
     this.post=new EffectPass(undefined,...list);
     this.post.initialize(this.renderer,false,THREE.HalfFloatType);
     this.resize(cssWidth,cssHeight);
@@ -141,6 +141,16 @@ export class PixelRenderer {
     u.kind.value=Math.max(0,KINDS.indexOf(kind));
     palette.forEach((hex,i)=>u.ink.value[i].set(hex));
   }
+  entry(preset:TripPreset,progress:number,reduced:boolean){
+    this.transitionAge=Infinity;
+    const u=this.blend.material.uniforms;
+    u.entryMode.value=progress>=1 ? 0 : reduced ? -1 : modes.indexOf(preset.shader);
+    u.entryProgress.value=progress;
+    u.lamp.value.copy(this.uniforms.clearA.value);
+    u.lamp.value.y+=.043;
+    preset.palette.forEach((hex,i)=>u.ink.value[i].set(hex));
+  }
+
   get transitioning(){ return this.transitionAge<this.transitionSec; }
 
   private get frame(){ return this.frames[this.current]; }

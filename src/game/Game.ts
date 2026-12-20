@@ -1,3 +1,4 @@
+import { WorldEntry } from '../fx/WorldEntry';
 import { Branches, branchStep, routes, paths, notes, journalStats, type Path } from './Branches';
 import { Particles } from '../fx/Particles';
 import { Bench, PARTICLES, type Quality } from '../fx/Quality';
@@ -58,7 +59,7 @@ export class Game {
   private run=new Session();
   /** Flow tiers and the score of this climb. */
   private flow=new Flow();
-  private readonly lift=new Lift();
+  private lift=new Lift();
   private meterFlow!: FlowMeter;
   private branches?:Branches;
   private journalIndex=0;
@@ -99,7 +100,7 @@ export class Game {
   }
   private get assisted(){return !this.daily && !this.training && !this.classic && this.ui.assist;}
   private get guided(){return !this.classic && !this.daily && this.world.id==='earth' && this.current<12;}
-  private preview=Object.values(trips).find(p=>p.id===params.get('tripPreview'));
+  private preview=Object.values(trips).find(p=>p.id===(params.get('entry')??params.get('tripPreview')));
   private encounter=new Encounter([]);
   private braced=false;
   private get gravity(){return trips[this.world.id].gravity;}
@@ -186,17 +187,17 @@ export class Game {
   private readonly breath = new Breath();
   private readonly ring = new SuitRing();
   /** The trip's stage and levels; `?trip=full-psych` forces every layer to full. */
-  private readonly trip = new TripCurve();
+  private trip = new TripCurve();
   private readonly fullPsych = new URLSearchParams(location.search).get('trip')==='full-psych';
   private readonly flashGate = new FlashGate();
   private readonly inversion = new Inversion();
-  /** Fall rewind, rest exhale, summit and landing bloom. */
+  /** Fall rewind, rest exhale, summit bloom. */
   private readonly moments = new Moments();
   private restSeen = false;
   /** The summit's time, perfect % and best Flow, shown with the story prompt. */
   private summitStats = '';
-  /** Set by the rover's landing: the first view of the new world blooms. */
-  private landed = false;
+  /** A skippable, world-specific reveal over the CLEAR climbing frame. */
+  private entry?:WorldEntry;
   private rayOn = false;
   private windDrift = 0;
   private rayLit = false;
@@ -275,7 +276,7 @@ export class Game {
     this.hint.setAttribute('role', 'status');
     container.appendChild(this.hint);
     new Touch(this.pixel.renderer.domElement,()=>this.classic,
-      (x,y,swipe,beat)=>this.tap(x,y,swipe,beat),on=>{ this.braced=on; },()=>this.breath.value,
+      (x,y,swipe,beat)=>this.tap(x,y,swipe,beat),on=>{ this.braced=on && !this.entry; },()=>this.breath.value,
       {grab:(x,y)=>this.limbAt(x,y),drag:(l,x,y)=>this.dragLimb(l,x,y),drop:(l,x,y,b)=>this.dropLimb(l,x,y,b),release:()=>this.releaseLimb()},
       (action,down,limb)=>this.key(action,down,limb));
     // On the rover journey a drag left and right steers through the light rings.
@@ -286,7 +287,7 @@ export class Game {
     this.pixel.renderer.domElement.addEventListener('pointerdown',steer);
 
     window.addEventListener('pagehide',()=>{
-      if(this.ui.screen==='play' && this.challenge && !this.travelling && this.atlas.canvas.hidden && !this.briefing && !this.climber.busy && !this.falling){
+      if(!this.entry && this.ui.screen==='play' && this.challenge && !this.travelling && this.atlas.canvas.hidden && !this.briefing && !this.climber.busy && !this.falling){
         this.saved=-1;
         this.save();
       }
@@ -329,7 +330,7 @@ export class Game {
       container.append(this.fps);
     }
     document.addEventListener('visibilitychange',()=>{
-      if(document.hidden && this.ui.screen==='play' && this.level && !this.briefing &&
+      if(document.hidden && !this.entry && this.ui.screen==='play' && this.level && !this.briefing &&
         !this.travelling && this.atlas.canvas.hidden && this.summitTime<0) this.action('pause');
     });
     const motion=()=>document.body.classList.toggle("quiet",this.reduced.matches);
@@ -340,7 +341,10 @@ export class Game {
     let active = dailyLink ? '' : location.hash.slice(1);
     try { active ||= localStorage.getItem('solaris:active') ?? ''; } catch { /* Private mode */ }
     this.home = Math.max(0,worlds.findIndex(w => w.id === active));
-    if(this.preview) this.enter(worlds.findIndex(w=>w.id===this.preview?.id));
+    if(this.preview){
+      this.enter(worlds.findIndex(w=>w.id===this.preview?.id));
+      if(params.has('entry')) this.beginEntry();
+    }
     else if(dailyLink) this.action('daily');
     else if(active==='atlas') this.openAtlas();
     else if(location.hash) this.enter(this.home,true);
@@ -395,7 +399,7 @@ export class Game {
       case 'atlas': this.openAtlas(); break;
       case 'daily': ui.play('none'); this.openDaily(); break;
       case 'train': this.training=true; this.enter(0); break;
-      case 'begin': this.endBriefing(); break;
+      case 'begin': this.beginEntry(); break;
       case 'settings': ui.settings(); break;
       case 'difficulty':
         ui.difficulty=ui.difficulty==='Standard'?'Extreme':ui.difficulty==='Extreme'?'Relaxed':'Standard';
@@ -570,7 +574,8 @@ export class Game {
     this.score.strain=0;
     this.echoes.reset();
     this.moments.reset();
-    this.landed=false;
+    this.trip=new TripCurve();
+    this.lift=new Lift();
     this.summitStats='';
     this.level.scene.add(this.echoes.object,this.particles.object);
     const windy=world.weather.windKmh>0;
@@ -705,16 +710,28 @@ export class Game {
     this.logo.parentElement?.classList.toggle('branded', on);
   }
 
+  private beginEntry(atlas=false){
+    this.entry=new WorldEntry(atlas);
+    this.climber.update(0,this.breath.value); // resolve stance before projecting the suit lamp
+    this.ui.play('none','',false);
+    this.caption.textContent=this.story.textContent=this.hint.textContent='';
+    this.stageTick.element.hidden=true;
+    this.braced=false;
+    this.briefing?.dispose();
+    this.briefing=undefined;
+    this.brand(false);
+    this.snapCamera=true;
+  }
+
   private endBriefing(): void {
-    this.ui.play('climb');
+    this.entry=undefined;
+    this.pixel.entry(trips[this.world.id],1,false);
+    this.ui.play('climb','',false);
     this.level?.field?.sign(this.callsign.value.trim().toUpperCase()||'PILOT 01');
     this.brand(false);
     this.dailyButton.hidden = true;
     this.briefing?.dispose();
     this.briefing = undefined;
-    // Landing blooms the destination's trip outward, then it settles into CLEAR.
-    if(this.landed && this.vivid) this.moments.bloom(true);
-    this.landed=false;
     [this.caption.textContent, this.story.textContent, this.hint.textContent] = this.climbText;
     this.snapCamera = true;
   }
@@ -734,7 +751,6 @@ export class Game {
     this.score.play('arrive');
     const rings=this.transit?.caught??0;
     this.enter(this.destination,true);
-    this.landed=true;
     // Light rings caught on the way: a small stamina bonus, never a fail state.
     if(rings && this.challenge) this.challenge.energy=Math.min(100,this.challenge.energy+rings*RING_BONUS);
     if(location.hash==='#atlas') history.replaceState(null,'',location.pathname+location.search);
@@ -820,6 +836,7 @@ export class Game {
   }
 
   private tap(x:number,y:number,swipe:boolean,press=this.breath.value): void {
+    if(this.entry){ this.endBriefing(); return; }
     const timing=Math.max(press,this.breath.value);
     if(swipe && (this.falling || this.briefing || this.travelling || this.summitTime>=0)) return;
     if(this.ui.screen!=='play') return;
@@ -827,7 +844,13 @@ export class Game {
     this.score.unlock();
     if(!this.atlas.canvas.hidden){
       const selected=this.atlas.pick(x,y);
-      if(selected>=0) this.destination=selected;
+      if(selected>=0){
+        this.atlas.hide();
+        this.enter(selected,true);
+        this.beginEntry(true);
+        if(location.hash==='#atlas') history.replaceState(null,'',location.pathname+location.search);
+        return;
+      }
       this.atlas.hide();
       setPalette(trips[this.worlds[this.destination].id].palette);
       this.ui.play('none');
@@ -1013,7 +1036,7 @@ export class Game {
   /** The player can take a limb now: climbing, still, and not in the training lessons or classic mode. */
   private get handsFree(){
     const a=this.challenge;
-    return this.ui.screen==='play' && this.pro && !!a && !this.briefing && !this.travelling &&
+    return !this.entry && this.ui.screen==='play' && this.pro && !!a && !this.briefing && !this.travelling &&
       this.atlas.canvas.hidden && this.summitTime<0 && !this.falling && !this.climber.busy && !this.reachDirty &&
       !a.resting && this.current<this.last && !this.run.queued;
   }
@@ -1163,6 +1186,7 @@ export class Game {
 
   /** Keyboard play: the same moves as touch. */
   private key(action:KeyAction,down:boolean,limb=-1){
+    if(this.entry){ if(down) this.endBriefing(); return; }
     if(action==='brace'){
       if(this.ui.screen==='play' && !this.classic) this.braced=down && !this.falling;
       return;
@@ -1470,6 +1494,17 @@ export class Game {
       if(film) this.ui.advance(dt);
       return;
     }
+    if(this.entry){
+      // Leave run clocks, encounters, saves and queued moves untouched.
+      if(document.querySelector('.comfort')) return;
+      const progress=this.entry.progress(performance.now()/1000);
+      if(progress>=1) this.endBriefing();
+      else {
+        if(this.world.id==='pluto' && this.vivid && this.entry.lampClick(progress)) this.score.play('tick');
+        this.drawClimb(0,progress);
+        return;
+      }
+    }
     const menu=!!this.briefing || this.travelling || !this.atlas.canvas.hidden;
     if(menu) this.meterFlow.update(dt,1,0,false,this.vivid);
     const summit=!menu && this.summitTime>=0;
@@ -1605,6 +1640,11 @@ export class Game {
       if (previous < 1.8 && this.summitTime >= 1.8) this.tellStory();
     }
 
+    this.drawClimb(dt);
+  }
+
+  private drawClimb(dt:number,entryProgress=1){
+    const last=this.last;
     // Camera: out from the face, off to one side to open the view across the valley.
     // At the summit it circles.
     const c = this.climber.center;
@@ -1668,12 +1708,11 @@ export class Game {
     let holdX=-1, holdY=0;
     if((ready || this.dragging>=0) && shown && this.encounter.active!=='shadow'){
       this.target.vivid=this.vivid;
-      this.target.gap(!this.classic && this.dragging<0 && this.ahead.gap);
       const p=this.toScreen(shown.stone.pos);
       holdX=p.x; holdY=p.y;
       this.target.draw(p.x,p.y,this.breath,!!a?.warning,dt);
     } else this.target.hide();
-    // Rings on every stone in reach, brightening with the breath.
+    // A soft fill for reachable stones while placing individual limbs.
     this.level.stones.rings.visible=ready && this.classic || this.dragging>=0;
     const b=this.breath;
     this.level.stones.glow(a?.warning ? DIM : b.onBreath ? GOLD : b.open ? CYAN : DIM, b.open ? 1 : .5, b.onBreath);
@@ -1710,10 +1749,10 @@ export class Game {
     // The trip builds with the route; a hazard's warning spikes the world's own effect.
     const omen=Math.max(e.omen,a?.omen ?? -1);
     const lift=this.lift.update(dt,tripLift(this.flow.tier));
-    this.meterFlow.update(dt,this.flow.tier,this.flow.count,this.ui.screen==='play' && this.summitTime<0 && !this.briefing,this.vivid);
-    this.trip.update(dt,{progress,flow:this.run.flow,lift,resting:!!a?.resting,summit:this.summitTime>=0,
+    this.meterFlow.update(dt,this.flow.tier,this.flow.count,!this.entry && this.ui.screen==='play' && this.summitTime<0 && !this.briefing,this.vivid);
+    if(!this.entry) this.trip.update(dt,{progress,flow:this.run.flow,lift,resting:!!a?.resting,summit:this.summitTime>=0,
       breath:b.value,omen:this.vivid?omen:-1,full:this.fullPsych});
-    this.stageTick.update(this.ui.screen==='play' && this.summitTime<0,this.trip.stage,this.trip.changes,this.vivid);
+    this.stageTick.update(!this.entry && this.ui.screen==='play' && this.summitTime<0,this.trip.stage,this.trip.changes,this.vivid);
     // Full-screen flashes pass a gate: never more than three a second. The Moon's
     // shadow is preceded by one negative flash, its own warning.
     const now=performance.now()/1000;
@@ -1730,6 +1769,7 @@ export class Game {
     this.restSeen=resting;
     this.moments.update(dt);
     this.pixel.moments(this.moments);
+    if(this.entry) this.pixel.entry(preset,entryProgress,!this.vivid);
     this.pixel.climb(this.level.scene,this.camera,preset,this.trip,
       this.vivid?dt:0,this.vivid?b.value:.5,this.vivid?(e.force?.45+.55*progress:a?.gust?1:0):0,
       inverted,this.rayLit?Math.min(1,e.remaining*5):0);

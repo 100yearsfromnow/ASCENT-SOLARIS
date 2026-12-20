@@ -92,9 +92,7 @@ function zonePalette(world: World) {
 }
 
 /**
- * Poster rock: Lambert light (and the climber's shadow) is quantised into the zone's
- * three or four tones, with strata, grain, cracks, a 2×2 checker dither, halftone dots
- * in the shadows and a thin cream rim on sun-facing crests. Crisp at the pixel size.
+ * Skewed beds split into large planar wedges. Only the two darker inks are screened.
  */
 export function posterMaterial(world: World, instanced = false) {
   const {pal, info} = zonePalette(world);
@@ -154,26 +152,34 @@ export function posterMaterial(world: World, instanced = false) {
         vec2 px = floor(gl_FragCoord.xy / pixelScale);
         float checker = mod(px.x + px.y, 2.);
         vec2 q = vec2(vWorld.x + .6 * vWorld.z, vWorld.y);
-        float grain = posterNoise(q * vec2(2.7, 4.1)) - .5;
-        float strata = zoneInfo[zi].y * step(.86, abs(sin(vWorld.y * 2.3 + .6 * sin(q.x * .31))));
-        // Crevices (aInfo.y = -1) sink a tone: crevice occlusion.
-        float t = L * 3.1 + grain * .32 - strata * .9 - occlusion * 1.2 * max(0., -vInfo.y)
-          + (checker - .5) * .36;
-        int tone = int(clamp(floor(t), 0., 3.));
-        bool cover = nW.y > .66 - zoneInfo[zi].x * .45 + .2 * grain;
-        vec3 posterColor = cover ? pal[zi * 6 + (L > .55 ? 5 : 4)] : pal[zi * 6 + tone];
-        if (!cover && tone == 0) { // halftone dots in the shadows
-          vec2 cell = mod(px, 4.) - 1.5;
-          if (dot(cell, cell) < 1.1 && L > .05) posterColor = pal[zi * 6 + 1];
+        // Project onto the face, with staggered joints and a diagonal fracture per slab.
+        float bed = (q.y + .18*q.x + .27*abs(mod(q.x,4.)-2.)) / 1.65;
+        float row = floor(bed), v = fract(bed);
+        float col = q.x/2.65 + .42*v + posterHash(vec2(row,3.));
+        float u = fract(col);
+        float seed = posterHash(vec2(floor(col),row));
+        float cut = mix(.18,.48,seed) + .51*u;
+        float side = step(cut,v);
+        float light = fract(seed*3.7 + side*.47);
+        // Keep cast shadows but suppress the small triangles' lighting variations.
+        int tone = int(min(3.,floor(4.*light + .22*clamp(L-.55,-1.,1.))));
+        tone = max(0,tone);
+        float crevice = occlusion * 1.2 * max(0., -vInfo.y);
+        if (L < .09 || crevice > .85) tone = min(tone,1);
+        int base = zi*6;
+        vec3 posterColor = pal[base+tone];
+        if (tone < 2) {
+          vec2 dotCell = mod(px,4.)-1.5;
+          if (tone==0 && dot(dotCell,dotCell)<1.) posterColor=pal[base+1];
+          if (tone==1 && checker<.5) posterColor=mix(posterColor,pal[base],.58);
+        } else {
+          float strata = fract(3.*v+.12*u+.04*sin(5.*q.x));
+          if (strata < .055 && u < .45+.45*seed) posterColor=pal[base+tone-1];
+          // One pixel along the upper lip, on the illuminated side only.
+          float lip = side>.5 ? 1.-v : cut-v;
+          if (lip < .85*fwidth(bed)*pixelScale && dot(nW,sunDir)>.25) posterColor=cream;
         }
-        // Cracks: short near-vertical splits, in about one cell in five.
-        vec2 cellC = floor(vec2(q.x * .55, q.y * .22));
-        float wob = .25 * sin(q.y * 1.7 + cellC.x * 3.1);
-        float split = abs(fract(q.x * .55 + wob) - .5);
-        if (!cover && posterHash(cellC) < .22 && split < .02) posterColor = pal[zi * 6] * .75;
-        // A thin cream rim along crests that face the sun.
-        if (vInfo.y > .72 && dot(nW, sunDir) > .2 && L > .3) posterColor = cream;
-        // Height fog: three soft drifting layers, dithered so the palette stays flat.
+        // Height fog: three soft drifting layers.
         float fog = 0.;
         for (int i = 0; i < 3; i++) {
           float h = (vWorld.y - hazeY[i]) / (2.2 + float(i));
@@ -181,9 +187,7 @@ export function posterMaterial(world: World, instanced = false) {
           fog = max(fog, exp(-h * h) * (.45 + .55 * drift));
         }
         fog *= hazeDensity;
-        vec2 cellB = mod(px, 2.);
-        float bayer = (2. * abs(cellB.x - cellB.y) + cellB.y) / 4.; // 2x2 ordered dither
-        if (fog > .22 + .5 * bayer) posterColor = mix(posterColor, hazeColor, .55 + .3 * fog);
+        posterColor=mix(posterColor,hazeColor,.32*fog);
         gl_FragColor = vec4(posterColor, diffuseColor.a);`);
   };
   material.customProgramCacheKey = () => 'poster' + (instanced ? 'i' : '');

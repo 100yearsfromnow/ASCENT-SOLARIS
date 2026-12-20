@@ -108,6 +108,20 @@ export function scatter(seed: number, shape: Profile, route: Route, zoneOf: (x: 
     out.overhang.push({position: onFace(x, y, .25), rotation: (random() - .5) * .6,
       scale: new THREE.Vector3(sx, .9 + random() * 1.1, 1.2 + random() * 1.1), zone: zoneOf(x, y)});
   }
+  // The camera looks left across the arête. Anchor at its tangent, before the
+  // flank curves behind the wall. Keep the inside tips clear of the hand line.
+  const skyline = ['buttress','overhang','ledge','buttress','overhang'] as const;
+  for (let y=route.base-10, i=0; y<high; y+=2.7+random()*1.4, i++) {
+    const piece=skyline[i%skyline.length];
+    const width=2.6+random()*1.45;
+    const tall=piece==='buttress';
+    const x=-1.95-width*.5;
+    const position=onFace(x,y,0);
+    position.z=shape.face(-2.25,height-y)-.55;
+    out[piece].push({position,rotation:(random()-.5)*.4,
+      scale:new THREE.Vector3(width,tall?4.6:piece==='ledge'?1.25:2.5,tall?2.4:2),
+      zone:zoneOf(x,y)});
+  }
   route.rows.forEach((row, r) => {
     if (!r || row[0].kind !== 'ledge') return;
     const [a, b] = row;

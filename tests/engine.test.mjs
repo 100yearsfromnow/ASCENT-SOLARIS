@@ -30,7 +30,8 @@ test('the two-second benchmark picks a quality from the mean frame time',()=>{
 
 test('one post chain after the trip; the clean overlay draws last',()=>{
   const r=read('fx/PixelRenderer.ts');
-  for(const e of ['BloomEffect','ChromaticAberrationEffect','NoiseEffect','VignetteEffect','EffectPass']) assert.ok(r.includes(e),e);
+  assert.doesNotMatch(r,/NoiseEffect/,'keep lit faces free of post grain');
+  for(const e of ['BloomEffect','ChromaticAberrationEffect','VignetteEffect','EffectPass']) assert.ok(r.includes(e),e);
   const trip=r.indexOf('r.render(this.quad,this.screen)'), post=r.indexOf('this.post!.render('), overlay=r.indexOf('camera.layers.set(1)');
   assert.ok(trip>0 && trip<post && post<overlay,'trip, then post, then the overlay');
   assert.ok(/chroma\.offset\.set\([^)]*k/.test(r),'aberration scales with the trip');

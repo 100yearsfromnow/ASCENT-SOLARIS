@@ -85,11 +85,9 @@ export class StoneView {
         varying vec3 tone;
         void main(){
           float d=length(coord);
-          float b=mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),2.);
-          float ring=step(.34,d)*step(d,.45)*(.75+.25*b);
-          float glow=max(0.,.42-d)*b*.5;
+          float glow=.62*(1.-smoothstep(.04,.42,d));
           // A stone only a jump (tone.g) reaches shows only on gold: the one moment it can be made.
-          float alpha=max(ring,glow)*strength*mix(1.,gold,tone.g);
+          float alpha=glow*strength*mix(1.,gold,tone.g);
           if(alpha<.02) discard;
           gl_FragColor=vec4(tint,alpha);
         }`,

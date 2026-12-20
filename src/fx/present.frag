@@ -9,8 +9,14 @@ uniform vec3 ink[4];
 varying vec2 vUv;
 float hash(float n){ return fract(sin(n*127.1)*43758.5453); }
 vec3 pick(float k){ k=mod(k,4.); return k<1.?ink[0]:k<2.?ink[1]:k<3.?ink[2]:ink[3]; }
+#include <entry>
 void main(){
   vec3 now=texture2D(current,vUv).rgb;
+  if(entryMode!=0){
+    gl_FragColor=vec4(worldEntry(now,entryProgress),1.);
+    #include <colorspace_fragment>
+    return;
+  }
   if(progress>=1.){ gl_FragColor=vec4(now,1.); 
     #include <colorspace_fragment>
     return; }

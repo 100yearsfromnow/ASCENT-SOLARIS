@@ -15,11 +15,21 @@ float disc(vec2 p,float r){ return 1.-smoothstep(r-.006,r,length(p)); }
 // 1 on a ring (an ellipse when p is squashed) of radius r and half-width w.
 float ring(vec2 p,float r,float w){ return 1.-smoothstep(w*.5,w,abs(length(p)-r)); }
 
+// Lit atmosphere, moving cloud filaments and a rolling terminator.
+vec3 globe(vec3 skyColor,vec2 d,vec3 dark,vec3 day,vec3 light,float phase){
+  float r=length(d), z=sqrt(max(0.,1.-r*r));
+  float lat=d.y+.065*sin(7.*d.x+phase)+.035*sin(13.*d.y+phase);
+  float cloud=.5+.5*sin(lat*26.+2.*sin(5.*d.x+phase)+sin(lat*49.));
+  float sun=smoothstep(-.36,.62,z*.48-d.x*.72+d.y*.35);
+  vec3 gas=mix(dark,mix(day,light,cloud*.65),sun);
+  return mix(skyColor,gas,1.-smoothstep(.97,1.,r))+light*exp(-10.*abs(r-1.))*(.2+.65*sun);
+}
 vec3 apparition(vec3 ink,vec2 uv){
   if(vision<=0.) return ink;
   float t=time;
   // Centred in the open sky left of the cliff (the cliff runs up the right).
   vec2 p=(uv-vec2(.31,.72))*viewport/min(viewport.x,viewport.y);
+  p+=.006*vec2(sin(p.y*39.+t),sin(p.x*31.-t*.8));
   vec3 A=palette[0],B=palette[1],C=palette[2],D=palette[3];
   float sky=smoothstep(.53,.63,uv.y)*(1.-smoothstep(.9,.98,uv.y));
   if(mode==12){
@@ -31,15 +41,20 @@ vec3 apparition(vec3 ink,vec2 uv){
     float star=step(.91,seed)*(1.-smoothstep(.015,.105,length(fract(v*26.)-.5)));
     float fade=smoothstep(.1,.9,.5+.5*cos(t*.47+seed*5.));
     vec3 scene=mix(ink,A+D*star*fade*(1.-.98*vision*(.5+.5*sin(.47*t))),night*.78);
-    // Sputnik Planitia: the heart-shaped plain, pulsing on the breath.
-    vec2 h=(p-vec2(-.17,-.02))/(.105*(1.+.08*breath));
-    h.y+=.15; // lobes up
-    float heart=length(vec2(h.x,h.y-.6*sqrt(abs(h.x))))-.72;
-    scene=mix(scene,mix(C,D,step(heart,-.25)),(1.-smoothstep(-.03,0.,heart))*.85);
-    // Charon, frozen: it never moves. A dark red cap at its pole.
-    vec2 c=p-vec2(.25,.1);
-    float body=disc(c,.06);
-    scene=mix(scene,mix(B,mix(A,D,.35),step(.035,c.y)),body);
+    // Tombaugh Regio, foreshortened across the limb. Broken shelves and
+    // drifting blue convection cells carry light out across Sputnik Planitia.
+    vec2 h=(p+vec2(.085,.183))/vec2(.265,.086);
+    h.y+=.19*h.x*h.x+.04*sin(12.*h.x);
+    float coast=length(vec2(h.x,h.y-.53*sqrt(abs(h.x))))-.76+.04*sin(17.*h.x+6.*h.y);
+    float basin=1.-smoothstep(-.08,.04,coast);
+    float shelf=1.-smoothstep(.49,.54,h.y+.24*h.x*h.x+.07*sin(h.x*7.));
+    float cells=abs(sin(13.*h.x+t*.19)+cos(7.*h.y+sin(9.*h.x)-t*.31));
+    float cracks=exp(-6.*cells);
+    vec3 ice=mix(C,D,.32+.28*breath+.21*sin(h.y*5.+h.x*4.+t*.48))+B*cracks;
+    scene=mix(scene,mix(A,C,.21+.12*sin(19.*h.y)),shelf*.84);
+    scene=mix(scene,ice,basin*.91)+B*.54*exp(-5.*abs(coast));
+    scene+=C*.36*exp(-3.*abs(h.y-.55+.24*h.x*h.x));
+    scene=globe(scene,(p-vec2(.08,.09))/.075,A,C,D,t*.12);
     return mix(ink,scene,sky*vision*farMix);
   }
   if(sky<=0.) return ink;
@@ -58,7 +73,9 @@ vec3 apparition(vec3 ink,vec2 uv){
     vec3 cloth=k<1.?A:k<2.?B:k<3.?C:D;
     // Melted flags thin into vertical streaks that fade downward, like curtains.
     float streak=mix(1.,.55+.45*sin(f*31.+t*2.),melt)*(1.-below*melt);
-    scene=mix(ink,cloth,flag*streak);
+    float fold=.6+.4*sin(f*6.+below*4.+t);
+    scene=mix(ink,mix(cloth,D,.32*fold),flag*streak);
+    scene+=D*exp(-abs(p.y-line)*12.)*(.16+.24*fold);
     scene=mix(scene,D,(1.-smoothstep(.0,.004,abs(p.y-line)))*(1.-melt)*.9);
   }else if(mode==2){
     // Moon: echoes of the Earth drift apart; cosmic-ray sparks strike.
@@ -67,9 +84,8 @@ vec3 apparition(vec3 ink,vec2 uv){
     vec2 base=p-vec2(-.05,.06);
     // The Earth and three echoes, spreading out and fading.
     vec2 d0=base, d1=base-vec2(.16,.05)*drift, d2=base+vec2(.13,-.07)*drift, d3=base-vec2(-.04,.15)*drift;
-    float e0=disc(d0,.062), e1=disc(d1,.062)*(1.-drift), e2=disc(d2,.062)*(1.-drift), e3=disc(d3,.062)*(1.-drift);
-    float day=step(0.,base.x+.02*sin(t*.3));
-    earths=mix(earths,mix(B,D,day),e0);
+    float e1=disc(d1,.062)*(1.-drift), e2=disc(d2,.062)*(1.-drift), e3=disc(d3,.062)*(1.-drift);
+    earths=globe(ink,d0/.087,B,D,C,t*.38);
     earths=mix(earths,C,.6*max(e1*(1.-ring(d1,.062,.01)),0.));
     earths=mix(earths,D,max(ring(d1,.06,.008)*(1.-drift),max(ring(d2,.06,.008)*(1.-drift),ring(d3,.06,.008)*(1.-drift))));
     scene=earths;
@@ -90,7 +106,9 @@ vec3 apparition(vec3 ink,vec2 uv){
     float devil=max(step(d1,0.)*step(q.y,.34),step(d2,0.)*step(r.y,.26))*step(-.01,p.y-ground);
     float band=fract((p.y*16.+p.x*9.)-t*2.);
     vec3 rainbow=band<.25?A:band<.5?B:band<.75?C:D;
-    scene=mix(ink,rainbow,devil*.85);
+    float vortex=.5+.5*sin(q.y*95.-t*4.+sin(q.x*65.));
+    scene=mix(ink,mix(rainbow,D,vortex*.55),devil*.78);
+    scene+=B*exp(-35.*abs(min(d1,d2)))*smoothstep(0.,.08,q.y);
     // The moons: Phobos fast and low, Deimos slow and high, each with a trail.
     float ap=t*1.6, ad=t*.62;
     vec2 phobos=vec2(.38*cos(ap),.05+.12*sin(ap)), deimos=vec2(.33*cos(ad+1.),.17+.07*sin(ad+1.));
@@ -113,7 +131,8 @@ vec3 apparition(vec3 ink,vec2 uv){
     loops=mix(ink,mix(A,D,flow),glow);
     // The bright limb they rise from.
     loops=mix(loops,D,(1.-smoothstep(.0,.006,abs(p.y-base)))*.8);
-    scene=loops;
+    float field=min(abs(length(q1)-.12-.03*rise),abs(length(q2)-.17-.04*rise));
+    scene=loops+above*(A*.48+D*flow)*exp(-42.*field)+D*.45*exp(-25.*abs(p.y-base));
   }else if(mode==5){
     // Venus: sulphuric acid rain falls in curtains and evaporates before it lands.
     float curtain=smoothstep(.1,.5,sin(p.x*5.+t*.25)+.35*sin(p.x*13.-t*.4));
@@ -123,34 +142,33 @@ vec3 apparition(vec3 ink,vec2 uv){
     float lands=-.08+.05*sin(p.x*3.+t*.5); // the drops are gone by here
     float fade=smoothstep(lands,lands+.16,p.y);
     scene=mix(ink,mix(C,D,seed),drop*curtain*fade*.85);
-    scene=mix(scene,B,curtain*.18*fade);
+    float vapour=exp(-18.*abs(p.y-lands-.04*sin(p.x*23.-t)));
+    scene+=curtain*(B*.3*fade+A*vapour*(.4+.2*sin(p.x*46.+t)));
   }else if(mode==6){
     // Vesta: rock fragments orbit a slowly rotating crater ring.
     vec2 q=turn(t*.16)*p;
     vec2 e=q*vec2(1.,2.6);
+    e*=1.+.046*sin(atan(e.y,e.x)*9.+t);
     float crater=ring(e,.2,.014);
     float rim=ring(e,.2,.03)*step(0.,q.y);
     scene=mix(ink,C,rim*.5);
-    scene=mix(scene,D,crater);
+    scene=mix(scene,A,crater)+C*exp(-29.*abs(length(e)-.2))*.6;
     float a=atan(e.y,e.x), r=length(e);
     float speed=.6;
     float slot=(a+t*speed)/(6.2832/14.);
     float id=floor(slot), f=fract(slot)-.5;
     float rad=.27+.05*hash1(vec2(id,1.));
     float chip=step(abs(f),.11+.05*hash1(vec2(id,2.)))*step(abs(r-rad),.016);
-    scene=mix(scene,mix(A,B,hash1(vec2(id,4.))),chip);
+    scene=mix(scene,mix(A,B,smoothstep(-.09,.09,f)),chip);
   }else if(mode==7){
     // Io: Jupiter's Great Red Spot opens and closes like an eye; umbrella plumes rise.
     vec2 j=p-vec2(.14,.2);
     float body=disc(j*vec2(1.,1.08),.32);
-    float belts=step(.5,fract(j.y*9.+.15*sin(j.x*6.+t*.2)));
-    vec3 jupiter=mix(C,D,belts*.6);
+    vec3 jupiter=globe(ink,j*vec2(1.,1.08)/.32,C,A,D,t*.4);
     vec2 s=(j-vec2(-.07,-.12))*vec2(1.,1.8);
-    float lid=.18+.82*abs(sin(t*.45));
-    float eye=1.-smoothstep(.9,1.,abs(s.y)/(.06*lid)+pow(abs(s.x)/.12,2.));
-    float iris=1.-smoothstep(.02,.03,length(s*vec2(1.,lid*.6+.4)));
-    jupiter=mix(jupiter,mix(B,A,iris),eye);
-    scene=mix(ink,jupiter,body*.9);
+    float storm=length(s);
+    float eddy=.5+.5*sin(120.*storm+atan(s.y,s.x)*2.-t*1.7);
+    scene=mix(jupiter,mix(B,A,eddy*.64),body*(1.-smoothstep(.022,.105,storm)));
     // Umbrella plumes: a stem and a canopy that rains back down.
     float x=p.x+.22, h=.1+.04*breath;
     float stem=step(abs(x),.006)*step(-.14,p.y)*step(p.y,-.14+h);
@@ -169,41 +187,34 @@ vec3 apparition(vec3 ink,vec2 uv){
     float planet=disc(s,.07);
     vec2 e=turn(-.35)*s*vec2(1.,3.4);
     float rings=ring(e,.16,.03)*(1.-planet*step(0.,(turn(-.35)*s).y));
-    vec3 saturn=mix(ink,C,planet*ghost);
+    vec3 saturn=mix(ink,globe(ink,s/.07,C,A,D,t*.26),ghost);
     saturn=mix(saturn,D,rings*ghost*(.6+.4*step(.5,fract(length(e)*40.))));
     scene=mix(saturn,mix(saturn,B,.35),mirrored);
     scene=mix(scene,D,(1.-smoothstep(.0,.004,abs(p.y-lake)))*.6);
   }else if(mode==9){
-    // Iapetus: Saturn's rings as op-art bands, and a turning two-tone yin-yang.
-    vec2 e=turn(-.28)*(p-vec2(0.,.12))*vec2(1.,4.);
-    float r=length(e);
-    float annulus=step(.18,r)*step(r,.4);
-    float bands=step(.5,fract(r*26.-t*.6));
-    scene=mix(ink,mix(A,B,bands),annulus*.9);
-    // The moon itself: half dark, half bright, turning.
-    vec2 y=turn(t*.5)*(p-vec2(0.,.12))/.1;
-    float inside=step(length(y),1.);
-    float side=step(0.,y.x);
-    side=length(y-vec2(0.,.5))<.5?1.:length(y+vec2(0.,.5))<.5?0.:side;
-    if(length(y-vec2(0.,.5))<.15) side=0.;
-    if(length(y+vec2(0.,.5))<.15) side=1.;
-    scene=mix(scene,mix(A,B,side),inside);
-    scene=mix(scene,C,ring(y,1.,.06));
+    // The dark hemisphere rolls into sunlight behind a luminous equatorial ridge.
+    vec2 y=turn(.24*sin(t*.45))*(p-vec2(-.035,.06));
+    float r=length(y*vec2(1.,3.8));
+    float bands=.5+.5*cos(218.*r-t*1.6);
+    scene+=mix(C,D,bands)*exp(-19.*abs(r-.28))*(.25+.42*bands);
+    float divide=smoothstep(-.015,.015,y.x+.038*sin(t*.45)+.009*sin(83.*y.y));
+    scene=globe(scene,y/.128,B,mix(A,B,divide),mix(A,C,divide),t*.32);
+    scene+=A*exp(-180.*abs(y.y+.004*sin(56.*y.x)))*disc(y,.129);
   }else if(mode==10){
     // Miranda: Uranus rolls on its side; terrain tiles flip like cards.
-    vec2 u=p-vec2(.15,.18);
+    vec2 u=p-vec2(-.04,.11);
     float planet=disc(u,.1);
     vec2 v=turn(1.71+.2*sin(t*.3))*u; // 98° axial tilt, gently rolling
-    float bands=step(.5,fract(v.y*14.+t*.2));
+
     float rings=ring(v*vec2(3.4,1.),.15,.02)*(1.-planet);
-    scene=mix(ink,mix(B,C,bands*.5),planet);
+    scene=globe(ink,v/.1,D,B,C,t*.22);
     scene=mix(scene,D,rings);
     // Tiles near the horizon, each turning over on its own beat.
     vec2 g=(p-vec2(0.,-.12))*vec2(9.,9.);
     vec2 id=floor(g), f=fract(g)-.5;
     float spin=cos(t*1.8+hash1(id)*6.2832);
     float tile=step(abs(f.x),.42*abs(spin))*step(abs(f.y),.42)*step(p.y,-.02)*step(-.2,p.y);
-    scene=mix(scene,spin>0.?A:D,tile*.9);
+    scene=mix(scene,mix(spin>0.?A:D,B,.5+.4*sin(f.y*18.+f.x*7.+t)),tile*.9)+C*tile*.14;
   }else if(mode==11){
     // Triton: nitrogen geysers rise eight kilometres, then the wind blows them sideways;
     // Neptune's storm turns overhead.
@@ -212,16 +223,17 @@ vec3 apparition(vec3 ink,vec2 uv){
     vec2 spot=turn(t*.6)*(n-vec2(.04,-.03));
     float swirl=sin(atan(spot.y,spot.x)*2.+length(spot)*60.);
     float storm=(1.-smoothstep(.02,.035,length(spot*vec2(1.,1.6))))*step(0.,swirl);
-    scene=mix(ink,mix(B,C,step(.5,fract(n.y*8.))*.4),neptune);
+    scene=globe(ink,n/.13,C,B,D,t*.4);
     scene=mix(scene,A,storm*neptune);
     float top=.02+.02*sin(t*.7);
-    vec2 g1=p-vec2(.12,-.15), g2=p-vec2(.3,-.15);
+    vec2 g1=p-vec2(-.12,-.15), g2=p-vec2(.02,-.15);
     float column=max(step(abs(g1.x),.005)*step(g1.y,top+.15)*step(0.,g1.y),
                      step(abs(g2.x),.004)*step(g2.y,top+.1)*step(0.,g2.y));
     float plume1=(1.-smoothstep(.0,.012,abs(g1.y-top-.15)))*step(0.,g1.x)*(1.-smoothstep(.1,.32,g1.x));
     float plume2=(1.-smoothstep(.0,.01,abs(g2.y-top-.1)))*step(0.,g2.x)*(1.-smoothstep(.06,.24,g2.x));
     float puff=.6+.4*sin(p.x*40.-t*3.);
     scene=mix(scene,D,max(column,max(plume1,plume2)*puff));
+    scene+=B*puff*exp(-48.*abs(g1.y-top-.15))*smoothstep(-.02,.04,g1.x);
   }
   // Visions live in the sky and far background only, never over the wall.
   return mix(ink,scene,sky*vision*farMix);
