@@ -97,3 +97,13 @@ test('keys: one action per key, four limbs, no clash', () => {
   assert.deepEqual(['KeyQ', 'KeyE', 'KeyA', 'KeyD'].map(k => keyAction(k).limb), [0, 1, 2, 3]);
   assert.equal(keyAction('KeyZ'), undefined);
 });
+
+test('deliberate side swipes, downward recovery and a bounded leap charge',async()=>{
+  const {charge}=await import('../src/worlds/Traverse.ts');
+  assert.equal(classify(180,70,-12),'right');
+  assert.equal(classify(180,-70,12),'left');
+  assert.equal(classify(180,8,60),'down');
+  assert.equal(classify(600,12,-62),'swipe');
+  assert.equal(classify(100,40,30),'ignore');
+  assert.deepEqual([449,450,750,1100,1101].map(charge),[false,true,true,true,false]);
+});

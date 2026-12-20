@@ -1,3 +1,4 @@
+import {traverseWidth} from './Traverse';
 import { cliffWindow } from './Mountain';
 import * as THREE from 'three';
 import type { StoneKind, World, Zone } from './World';
@@ -18,6 +19,7 @@ export interface Route {
   rows: Stone[][];
   /** The route's line across the face, x of each row. */
   spine: number[];
+  ridgeCount?: number;
   /** Index of the summit row. */
   last: number;
   /** y of row 0 and of the summit row. */
@@ -105,19 +107,34 @@ export function placeRoute(world: World, mountain: THREE.Mesh, summit: THREE.Vec
     if (random() < .42) add(r, kind(), x + (random() < .5 ? -1 : 1)*(.95 + .25*random()), y + (random()-.5)*.1);
     if (random() < .18) add(r, kind(), x + (random()-.5)*.2, y + (random()-.5)*.1);
   }
-  return {stones, rows, spine, last, base, top};
+  const ridgeCount=stones.length;
+  // Append after generation to preserve the original stone IDs and random sequence.
+  if(world.id==='earth'){
+    for(let r=0;r<last;r++){
+      const w=traverseWidth(r,last,ledgeEvery);
+      if(!w) continue;
+      const x=spine[r]+4*w, y=rows[r][0].pos.y;
+      add(r,'jug',x-.38,y);
+      add(r,r%4===0?'ice':'jug',x+.38,y+.045);
+    }
+  }
+  return {stones, rows, spine, last, base, top, ridgeCount};
 }
 
 /**
  * A safe relaxed stance with the feet on `row`: [LH, RH, LF, RF] stone indices.
  * Used to start, to resume and to land after a fall. Avoids crumbling stones.
  */
-export function stance(route: Route, row: number, offset=0): number[] {
+export function stance(route: Route, row: number, offset=0, traverse=0): number[] {
   const handRow = Math.min(row + HANDS_ABOVE, route.last - 1);
   const pair = (r: number) => {
+    if(traverse && traverseWidth(r,route.last,traverse)>0){
+      return route.rows[r].slice(-2).map(s=>s.index);
+    }
     const x = route.spine[r]+offset;
-    const good = route.rows[r].filter(s => s.kind !== 'brittle');
-    const list = good.length ? good : route.rows[r];
+    const ridge = route.rows[r].filter(s => s.index < (route.ridgeCount ?? Infinity));
+    const good = ridge.filter(s => s.kind !== 'brittle');
+    const list = good.length ? good : ridge;
     const near = (to: number) => list.reduce((a, b) => Math.abs(b.pos.x - to) < Math.abs(a.pos.x - to) ? b : a);
     return [near(x - .4).index, near(x + .4).index];
   };
