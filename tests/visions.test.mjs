@@ -27,3 +27,13 @@ test('all twelve apparitions use procedural geometry without extra reads or loop
   const modes=Array.from(shader.matchAll(/mode==(\d+)/g),m=>Number(m[1]));
   assert.deepEqual(modes.sort((a,b)=>a-b),Array.from({length:12},(_,i)=>i+1));
 });
+
+test('no silhouettes: no wanderer() and no human or climber-shaped figure in any vision',()=>{
+  const shader=readFileSync(new URL('../src/fx/visions.glsl',import.meta.url),'utf8');
+  const frag=readFileSync(new URL('../src/fx/trip.frag',import.meta.url),'utf8');
+  for(const text of [shader,frag]){
+    assert.doesNotMatch(text,/wanderer/);
+    const source=text.replace(/\/\/.*$/gm,''); // code only, not comments
+    assert.doesNotMatch(source,/\b(?:silhouette|helmet|climber|party|doubles)\b/i);
+  }
+});
