@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { ORANGE } from '../ui/brand';
 
-/** Capture the actual articulated rig, reusing two sets of instance transforms. */
+/**
+ * Capture the actual articulated rig, reusing two sets of instance transforms:
+ * a box per visible mesh, or per traced bone of a skinned body.
+ */
 export class Echoes {
   readonly object=new THREE.Group();
   private readonly geometry=new THREE.BoxGeometry();
@@ -46,19 +49,30 @@ export class Echoes {
     shadow.scale.x=1+.32*stress*Math.sin(time*2);
     rig.updateMatrixWorld(true);
     let n=0;
-    rig.traverse(node=>{
-      if(!(node instanceof THREE.Mesh) || n>=64) return;
+    const stamp=()=>{
+      if(leaping) trail.setMatrixAt(n,this.matrix);
+      if(companion){
+        this.matrix.elements[13]+=.13*Math.sin(time*3+this.matrix.elements[13]*4);
+        shadow.setMatrixAt(n,this.matrix);
+      }
+      n++;
+    };
+    rig.traverseVisible(node=>{
+      if(n>=64) return;
+      // A skinned body: one box along each traced bone, to its first child bone.
+      if(node instanceof THREE.Bone && node.userData.echo){
+        const length=(node.userData.tip as THREE.Bone).position.length(), width=length*node.userData.echo;
+        this.matrix.makeTranslation(0,length/2,0).scale(this.size.set(width,length,width)).premultiply(node.matrixWorld);
+        stamp();
+        return;
+      }
+      if(!(node instanceof THREE.Mesh) || node instanceof THREE.SkinnedMesh) return;
       const geo=node.geometry;
       if(!geo.boundingBox) geo.computeBoundingBox();
       geo.boundingBox.getSize(this.size);
       geo.boundingBox.getCenter(this.offset);
       this.matrix.makeTranslation(this.offset).scale(this.size).premultiply(node.matrixWorld);
-      if(leaping) trail.setMatrixAt(n,this.matrix);
-      if(companion){
-        this.matrix.elements[13]+=.13*Math.sin(time*3+this.offset.y*4);
-        shadow.setMatrixAt(n,this.matrix);
-      }
-      n++;
+      stamp();
     });
     if(leaping){trail.count=n;trail.instanceMatrix.needsUpdate=true;}
     if(companion){shadow.count=n;shadow.instanceMatrix.needsUpdate=true;}
