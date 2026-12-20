@@ -39,3 +39,16 @@ test('warnings take priority over resting, with normal gain on release',()=>{
   assert.ok(musicLevel(false,true)<musicLevel(false,false));
   assert.equal(musicLevel(false,false),1);
 });
+
+test('each score answers the recurring call with a distinct phrase and leaves room for the world motif',async()=>{
+  const {refrain}=await import('../src/audio/WorldMusic.ts');
+  const answers=new Set();
+  for(const id of Object.keys(trips)){
+    const line=Array.from({length:128},(_,i)=>refrain(id,i));
+    assert.deepEqual(line.slice(0,64),line.slice(64));
+    assert.ok(line.slice(32,64).every(n=>n===undefined));
+    assert.equal(line[0]-voices[id].shift,62);
+    answers.add(line.slice(16,32).map(n=>n?n-voices[id].shift:0).join(','));
+  }
+  assert.equal(answers.size,12);
+});

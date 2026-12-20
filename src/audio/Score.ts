@@ -1,6 +1,6 @@
 import { BREATH_SEC } from '../suit/Breath';
 
-import { voices, phrase, musicLevel } from './WorldMusic';
+import { voices, phrase, musicLevel, refrain } from './WorldMusic';
 import type { Hazard } from '../hazards/Encounter';
 
 type Cue = 'miss'|'grab'|'perfect'|'jump'|'rest'|'break'|'fall'|'catch'|'wind'|'summit'|'launch'|'arrive'|'tick'|'flare';
@@ -24,6 +24,8 @@ const TIERS=[0,2,5,9,14];
  */
 export class Score {
   private world=0;
+  private destinationId='earth';
+  private barStart=0;
   private voice=voices.earth;
   private altitude=0;
   private level=1;
@@ -35,6 +37,8 @@ export class Score {
 
   destination(id:string,index:number){
     this.world=index;
+    this.destinationId=voices[id]?id:'earth';
+    this.barStart=this.beat;
     this.voice=voices[id] ?? voices.earth;
     this.mix(0,false,false);
     this.reset();
@@ -166,6 +170,15 @@ export class Score {
     this.tone(answer,reply,v.decay*.74,note.echo,'sine',answer/v.glide,this.right??this.layers[0]);
   }
 
+  /** A short answer to the player's gold streak, in the current key. */
+  flourish(){
+    if(!this.ctx || this.muted) return;
+    const chord=this.chord((this.beat+127)%128);
+    const t=this.ctx.currentTime;
+    for(const [i,n] of [chord[2],chord[3],chord[4]].entries())
+      this.tone(pitch(n+12),t+i*STEP/2,.62,.043,'sine',pitch(n+12),this.layers[0]);
+  }
+
   private schedule(){
     if(!this.ctx || this.ctx.state!=='running' || this.muted || this.paused || document.hidden) return;
     const now=this.ctx.currentTime;
@@ -176,7 +189,15 @@ export class Score {
       // Each destination changes the key and the order of the harmonic progression.
       const shift=this.voice.shift;
       const chord=this.chord(k);
-      if(!flight) this.motif(t,tick,chord);
+      const step=(this.beat-this.barStart+128)%128;
+      const hook=flight?undefined:refrain(this.destinationId,step);
+      if(hook){
+        const hz=pitch(hook);
+        // A rounded fundamental, a brief glass attack and a dotted echo.
+        this.tone(hz,t,.76,.072,'triangle',hz,this.layers[0]);
+        this.tone(hz*2,t,.16,.018,'sine',hz*2,this.left??this.layers[0]);
+        this.tone(hz,t+STEP*3,.54,.019,'sine',hz,this.right??this.layers[0]);
+      }else if(!flight && step%64>=32) this.motif(t,tick,chord);
       if(!flight && tick%8===0){
         if(this.flow) this.tone(pitch(chord[2]+12),t,1.25,.047,"sine",pitch(chord[2]+12),this.layers[0]);
         const s=this.strain;
@@ -205,14 +226,14 @@ export class Score {
         if(lunar && tick%4===0) this.tone(70,t,.22,.05,'sine',52,drums);
       }
       // 3: melody.
-      if(tier>=3 && k%2===0 && melody[k/2]){
+      if(tier>=3 && (flight || step%64>=32) && k%2===0 && melody[k/2]){
         const hz=pitch(melody[k/2]+shift);
         this.tone(hz,t,.58,lunar?.042:.023,lunar?'sine':'square',hz,lead);
         this.tone(hz,t+.31,.65,.015,'triangle',hz,lead);
       }
       // 4: the melody an octave up and quick hats (high shimmer on the Moon).
       if(tier>=4){
-        if(!lunar && k%2===0 && melody[k/2]) this.tone(pitch(melody[k/2]+shift+12),t,.3,.011,'square',pitch(melody[k/2]+shift+12),top);
+        if(!lunar && (flight || step%64>=32) && k%2===0 && melody[k/2]) this.tone(pitch(melody[k/2]+shift+12),t,.3,.011,'square',pitch(melody[k/2]+shift+12),top);
         if(!lunar && tick%2===1) this.hiss(t,.04,.014,7600,top);
         if(lunar && tick%2===1){
           const hz=pitch(chord[1+(tick>>1)%4]+24);
@@ -304,7 +325,7 @@ export class Score {
         break;
       }
       case 'jump':this.tone(155,t,.32,.077,'triangle',655);this.hiss(t,.32,.1,1450);break;
-      case 'rest':chime([62,69,74]);break;
+      case 'rest':chime([62,69,74].map(n=>n+this.voice.shift));break;
       case 'break':this.hiss(t,.17,.28,2900);this.hiss(t+.1,.22,.23,800);break;
       case 'fall':this.tone(390,t,.62,.055,'square',76);this.hiss(t,.7,.12,470);break;
       case 'catch':chime([62,74,81],.06);break;
