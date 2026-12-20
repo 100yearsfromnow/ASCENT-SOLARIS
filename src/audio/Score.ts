@@ -1,6 +1,7 @@
 import { BREATH_SEC } from '../suit/Breath';
 
 import { voices, phrase, musicLevel, refrain } from './WorldMusic';
+import { Soundtrack } from './Soundtrack';
 import type { Hazard } from '../hazards/Encounter';
 
 type Cue = 'miss'|'grab'|'perfect'|'jump'|'rest'|'break'|'fall'|'catch'|'wind'|'summit'|'launch'|'arrive'|'tick'|'flare';
@@ -19,8 +20,8 @@ const STEP=BREATH_SEC/8;
 const TIERS=[0,2,5,9,14];
 
 /**
- * Original pulse and triangle score. Schedule against the audio clock, independently of frame rate.
- * It builds with your rhythm: perfect moves in a row bring in layers, misses and falls take them away.
+ * Stream the original soundtrack while keeping the breath clock and effects independent
+ * of its tempo. The adaptive synthesised score is still available as a fallback.
  */
 export class Score {
   private world=0;
@@ -34,6 +35,8 @@ export class Score {
   private resting=false;
   private gripNote=0;
   private music?:GainNode;
+  private soundtrack?:Soundtrack;
+  private readonly soundButton:HTMLButtonElement;
   private alerts?:GainNode;
   private left?:StereoPannerNode;
   private right?:StereoPannerNode;
@@ -64,8 +67,7 @@ export class Score {
   private paused=false;
   pause(on:boolean){
     this.paused=on;
-    if(on) void this.ctx?.suspend();
-    else if(!this.muted) void this.ctx?.resume().catch(()=>{});
+    this.syncPlayback();
   }
   strain=0;
   private filter?:BiquadFilterNode;
@@ -83,29 +85,61 @@ export class Score {
   mode:'earth'|'moon'|'flight'='earth';
 
   constructor(container:HTMLElement){
-    const button=document.createElement('button');
+    const button=this.soundButton=document.createElement('button');
     button.className='sound';
+    button.type='button';
     try { this.muted=localStorage.getItem('solaris:mute')==='1'; } catch { /* session only */ }
-    const sync=()=>{
-      button.setAttribute('aria-label',this.muted?'Turn sound on':'Mute sound');
-      button.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M2 9h4l6-5v16l-6-5H2z"/><path stroke="currentColor" stroke-width="2" fill="none" d="'+(this.muted?'M15 9l6 6m0-6l-6 6':'M15 8q4 4 0 8m3-11q7 7 0 14')+'"/></svg>';
-    };
     button.onclick=()=>{
+      // If autoplay was refused, the first speaker tap is an unlock, not a mute.
+      if(!this.muted && !this.paused && this.ctx?.state!=='running'){
+        this.unlock();
+        return;
+      }
       this.muted=!this.muted;
       try { localStorage.setItem('solaris:mute',this.muted?'1':'0'); } catch { /* session only */ }
-      sync();
-      if(this.muted) void this.ctx?.suspend();
+      this.syncButton();
+      if(this.muted) this.syncPlayback();
       else this.unlock();
     };
-    sync();container.appendChild(button);
-    document.addEventListener('visibilitychange',()=>{
-      if(document.hidden) void this.ctx?.suspend();
-      else if(!this.paused && !this.muted && this.ctx) void this.ctx.resume().catch(()=>{});
-    });
+    this.syncButton();
+    container.appendChild(button);
+    document.addEventListener('visibilitychange',()=>this.syncPlayback());
+    // Include the first menu/comfort-dialog tap, keyboard navigation and direct
+    // links into a climb. Exclude the speaker itself so the click owns its toggle.
+    const activate=(event:Event)=>{
+      if(!this.muted && !this.paused && !button.contains(event.target as Node)) this.unlock();
+    };
+    document.addEventListener('pointerup',activate,true);
+    document.addEventListener('click',activate,true);
+    document.addEventListener('keydown',activate,true);
+    // Browsers that allow audible autoplay can start over the title screen.
+    this.unlock();
+  }
+
+  private syncButton(){
+    const button=this.soundButton;
+    const label=this.muted?'Turn sound on':!this.paused && this.ctx?.state!=='running'?'Start sound':'Mute sound';
+    if(button.getAttribute('aria-label')===label) return;
+    button.setAttribute('aria-label',label);
+    button.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M2 9h4l6-5v16l-6-5H2z"/><path stroke="currentColor" stroke-width="2" fill="none" d="'+(this.muted?'M15 9l6 6m0-6l-6 6':'M15 8q4 4 0 8m3-11q7 7 0 14')+'"/></svg>';
+  }
+
+  private syncPlayback(){
+    const c=this.ctx;
+    if(!c) return;
+    if(this.paused || this.muted || document.hidden){
+      this.soundtrack?.pause();
+      void c.suspend().catch(()=>{});
+    }else{
+      // Request both in the same gesture, without awaiting resume() first.
+      if(c.state!=='running') void c.resume().catch(()=>{});
+      this.soundtrack?.play();
+    }
+    this.syncButton();
   }
 
   unlock(){
-    if(this.paused || this.muted || !window.AudioContext) return;
+    if(this.paused || this.muted || document.hidden || !window.AudioContext) return;
     if(!this.ctx){
       try { this.ctx=new AudioContext(); } catch { return; }
       const c=this.ctx;
@@ -122,10 +156,17 @@ export class Score {
       this.music=c.createGain();
       this.music.gain.value=this.level;
       this.music.connect(this.output);
+      const synth=c.createGain();
+      synth.connect(this.music);
+      try {
+        const url=(import.meta.env?.BASE_URL ?? '/')+'audio/ascent_polaris_soundtrack.mp3';
+        this.soundtrack=new Soundtrack(c,this.music,synth,url);
+      } catch { /* Keep the synthesised score on unsupported browsers. */ }
+      c.addEventListener('statechange',()=>this.syncButton());
       for(let i=0;i<TIERS.length;i++){
         const layer=c.createGain();
         layer.gain.value=i<=this.tier?1:0;
-        layer.connect(this.music);
+        layer.connect(synth);
         this.layers.push(layer);
       }
       if(typeof c.createStereoPanner==='function'){
@@ -141,7 +182,7 @@ export class Score {
       for(let i=0;i<data.length;i++) data[i]=2*Math.random()-1;
       window.setInterval(()=>this.schedule(),60);
     }
-    if(this.ctx.state!=='running') void this.ctx.resume().catch(()=>{});
+    this.syncPlayback();
   }
 
   private tone(hz:number,t:number,d:number,vol:number,type:OscillatorType='triangle',end=hz,to:AudioNode=this.output!){
@@ -179,7 +220,7 @@ export class Score {
 
   /** A short answer to the player's gold streak, in the current key. */
   flourish(){
-    if(!this.ctx || this.muted) return;
+    if(!this.ctx || this.muted || this.soundtrack?.playing) return;
     const chord=this.chord((this.beat+127)%128);
     const t=this.ctx.currentTime;
     for(const [i,n] of [chord[2],chord[3],chord[4]].entries())
@@ -193,6 +234,7 @@ export class Score {
     while(this.next<now+.18){
       const k=this.beat%128, tick=k%16, t=this.next;
       const flight=this.mode==='flight', lunar=this.mode==='moon';
+      const recorded=this.soundtrack?.playing ?? false;
       // Each destination changes the key and the order of the harmonic progression.
       const shift=this.voice.shift;
       const chord=this.chord(k);
@@ -200,15 +242,15 @@ export class Score {
       const hook=flight?undefined:refrain(this.destinationId,step);
       if(this.resting || this.silent){
         if(this.resting && tick===0) this.hiss(t,1.3,.03,540);
-      }else if(hook){
+      }else if(!recorded && hook){
         const hz=pitch(hook);
         // A rounded fundamental, a brief glass attack and a dotted echo.
         this.tone(hz,t,.76,.072,'triangle',hz,this.layers[0]);
         this.tone(hz*2,t,.16,.018,'sine',hz*2,this.left??this.layers[0]);
         this.tone(hz,t+STEP*3,.54,.019,'sine',hz,this.right??this.layers[0]);
-      }else if(!flight && step%64>=32) this.motif(t,tick,chord);
+      }else if(!recorded && !flight && step%64>=32) this.motif(t,tick,chord);
       if(!flight && tick%8===0){
-        if(this.flow) this.tone(pitch(chord[2]+12),t,1.25,.047,"sine",pitch(chord[2]+12),this.layers[0]);
+        if(!recorded && this.flow) this.tone(pitch(chord[2]+12),t,1.25,.047,"sine",pitch(chord[2]+12),this.layers[0]);
         const s=this.strain;
         this.filter?.frequency.setTargetAtTime(15000-13900*s,t,.24);
         this.tone(88,t,.15,.085+s*.065,'sine',39);
@@ -217,36 +259,38 @@ export class Score {
         if(s>.48) this.hiss(t+.9,.38,(s-.48)*.075,1250);
         if(lunar) this.tone(45,t,.64,.026,'triangle',32);
       }
-      const tier=flight?3:this.resting || this.silent?0:this.tier;
-      const [base,arp,drums,lead,top]=this.layers;
-      // Base: bass and a soft chord pad, always.
-      if(tick%8===0) this.tone(pitch(chord[0]-12),t,1.55,.135,'triangle',pitch(chord[0]-12),base);
-      if(tick===0) for(const n of chord.slice(1,4)) this.tone(pitch(n),t,2.8,.033,'sine',pitch(n),base);
-      // 1: arpeggio.
-      if(tier>=1 && (flight || tick%2===0)){
-        const n=chord[[1,2,3,4,3,2,4,2][Math.floor(tick/(flight?1:2))%8]];
-        const hz=pitch(n+(lunar?12:0));
-        this.tone(hz,t,.28,.023,flight?'square':'triangle',hz,arp);
-      }
-      // 2: drums (a soft low pulse on the airless Moon).
-      if(tier>=2){
-        if(!lunar && tick%4===0) this.tone(125,t,.18,.09,'sine',46,drums);
-        if(!lunar && tick%4===2) this.hiss(t,.07,.026,5200,drums);
-        if(lunar && tick%4===0) this.tone(70,t,.22,.05,'sine',52,drums);
-      }
-      // 3: melody.
-      if(tier>=3 && (flight || step%64>=32) && k%2===0 && melody[k/2]){
-        const hz=pitch(melody[k/2]+shift);
-        this.tone(hz,t,.58,lunar?.042:.023,lunar?'sine':'square',hz,lead);
-        this.tone(hz,t+.31,.65,.015,'triangle',hz,lead);
-      }
-      // 4: the melody an octave up and quick hats (high shimmer on the Moon).
-      if(tier>=4){
-        if(!lunar && (flight || step%64>=32) && k%2===0 && melody[k/2]) this.tone(pitch(melody[k/2]+shift+12),t,.3,.011,'square',pitch(melody[k/2]+shift+12),top);
-        if(!lunar && tick%2===1) this.hiss(t,.04,.014,7600,top);
-        if(lunar && tick%2===1){
-          const hz=pitch(chord[1+(tick>>1)%4]+24);
-          this.tone(hz,t,.4,.012,'sine',hz,top);
+      if(!recorded){
+        const tier=flight?3:this.resting || this.silent?0:this.tier;
+        const [base,arp,drums,lead,top]=this.layers;
+        // Base: bass and a soft chord pad, always.
+        if(tick%8===0) this.tone(pitch(chord[0]-12),t,1.55,.135,'triangle',pitch(chord[0]-12),base);
+        if(tick===0) for(const n of chord.slice(1,4)) this.tone(pitch(n),t,2.8,.033,'sine',pitch(n),base);
+        // 1: arpeggio.
+        if(tier>=1 && (flight || tick%2===0)){
+          const n=chord[[1,2,3,4,3,2,4,2][Math.floor(tick/(flight?1:2))%8]];
+          const hz=pitch(n+(lunar?12:0));
+          this.tone(hz,t,.28,.023,flight?'square':'triangle',hz,arp);
+        }
+        // 2: drums (a soft low pulse on the airless Moon).
+        if(tier>=2){
+          if(!lunar && tick%4===0) this.tone(125,t,.18,.09,'sine',46,drums);
+          if(!lunar && tick%4===2) this.hiss(t,.07,.026,5200,drums);
+          if(lunar && tick%4===0) this.tone(70,t,.22,.05,'sine',52,drums);
+        }
+        // 3: melody.
+        if(tier>=3 && (flight || step%64>=32) && k%2===0 && melody[k/2]){
+          const hz=pitch(melody[k/2]+shift);
+          this.tone(hz,t,.58,lunar?.042:.023,lunar?'sine':'square',hz,lead);
+          this.tone(hz,t+.31,.65,.015,'triangle',hz,lead);
+        }
+        // 4: the melody an octave up and quick hats (high shimmer on the Moon).
+        if(tier>=4){
+          if(!lunar && (flight || step%64>=32) && k%2===0 && melody[k/2]) this.tone(pitch(melody[k/2]+shift+12),t,.3,.011,'square',pitch(melody[k/2]+shift+12),top);
+          if(!lunar && tick%2===1) this.hiss(t,.04,.014,7600,top);
+          if(lunar && tick%2===1){
+            const hz=pitch(chord[1+(tick>>1)%4]+24);
+            this.tone(hz,t,.4,.012,'sine',hz,top);
+          }
         }
       }
       this.anchorBeat=this.beat;this.anchorTime=t;
@@ -254,7 +298,7 @@ export class Score {
     }
   }
 
-  /** Where the music is in the breath: 0..1, peak at 0.5 on the downbeat. Undefined while silent. */
+  /** Breath clock: 0..1, peak at 0.5 on the suit pulse, independent of the recording. */
   pulse():number|undefined{
     const c=this.ctx;
     if(!c || c.state!=='running' || this.muted || this.mode==='flight') return undefined;
@@ -337,6 +381,7 @@ export class Score {
   }
 
   play(cue:Cue){
+    if(cue==='launch'){ this.silent=this.airborne=false; this.mix(0,false,false); }
     if(cue==='jump') this.airborne=true;
     if(cue==='fall'||cue==='summit') this.airborne=false;
     if(cue==='miss') this.drop(1);

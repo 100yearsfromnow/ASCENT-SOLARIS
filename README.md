@@ -22,7 +22,7 @@ Blue shelves are mandatory stops every 12 rows of stones on Earth and 10 on the 
 
 Everest starts gently. Above 2,000 m, ordinary moves cost more energy. Above 4,000 m, get off red stones within three seconds. Above 6,000 m, pause for wind warnings and gusts. Above 8,000 m, gusts come more often and moves cost more. During a recoverable fall, tap anywhere within 1.25 seconds to catch a lower stone. Exhaustion and missed recoveries send the climber back to the previous ledge.
 
-Reach the flag for one star, finish without falling for two, or finish without falling and time at least 90% of successful moves perfectly for three. Save a PNG postcard at the summit. The first tap starts the original synthesised score and effects. The speaker button remembers the mute setting.
+Reach the flag for one star, finish without falling for two, or finish without falling and time at least 90% of successful moves perfectly for three. Save a PNG postcard at the summit. The original MP3 soundtrack loops from the title screen through the expedition, with volume ducking for hazards and rest ledges. If the browser blocks audible autoplay, the first interaction starts sound (including the speaker itself). The speaker remembers the mute setting; the recording pauses when the game is paused or backgrounded. The synthesised score is a fallback, and the suit's pulse and climbing cues remain independent of the recording.
 
 | Playable peak | Height in game | Rows of stones | Zones |
 | --- | ---: | ---: | ---: |
