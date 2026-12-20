@@ -188,10 +188,10 @@ export class Expedition {
       this.panel.append(a);
     }
   }
-  play(view:'brief'|'atlas'|'climb'|'none',details=''){
+  play(view:'brief'|'atlas'|'climb'|'none',details='',wipe=true){
     const was=this.screen==='play'?this.controls.dataset.view:this.screen;
     // Briefing to climb is a fractal zoom into the plinth mountain.
-    if(was!==view && !(was==='climb' && view==='none')){
+    if(wipe && was!==view && !(was==='climb' && view==='none')){
       const kind=was==='brief' && view==='climb'?'zoom':this.wipe.nextKind();
       if(this.onView){ if(!this.wipe.still) this.onView(kind); }
       else this.wipe.play(kind);

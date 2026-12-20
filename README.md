@@ -37,3 +37,11 @@ Run locally with Node 22.12+ and `npm ci`, then `npm run dev`. Run `npm run buil
 The sky events are stylised. Satellites, meteors and storms appear on Earth. The Moon has a passing orbiter and silent surface impacts. Apparent sizes and event rates are adjusted for the game.
 
 Run the gameplay checks with `node --experimental-strip-types --test tests/ascent.test.mjs` on Node 22.12+.
+
+### World entry previews
+
+Open `?entry=earth` to replay the three-second reveal at the foot of Everest without changing the expedition save. Replace `earth` with `moon`, `mars`, `mercury`, `venus`, `vesta`, `io`, `titan`, `iapetus`, `miranda`, `triton` or `pluto`. Tap to skip. With Reduce Motion enabled the scene fades in.
+
+**Begin Ascent** plays the full reveal. Selecting a planet in the Atlas plays a one-second reveal at the saved position. Tapping below the map still launches the rover trip to the next peak. Gameplay timers wait until the reveal finishes.
+
+The [390×844 browser captures](docs/world-entries) show each world around 70% of its route and the Earth entry in progress.

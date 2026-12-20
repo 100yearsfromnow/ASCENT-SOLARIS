@@ -69,10 +69,10 @@ test('menus: holographic stickers, panels, wobbling words, still under Reduce Mo
   assert.ok(!/button'\)\?\.style|button\.style/.test(sticker),'the button (hit area) is never transformed');
 });
 
-test('the trip shader carries the rewind, exhale and bloom',()=>{
+test('the trip shader keeps rewind, exhale and summit bloom without a second landing effect',()=>{
   const frag=read('fx/trip.frag');
   for(const u of ['rewind','negFlash','exhale','bloom','bloomAt']) assert.ok(frag.includes(u),u);
   const game=read('game/Game.ts');
   assert.ok(game.includes('this.moments.rewind(performance.now()/1000,this.flashGate)'),'the rewind flash goes through the gate');
-  assert.ok(game.includes('this.moments.bloom(false)') && game.includes('this.moments.bloom(true)') && game.includes('this.moments.exhale()'));
+  assert.ok(game.includes('this.moments.bloom(false)') && !game.includes('this.moments.bloom(true)') && game.includes('this.moments.exhale()'));
 });
