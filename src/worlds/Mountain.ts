@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pixelScale } from '../fx/pixelScale';
 import { zoneAt } from './Route';
 import type { World } from './World';
 
@@ -108,6 +109,12 @@ export function posterMaterial(world: World, instanced = false) {
     lightScale: {value: Math.PI / Math.max(.05, lum(sun.color, sun.intensity) + lum(ambient.color, ambient.intensity))},
     cream: {value: new THREE.Color('#FFF0D6')},
     occlusion: {value: 1},
+    pixelScale,
+    // Three bands of height fog, world y; drifting, dithered into the palette.
+    hazeY: {value: new THREE.Vector3(-1e4, -1e4, -1e4)},
+    hazeColor: {value: new THREE.Color(world.sky.horizon)},
+    hazeDensity: {value: world.weather.windKmh > 0 ? .85 : .35},
+    hazeTime: {value: 0},
   };
   const material = new THREE.MeshLambertMaterial({flatShading: true});
   material.onBeforeCompile = shader => {
@@ -129,7 +136,8 @@ export function posterMaterial(world: World, instanced = false) {
         uniform vec3 pal[48];
         uniform vec2 zoneInfo[8];
         uniform vec3 sunDir, cream;
-        uniform float lightScale, occlusion;
+        uniform float lightScale, occlusion, pixelScale, hazeDensity, hazeTime;
+        uniform vec3 hazeY, hazeColor;
         varying vec2 vInfo;
         varying vec3 vWorld;
         float posterHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -143,7 +151,7 @@ export function posterMaterial(world: World, instanced = false) {
         vec3 nW = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
         int zi = int(vInfo.x + .5);
         float L = dot(outgoingLight, vec3(.299, .587, .114)) * lightScale;
-        vec2 px = floor(gl_FragCoord.xy);
+        vec2 px = floor(gl_FragCoord.xy / pixelScale);
         float checker = mod(px.x + px.y, 2.);
         vec2 q = vec2(vWorld.x + .6 * vWorld.z, vWorld.y);
         float grain = posterNoise(q * vec2(2.7, 4.1)) - .5;
@@ -165,6 +173,17 @@ export function posterMaterial(world: World, instanced = false) {
         if (!cover && posterHash(cellC) < .22 && split < .02) posterColor = pal[zi * 6] * .75;
         // A thin cream rim along crests that face the sun.
         if (vInfo.y > .72 && dot(nW, sunDir) > .2 && L > .3) posterColor = cream;
+        // Height fog: three soft drifting layers, dithered so the palette stays flat.
+        float fog = 0.;
+        for (int i = 0; i < 3; i++) {
+          float h = (vWorld.y - hazeY[i]) / (2.2 + float(i));
+          float drift = posterNoise(vec2(vWorld.x * .12 + hazeTime * (.18 + .07 * float(i)), vWorld.z * .1 + float(i) * 7.));
+          fog = max(fog, exp(-h * h) * (.45 + .55 * drift));
+        }
+        fog *= hazeDensity;
+        vec2 cellB = mod(px, 2.);
+        float bayer = (2. * abs(cellB.x - cellB.y) + cellB.y) / 4.; // 2x2 ordered dither
+        if (fog > .22 + .5 * bayer) posterColor = mix(posterColor, hazeColor, .55 + .3 * fog);
         gl_FragColor = vec4(posterColor, diffuseColor.a);`);
   };
   material.customProgramCacheKey = () => 'poster' + (instanced ? 'i' : '');

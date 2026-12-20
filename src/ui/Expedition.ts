@@ -2,7 +2,8 @@ import { paths, notes, journalStats, routes } from '../game/Branches';
 import {read,store,type Difficulty} from '../game/Session';
 import { drawMark } from './brand';
 import { stickers } from './Sticker';
-import { Wipe } from './Wipe';
+import { Wipe, type WipeKind } from './Wipe';
+import { QUALITIES, type QualitySetting } from '../fx/Quality';
 
 type Screen='fork'|'journal'|'home'|'intro'|'settings'|'pause'|'confirm'|'report'|'training'|'play';
 const lines=[
@@ -30,6 +31,13 @@ export class Expedition {
   private send:(action:string)=>void;
   /** Every change of screen peels away in a trip wipe. */
   readonly wipe:Wipe;
+  /**
+   * A change of 3D view (atlas, rover, briefing, climb): both screens are rendered
+   * and blended in one shader by the renderer; this hands it the wipe to use.
+   */
+  onView?:(kind:WipeKind)=>void;
+  /** Internal resolution: Auto (a 2-second benchmark), Low 270, Medium 480 or High. */
+  quality:QualitySetting=(QUALITIES as readonly string[]).includes(read('quality')??'')?read('quality') as QualitySetting:'auto';
   constructor(container:HTMLElement,send:(action:string)=>void){
     this.wipe=new Wipe(container);
     this.send=send;
@@ -153,8 +161,9 @@ export class Expedition {
       (this.assist?'Assistance braces and clears gaps with a tap.':
       this.difficulty==='Extreme'?'Missed leaps can cause falls.':this.difficulty==='Relaxed'?'Leap at any time. Longer catches.':'Wide leap timing. Misses allow a retry.'),
       [['difficulty','Difficulty · '+this.difficulty],['assist','Assistance · '+(this.assist?'On':'Off')],
-        ['pro','Pro: place limbs · '+(this.pro?'On':'Off')],['back','Done']]);
-    store('difficulty',this.difficulty);store('assist',this.assist?'yes':'no');store('pro',this.pro?'yes':'no');
+        ['pro','Pro: place limbs · '+(this.pro?'On':'Off')],
+        ['quality','Resolution · '+{auto:'Auto',low:'Low 270',medium:'Medium 480',high:'High'}[this.quality]],['back','Done']]);
+    store('difficulty',this.difficulty);store('assist',this.assist?'yes':'no');store('pro',this.pro?'yes':'no');store('quality',this.quality);
   }
   get fromPause(){return this.back==='pause';}
   pause(daily:boolean,training:boolean){
@@ -182,7 +191,11 @@ export class Expedition {
   play(view:'brief'|'atlas'|'climb'|'none',details=''){
     const was=this.screen==='play'?this.controls.dataset.view:this.screen;
     // Briefing to climb is a fractal zoom into the plinth mountain.
-    if(was!==view && !(was==='climb' && view==='none')) this.wipe.play(was==='brief' && view==='climb'?'zoom':undefined);
+    if(was!==view && !(was==='climb' && view==='none')){
+      const kind=was==='brief' && view==='climb'?'zoom':this.wipe.nextKind();
+      if(this.onView){ if(!this.wipe.still) this.onView(kind); }
+      else this.wipe.play(kind);
+    }
     this.screen='play';
     this.panel.hidden=true;
     this.panel.replaceChildren(); // its words stop wobbling off screen

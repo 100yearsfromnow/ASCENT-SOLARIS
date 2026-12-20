@@ -135,3 +135,7 @@ body:has(.expedition:not([hidden])) .stage-tick{visibility:hidden}
 .expedition .lines button:nth-child(1) > span{color:#a1ffea}
 .expedition .lines button:nth-child(2) > span{color:#99ddff}
 .expedition .lines button:nth-child(3) > span{color:#ff8cd6}
+
+/* ?fps: frame time and quality, for testing on a phone. */
+.fps {position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:50;pointer-events:none;white-space:pre;
+  font:700 10px/1.3 "DejaVu Sans Mono",monospace;color:#99ffff;background:#0B1023cc;padding:3px 6px;border-radius:4px}

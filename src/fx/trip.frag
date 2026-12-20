@@ -14,6 +14,8 @@ uniform float time, breath, gust, shadowFlip, flash;
 uniform vec2 clearA, clearB;
 // Camera to climber, metres: rock nearer than this plus a margin is the wall.
 uniform float wallDepth;
+// Internal pixels per art pixel: the bubble keeps its art size at every resolution.
+uniform float pixelScale;
 // Moments (src/fx/Moments.ts), 0 when idle: the fall rewind's tape level and its one
 // gated negative frame, the rest exhale's and the bloom's travelling fronts.
 uniform float rewind, negFlash, exhale, bloom;
@@ -45,7 +47,7 @@ void main(){
   farMix=smoothstep(wallDepth+10.,wallDepth+42.,viewZ);
   // A clarity bubble about 24 internal pixels round the climber and the next hold.
   vec2 px=vUv*viewport;
-  float bubble=max(1.-smoothstep(14.,24.,length(px-clearA*viewport)),1.-smoothstep(14.,24.,length(px-clearB*viewport)));
+  float bubble=max(1.-smoothstep(14.,24.,length(px-clearA*viewport)/pixelScale),1.-smoothstep(14.,24.,length(px-clearB*viewport)/pixelScale));
   float strength=1.-.65*bubble;
   // The wall only ripples, on the beat, by at most about one internal pixel.
   vec2 p=vUv;
@@ -101,7 +103,7 @@ void main(){
     float relief=smoothstep(.08,.84,l);
     if(mode==3){
       // Mars: blue sunset refracted into rings by red dust.
-      float dust=fract(sin(dot(floor(gl_FragCoord.xy)+floor(t*14.),vec2(12.9,78.2)))*4375.);
+      float dust=fract(sin(dot(floor(gl_FragCoord.xy/pixelScale)+floor(t*14.),vec2(12.9,78.2)))*4375.);
       float storm=min(1.,smoothstep(.1,.96,sin(11.*p.y+2.*t+3.*p.x))+.8*k); // the dust front surges
       float rings=smoothstep(.1,.85,sin(132.*r-5.*t+3.*storm*dust));
       float ghost=shifted(p+.021*vec2(cos(t*3.),sin(t*3.)));
@@ -176,7 +178,7 @@ void main(){
       ink+=D*(1.-smoothstep(.054,.06,moon))*(.16+.84*smoothstep(.043,.054,moon));
     }
   } else {
-    vec2 f=gl_FragCoord.xy;
+    vec2 f=gl_FragCoord.xy/pixelScale;
     float d=(4.*bayer(f)+bayer(f*.5)+.5)/16.;
     float k=floor(3.*clamp(l,0.,1.)+d);
     ink=k<1.?palette[0]:k<2.?palette[1]:k<3.?palette[2]:palette[3];

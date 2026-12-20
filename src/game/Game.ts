@@ -1,5 +1,6 @@
 import { Branches, branchStep, routes, paths, notes, journalStats, type Path } from './Branches';
-import { Chalk } from '../fx/Chalk';
+import { Particles } from '../fx/Particles';
+import { Bench, PARTICLES, type Quality } from '../fx/Quality';
 import { Expedition } from '../ui/Expedition';
 import { Launch } from '../fx/Launch';
 import { Session,settings,read,store,clock } from './Session';
@@ -38,7 +39,7 @@ import { Flashes } from '../fx/Flashes';
 import { FlashGate, Inversion, TripCurve } from '../fx/Trip';
 import { Moments } from '../fx/Moments';
 import { km as journeyKm } from '../fx/Journey';
-import { setPalette } from '../ui/Sticker';
+import { setPalette, palette } from '../ui/Sticker';
 import { StageTick } from '../ui/StageTick';
 import { photosensitivityNotice } from '../ui/Comfort';
 
@@ -189,9 +190,17 @@ export class Game {
   /** Set by the rover's landing: the first view of the new world blooms. */
   private landed = false;
   private rayOn = false;
+  private windDrift = 0;
   private rayLit = false;
   private stageTick!: StageTick;
-  private readonly chalk=new Chalk();
+  /** The one instanced particle system: chalk, snow, dust, spray, rays and sparks. */
+  private particles!: Particles;
+  /** Auto resolution: the first two seconds of a climb pick the quality. */
+  private bench?: Bench;
+  private readonly fps=params.has('fps')?document.createElement('div'):undefined;
+  private fpsTime=0;
+  private fpsFrames=0;
+  private fpsWorst=0;
   private contact?:{limb:number;heavy:boolean;gold:boolean;texture?:Texture};
   private readonly climber = new Climber();
   private readonly story = document.createElement('div');
@@ -299,6 +308,17 @@ export class Game {
     container.append(this.summitTitle);
     this.ui=new Expedition(container,key=>this.action(key));
     this.hud=new Hud(container);
+    // 3D views change through the renderer: both screens blended in one shader.
+    this.ui.onView=kind=>this.pixel.transition(kind,palette());
+    const picked=read('qualityPick') as Quality|null;
+    const quality:Quality=this.ui.quality!=='auto'?this.ui.quality:picked==='low'||picked==='high'||picked==='medium'?picked:'medium';
+    if(this.ui.quality==='auto' && !picked) this.bench=new Bench();
+    this.pixel.setQuality(quality,innerWidth,innerHeight);
+    this.particles=new Particles(PARTICLES[quality]);
+    if(this.fps){
+      this.fps.className='fps';
+      container.append(this.fps);
+    }
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden && this.ui.screen==='play' && this.level && !this.briefing &&
         !this.travelling && this.atlas.canvas.hidden && this.summitTime<0) this.action('pause');
@@ -373,6 +393,15 @@ export class Game {
         ui.settings();break;
       case 'assist': ui.assist=!ui.assist;ui.settings();break;
       case 'pro': ui.pro=!ui.pro;ui.settings();break;
+      case 'quality': {
+        const order=['auto','low','medium','high'] as const;
+        ui.quality=order[(order.indexOf(ui.quality)+1)%order.length];
+        store('qualityPick',null);
+        this.bench=ui.quality==='auto'?new Bench():undefined;
+        this.setQuality(ui.quality==='auto'?'medium':ui.quality);
+        ui.settings();
+        break;
+      }
       case 'back': if(ui.fromPause) ui.pause(!!this.daily,this.training);else ui.home();break;
       case 'pause':
         if(!this.climber.busy && !this.falling){ this.saved=-1;this.save(); }
@@ -466,7 +495,6 @@ export class Game {
   /** Stand relaxed with the boots on a row. */
   private setStance(row: number): void {
     this.contact=undefined;
-    this.chalk.reset();
     this.grips = stance(this.route, row,this.offset);
     this.placed.fill(false);
     this.releaseLimb();
@@ -531,7 +559,9 @@ export class Game {
     this.echoes.reset();
     this.moments.reset();
     this.landed=false;
-    this.level.scene.add(this.echoes.object,this.chalk.object);
+    this.level.scene.add(this.echoes.object,this.particles.object);
+    const windy=world.weather.windKmh>0;
+    this.particles.reset(windy?1350:0,world.temperatureC<-5?'snow':'dust');
     // Reparent shared objects so repeat trips use one renderer, model and input listener.
     this.level.scene.add(this.camera, this.climber.object, this.sun, this.sun.target);
     // Shared objects have been reparented. Release the old mountain before the next flight.
@@ -702,9 +732,9 @@ export class Game {
     if(!this.vivid) return;
     const amount=heavy?12:gold?8:4;
     if(limb<0){
-      this.chalk.puff(this.climber.rests(0),amount);
-      this.chalk.puff(this.climber.rests(1),amount);
-    }else this.chalk.puff(this.climber.rests(limb),amount);
+      this.particles.puff(this.climber.rests(0),amount);
+      this.particles.puff(this.climber.rests(1),amount);
+    }else this.particles.puff(this.climber.rests(limb),amount);
     this.climber.land(heavy?1:gold?.55:.36);
     navigator.vibrate?.(heavy?22:gold?12:6);
   }
@@ -1145,6 +1175,25 @@ export class Game {
     this.tap(innerWidth/2,innerHeight/2,action==='leap',this.breath.value);
   }
 
+  /** Spray, cosmic rays and summit sparks, from the hazards of this frame. */
+  private emitHazards(dt:number,c:THREE.Vector3){
+    if(!this.vivid) return;
+    const e=this.encounter, n=(rate:number)=>Math.floor(rate*dt+Math.random());
+    const spray=this.world.weather.spray;
+    if(e.active==='tremor' && spray){
+      // A vent beside the line throws a column of sulphur lava or nitrogen ice.
+      this.tmp.set(c.x-3.5,c.y-4,c.z+.6);
+      this.particles.emit(spray,this.tmp,n(240),7,2.2,1.6,0,0,1,0);
+    }
+    if(e.active==='ray' || this.radiation.flaring){
+      for(let i=n(this.radiation.flaring?40:90);i>0;i--){
+        this.tmp.set(c.x+(Math.random()-.5)*14,c.y+9,c.z+(Math.random()-.2)*4);
+        this.particles.emit('ray',this.tmp,1,38,0,.5,0,.35,-1,.1);
+      }
+    }
+    if(this.summitTime>=0 && this.summitTime<3) this.particles.emit('spark',c,n(30),0,4,1.8,3);
+  }
+
   private stanceAt(row: number): THREE.Vector3[] {
     return stance(this.route, row,this.offset).map(i => this.route.stones[i].pos);
   }
@@ -1327,13 +1376,42 @@ export class Game {
     this.camera.fov = THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(25)) * Math.max(1,.46/this.camera.aspect)));
     this.camera.updateProjectionMatrix();
     this.pixel.resize(w, h);
+    this.particles?.resize(this.pixel.size);
     this.target.resize(this.camera,this.pixel.pixelSize);
-    this.hud.resize(w/this.pixel.renderer.domElement.width);
+    this.hud.resize(this.pixel.pixelSize);
+  }
+
+  /** Internal resolution and particle budget; the system is rebuilt for a new budget. */
+  private setQuality(q:Quality){
+    this.pixel.setQuality(q,innerWidth,innerHeight);
+    if(this.particles.count!==PARTICLES[q]){
+      const old=this.particles;
+      this.particles=new Particles(PARTICLES[q]);
+      old.object.parent?.add(this.particles.object);
+      old.object.removeFromParent();
+      old.object.geometry.dispose();
+      (old.object.material as THREE.Material).dispose();
+      if(this.level) this.particles.reset(this.world.weather.windKmh>0?1350:0,this.world.temperatureC<-5?'snow':'dust');
+    }
+    this.resize();
+  }
+
+  /** ?fps: frame time (mean and worst over half a second), quality and internal size. */
+  private meter(elapsed:number){
+    if(!this.fps) return;
+    this.fpsTime+=elapsed; this.fpsFrames++;
+    this.fpsWorst=Math.max(this.fpsWorst,elapsed);
+    if(this.fpsTime<.5) return;
+    const mean=this.fpsTime*1000/this.fpsFrames;
+    this.fps.textContent=mean.toFixed(1)+' ms · '+Math.round(1000/mean)+' fps · worst '+(this.fpsWorst*1000).toFixed(0)+' ms\n'+
+      this.pixel.quality+(this.ui.quality==='auto'?' (auto)':'')+' · '+this.pixel.size.x+'×'+this.pixel.size.y+' · '+this.particles.count+' particles';
+    this.fpsTime=this.fpsFrames=this.fpsWorst=0;
   }
 
   private frame(): void {
     const elapsed=this.clock.getDelta();
     const dt = Math.min(elapsed, 0.1);
+    this.meter(elapsed);
     this.ui.tick(dt,this.vivid);
     if(this.ui.screen!=='play'){
       this.hud.update(dt,this.vivid,false,1); // every word on every menu wobbles
@@ -1350,6 +1428,14 @@ export class Game {
     if(this.summitTitle.hidden===showTitle) this.summitTitle.hidden=!showTitle;
     this.caption.classList.toggle('summit',summit);
     this.hud.update(dt,this.vivid,!menu && !summit,1);
+    if(this.bench && !menu && !this.paused){
+      const q=this.bench.add(elapsed);
+      if(q){
+        this.bench=undefined;
+        store('qualityPick',q);
+        if(q!==this.pixel.quality) this.setQuality(q);
+      }
+    }
     this.target.tick(dt,this.vivid);
     if(!this.atlas.canvas.hidden){
       this.atlas.update(dt,this.vivid);
@@ -1393,8 +1479,6 @@ export class Game {
     this.climber.expressive=this.vivid;
     this.climber.slowDrop=this.vivid && !!this.falling && !this.falling.final && !this.falling.caught;
     this.climber.update(dt, this.breath.value);
-    if(this.vivid) this.chalk.update(dt,this.gravity);
-    else if(this.chalk.object.visible) this.chalk.reset();
     if(this.contact && !this.climber.busy){
       const {limb,heavy,gold,texture}=this.contact;
       this.contact=undefined;
@@ -1429,7 +1513,10 @@ export class Game {
     const last = this.last;
     if (this.summitTime < 0 && this.current === last && !this.climber.busy) {
       this.summitTime = 0;
-      if(this.vivid) this.moments.bloom(false);
+      if(this.vivid){
+        this.moments.bloom(false);
+        this.particles.emit('spark',this.climber.object.position,160,0,7,2.4,5);
+      }
       this.daily?.finish(this.world.summitM);
       this.ui.play('none');
       this.score.play('summit');
@@ -1511,12 +1598,8 @@ export class Game {
     this.sun.position.fromArray(this.world.sky.sun.direction);
     this.sun.position.z = Math.abs(this.sun.position.z) + .37;
     this.sun.position.multiplyScalar(12).add(c);
-    const { ice, globe, backdrop } = this.level;
+    const { globe, backdrop } = this.level;
     backdrop.position.copy(this.camPos);
-    if (ice) {
-      ice.position.copy(c);
-      ice.material.uniforms.time.value += dt;
-    }
     if (globe) globe.material.uniforms.time.value += dt;
 
     // Suit ring around the climber.
@@ -1555,14 +1638,17 @@ export class Game {
     const valleyDrop=globe ? 80+68*progress : -22+66*progress;
     this.level.landscape.position.set(0,c.y-valleyDrop,c.z*.72);
     // Altitude changes the view continuously, with clear air near the summit.
-    if (ice) {
+    {
       const gust = this.encounter.force ? .5+.5*progress : a?.gust ? 1 : a?.warning ? .83 : .22;
-      ice.geometry.setDrawRange(0,this.encounter.force||a?.gust?1350:a?.warning?660:220);
-      ice.material.uniforms.wind.value+=dt*(this.world.weather.windKmh+
+      this.windDrift+=dt*(this.world.weather.windKmh+
         progress*gust*gust*(this.world.weather.gustKmh-this.world.weather.windKmh))/12;
+      this.emitHazards(dt,c);
+      this.particles.update(this.vivid?dt:0,this.gravity,c,this.windDrift,
+        !this.vivid?0:this.encounter.force||a?.gust?1:a?.warning?660/1350:220/1350);
     }
     cliffWindow(this.level.cliff,c.y,58,48);
     this.level.plain.update(this.vivid?dt:0);
+    this.level.poster.uniforms.hazeTime.value+=this.vivid?dt:0;
     if(this.vivid && this.summitTime<0){
       this.echoes.update(this.climber.object,dt,this.climber.leaping);
     } else this.echoes.reset();

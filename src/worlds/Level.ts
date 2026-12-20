@@ -1,7 +1,7 @@
 import { returnField } from '../fx/Return';
 import { horizon } from '../fx/Horizon';
 import * as THREE from 'three';
-import { createSky, ranges, spindrift, sunDisc } from '../fx/Sky';
+import { createSky, ranges, sunDisc } from '../fx/Sky';
 import { earthrise, highlands, mare } from '../fx/Lunar';
 import { createStarfield } from '../fx/Starfield';
 import { createMountain } from './Mountain';
@@ -25,7 +25,6 @@ export function buildLevel(world: World) {
   scene.add(backdrop,landscape);
   const globe = sky.earth ? earthrise(sky.earth) : null;
   let dome: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | null = null;
-  const ice = world.weather.windKmh > 0 ? spindrift() : null;
   if (globe) {
     backdrop.add(globe, sunDisc(sky));
     landscape.add(mare(world),highlands(terrain.seed));
@@ -36,7 +35,6 @@ export function buildLevel(world: World) {
     peaks.position.y=-terrain.height;
     landscape.add(peaks);
   }
-  if (ice) scene.add(ice);
   const span = routeSpan(world, terrain.height);
   const mountain = createMountain(world, span.base);
   const route = placeRoute(world, mountain.mesh, mountain.summit, mountain.profile.lean);
@@ -44,7 +42,12 @@ export function buildLevel(world: World) {
   // The rock kit, as one instanced mesh per piece, shaded like the face.
   const zoneOf = (_x: number, y: number) =>
     zoneAt(world.zones, world.summitM * (y - span.base) / (terrain.height - span.base));
-  const kit = posterMaterial(world, true).material;
+  // Three fog layers across the route; the kit shares the face's fog.
+  const haze = mountain.material.uniforms;
+  haze.hazeY.value.set(...[.3, .58, .84].map(f => span.base + (span.top - span.base) * f) as [number, number, number]);
+  const kitPoster = posterMaterial(world, true);
+  Object.assign(kitPoster.uniforms, {hazeY: haze.hazeY, hazeTime: haze.hazeTime});
+  const kit = kitPoster.material;
   const placed = scatter(terrain.seed, mountain.profile, route, zoneOf);
   const rocks = new THREE.Group();
   rocks.add(instances('buttress', placed.buttress, kit), instances('overhang', placed.overhang, kit),
@@ -116,6 +119,6 @@ export function buildLevel(world: World) {
     // Inside the cloud, the far ranges and the stars are gone.
     landscape.visible=stars.visible=fog.far>120;
   }
-  return { plain, field,updateHorizon,updateSky,scene, rocks, massif:mountain.massif, poster:mountain.material, backdrop, landscape, ice, globe, route, stones, dome, summit:mountain.summit,
+  return { plain, field,updateHorizon,updateSky,scene, rocks, massif:mountain.massif, poster:mountain.material, backdrop, landscape, globe, route, stones, dome, summit:mountain.summit,
     cliff: mountain.mesh, flag };
 }

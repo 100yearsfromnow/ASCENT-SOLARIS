@@ -64,10 +64,13 @@ export class Wipe {
     container.append(this.canvas);
   }
   private get quiet(){ return document.body.classList.contains('quiet') || matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  /** The next of the four kinds, in turn. */
+  nextKind(){ return WIPES[this.next++%WIPES.length]; }
+  get still(){ return this.quiet; }
   /** Play a wipe over the screen just put in place; the next of the four kinds if none is named. */
   play(kind?:WipeKind){
     if(this.quiet) return;
-    this.kind=kind ?? WIPES[this.next++%WIPES.length];
+    this.kind=kind ?? this.nextKind();
     palette().forEach((hex,i)=>{
       const n=parseInt(hex.replace('#','').padEnd(6,'0').slice(0,6),16);
       this.rgb[i*3]=n>>16; this.rgb[i*3+1]=n>>8&255; this.rgb[i*3+2]=n&255;

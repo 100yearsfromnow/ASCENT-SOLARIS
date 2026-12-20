@@ -36,10 +36,10 @@ test('the next hold: a cream core, a one-pixel night outline, a ring in the timi
   assert.ok(!target.core.visible);
 });
 
-test('the trip clears to 35% within about 24 internal pixels of the climber and the next hold', () => {
+test('the trip clears to 35% within about 24 art pixels of the climber and the next hold', () => {
   const frag = read('fx/trip.frag');
-  assert.match(frag, /smoothstep\(14\.,24\.,length\(px-clearA\*viewport\)\)/);
-  assert.match(frag, /smoothstep\(14\.,24\.,length\(px-clearB\*viewport\)\)/);
+  assert.match(frag, /smoothstep\(14\.,24\.,length\(px-clearA\*viewport\)\/pixelScale\)/);
+  assert.match(frag, /smoothstep\(14\.,24\.,length\(px-clearB\*viewport\)\/pixelScale\)/);
   assert.match(frag, /float strength=1\.-\.65\*bubble;/);
   assert.match(frag, /color=mix\(raw,color,strength\);/);
 });

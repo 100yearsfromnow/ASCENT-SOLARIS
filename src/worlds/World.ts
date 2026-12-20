@@ -48,7 +48,8 @@ export interface World {
   radiationUSvH?: number;
   /** How radiation plays on this world: dose budget, clock and solar flares. */
   radiation?: import('../hazards/Radiation').RadiationRules;
-  weather: { windKmh: number; gustKmh: number };
+  /** Optional `spray`: what a tremor throws from a vent beside the line. */
+  weather: { windKmh: number; gustKmh: number; spray?: 'lava' | 'geyser' };
   sky: {
     top: Hex;
     horizon: Hex;

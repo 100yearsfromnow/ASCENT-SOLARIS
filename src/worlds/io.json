@@ -11,7 +11,7 @@
   },
   "weather": {
     "windKmh": 0,
-    "gustKmh": 0
+    "gustKmh": 0, "spray": "lava"
   },
   "sky": {
     "top": "#060617",

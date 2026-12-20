@@ -87,34 +87,6 @@ export function ranges(world: World) {
   return new THREE.Mesh(geo,new THREE.MeshBasicMaterial({side:THREE.DoubleSide,vertexColors:true,fog:false}));
 }
 
-/** A sparse veil of windblown ice. One draw call, no per-frame geometry updates. */
-export function spindrift() {
-  const vertices = new Float32Array(1350*3);
-  for(let i=0;i<vertices.length;i++) vertices[i]=THREE.MathUtils.seededRandom()*16.-8.;
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position',new THREE.BufferAttribute(vertices,3));
-  const material = new THREE.ShaderMaterial({
-    uniforms:{time:{value:0},wind:{value:0}},
-    transparent:true,depthWrite:false,
-    vertexShader:`
-      uniform float time,wind;
-      varying float opacity;
-      void main(){
-        vec3 p=position;
-        p.y=mod(p.y-time*.52+8.,16.)-8.;
-        p.x=mod(p.x+wind+8.,16.)-8.;
-        p.z+=.2*sin(time+position.x);
-        opacity=.65*smoothstep(0.,2.,8.-abs(p.x));
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
-        gl_PointSize=1.;
-      }`,
-    fragmentShader:`
-      varying float opacity;
-      void main(){gl_FragColor=vec4(.98,.95,.86,opacity);}`,
-  });
-  return new THREE.Points(geometry,material);
-}
-
 /** The Sun's disc for airless skies, at its true angular size and never under one pixel. */
 export function sunDisc(sky: World['sky']) {
   const far = 1400;
