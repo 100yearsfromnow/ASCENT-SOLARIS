@@ -29,6 +29,10 @@ export class Score {
   private voice=voices.earth;
   private altitude=0;
   private level=1;
+  private airborne=false;
+  private silent=false;
+  private resting=false;
+  private gripNote=0;
   private music?:GainNode;
   private alerts?:GainNode;
   private left?:StereoPannerNode;
@@ -36,6 +40,8 @@ export class Score {
   private grip?:StereoPannerNode;
 
   destination(id:string,index:number){
+    this.silent=this.airborne=false;
+    this.gripNote=0;
     this.world=index;
     this.destinationId=voices[id]?id:'earth';
     this.barStart=this.beat;
@@ -46,7 +52,8 @@ export class Score {
 
   mix(altitude:number,warning:boolean,resting:boolean){
     this.altitude=altitude;
-    const level=musicLevel(warning,resting);
+    this.resting=resting;
+    const level=this.silent?0:this.airborne?.04:resting?.14:musicLevel(warning,false);
     if(level===this.level) return;
     this.level=level;
     if(this.ctx && this.music){
@@ -191,7 +198,9 @@ export class Score {
       const chord=this.chord(k);
       const step=(this.beat-this.barStart+128)%128;
       const hook=flight?undefined:refrain(this.destinationId,step);
-      if(hook){
+      if(this.resting || this.silent){
+        if(this.resting && tick===0) this.hiss(t,1.3,.03,540);
+      }else if(hook){
         const hz=pitch(hook);
         // A rounded fundamental, a brief glass attack and a dotted echo.
         this.tone(hz,t,.76,.072,'triangle',hz,this.layers[0]);
@@ -208,7 +217,7 @@ export class Score {
         if(s>.48) this.hiss(t+.9,.38,(s-.48)*.075,1250);
         if(lunar) this.tone(45,t,.64,.026,'triangle',32);
       }
-      const tier=flight?3:this.tier;
+      const tier=flight?3:this.resting || this.silent?0:this.tier;
       const [base,arp,drums,lead,top]=this.layers;
       // Base: bass and a soft chord pad, always.
       if(tick%8===0) this.tone(pitch(chord[0]-12),t,1.55,.135,'triangle',pitch(chord[0]-12),base);
@@ -296,10 +305,30 @@ export class Score {
     }
   }
 
+  radio(final=false){
+    this.silent=final;
+    if(!this.ctx || this.muted) return;
+    const t=this.ctx.currentTime;
+    this.hiss(t,.75,.046,1900);
+    const count=final?3:Math.min(3,1+this.world*2);
+    for(let i=0;i<count;i++){
+      const hz=pitch([62,65,69][i]);
+      this.tone(hz,t+.14+i*.24,.56,.077,'sine',hz);
+      this.tone(hz,t+.42+i*.24,.63,.023,'triangle',hz);
+    }
+  }
+
   /** A glove or boot meeting the rock. Ice rings glassy, crumbling rock grinds, shelves thud. */
-  contact(heavy:boolean,pan:number,texture:'rock'|'ice'|'crumble'|'shelf'='rock'){
+  contact(heavy:boolean,pan:number,texture:'rock'|'ice'|'crumble'|'shelf'='rock',limb=-1){
+    this.airborne=false;
     if(!this.ctx || this.muted) return;
     const t=this.ctx.currentTime, out=this.grip??this.output;
+    const chord=this.chord((this.beat+127)%128);
+    if(limb<2){
+      const note=chord[[2,3,4,3,1][this.gripNote++%5]]+12;
+      this.tone(pitch(note),t,.46,.051,'triangle',pitch(note),out);
+    }
+    if(limb<0 || limb>=2) this.tone(126,t+(limb<0?.09:0),.18,.11,'sine',43,out);
     this.grip?.pan.setTargetAtTime(Math.max(-.85,Math.min(.85,pan)),t,.006);
     this.hiss(t,heavy?.14:.065,heavy?.14:.055,texture==='ice'?4200:texture==='crumble'?700:1800,out);
     if(texture==='ice') this.tone(2350,t,.09,.03,'sine',2100,out);
@@ -308,6 +337,8 @@ export class Score {
   }
 
   play(cue:Cue){
+    if(cue==='jump') this.airborne=true;
+    if(cue==='fall'||cue==='summit') this.airborne=false;
     if(cue==='miss') this.drop(1);
     if(cue==='fall') this.drop(TIERS.length);
     if(cue==='summit') { this.streak=TIERS[TIERS.length-1]; this.setTier(TIERS.length-1); }

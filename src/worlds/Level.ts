@@ -1,3 +1,4 @@
+import { relic } from './Relic';
 import { returnField } from '../fx/Return';
 import { horizon } from '../fx/Horizon';
 import * as THREE from 'three';
@@ -38,6 +39,7 @@ export function buildLevel(world: World) {
   const span = routeSpan(world, terrain.height);
   const mountain = createMountain(world, span.base);
   const route = placeRoute(world, mountain.mesh, mountain.summit, mountain.profile.lean);
+  scene.add(relic(world.id,route));
   const stones = new StoneView(route, world);
   // The rock kit, as one instanced mesh per piece, shaded like the face.
   const zoneOf = (_x: number, y: number) =>

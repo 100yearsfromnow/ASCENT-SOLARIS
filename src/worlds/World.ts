@@ -87,6 +87,7 @@ export interface World {
   scoreStars: [number, number, number];
   /** Bands of the mountain, lowest first; the first starts at 0 m. */
   zones: Zone[];
+  signal: string;
   sighting: string;
   thought: string;
   opening: string;

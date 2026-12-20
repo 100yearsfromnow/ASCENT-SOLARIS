@@ -24,6 +24,7 @@ varying vec2 vUv;
 // 0 on the wall the climber is on, 1 for the sky and far background.
 float farMix;
 #include <visions>
+#include <spectacle>
 
 float brightness(vec3 c) {
   return sqrt(max(0.,dot(c,vec3(.2126,.7152,.0722))));
@@ -191,6 +192,7 @@ void main(){
   vec3 sky=mix(mix(raw,tone,tint),ink,clamp(warp+k*(1.-warp)+front,0.,1.));
   vec3 color=mix(wall,sky,max(farMix,.8*front));
   color=apparition(color,vUv);
+  color=spectacle(color,vUv);
   // Flow leaves a curved wake above the valley, occluded by the actual cliff.
   if(cometAge<1.6 && farMix>0.){
     float age=cometAge/1.6;
