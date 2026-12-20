@@ -63,7 +63,6 @@ export class Ascent {
   get omen() {
     return this.warning && !this.gust ? (this.windClock - (this.period - (this.rules.lastsSec ?? 0) - 1.35)) / 1.35 : -1;
   }
-  get stars() { return this.falls ? 1 : this.moves && this.perfect >= .9 * this.moves ? 3 : 2; }
 
   rock(step: number): Rock {
     if (step === 0 || step === this.last) return 'normal';

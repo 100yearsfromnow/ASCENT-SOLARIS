@@ -8,6 +8,8 @@ export function createSky(sky: World['sky']): THREE.Mesh {
       zenith: {value:new THREE.Color(sky.top)},
       horizon: {value:new THREE.Color(sky.horizon)},
       sun: {value:new THREE.Vector3(...sky.sun.direction).normalize()},
+      // The Sun's true angular radius: 0.00465 rad seen from 1 AU.
+      sunSize: {value:.00465/(sky.sun.au ?? 1)},
     },
     vertexShader: `
       varying vec3 dir;
@@ -15,6 +17,7 @@ export function createSky(sky: World['sky']): THREE.Mesh {
     fragmentShader: `
       varying vec3 dir;
       uniform vec3 zenith, horizon, sun;
+      uniform float sunSize;
       void main(){
         vec3 ray = normalize(dir);
         float h = max(ray.y,0.);
@@ -22,12 +25,13 @@ export function createSky(sky: World['sky']): THREE.Mesh {
         float d = distance(ray,sun);
         float band = floor(9.*exp(-h*7.5)+.48*checker)/9.;
         vec3 col = mix(zenith,horizon,band*band);
-        float glow = floor(8.*exp(-d*18.)+.58*checker)/8.;
+        float glow = floor(8.*exp(-d*18./sqrt(sunSize/.00465))+.58*checker)/8.;
         vec3 cream = vec3(1.,.87,.61);
         col = mix(col,cream,glow*.62);
         float wisps = sin(ray.x*114.+ray.z*51.+h*93.) + sin(h*247.+ray.z*9.);
         if(h < .21 && wisps > 1.53 + checker*.24) col=mix(col,cream,.23);
-        if (d < .026) col = vec3(1.,.956,.78);
+        // At least one pixel, however far the Sun.
+        if (d < max(sunSize, .7*fwidth(d))) col = vec3(1.,.956,.78);
         gl_FragColor = vec4(col,1.);
         #include <colorspace_fragment>
       }`,
@@ -83,30 +87,27 @@ export function ranges(world: World) {
   return new THREE.Mesh(geo,new THREE.MeshBasicMaterial({side:THREE.DoubleSide,vertexColors:true,fog:false}));
 }
 
-/** A sparse veil of windblown ice. One draw call, no per-frame geometry updates. */
-export function spindrift() {
-  const vertices = new Float32Array(1350*3);
-  for(let i=0;i<vertices.length;i++) vertices[i]=THREE.MathUtils.seededRandom()*16.-8.;
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position',new THREE.BufferAttribute(vertices,3));
-  const material = new THREE.ShaderMaterial({
-    uniforms:{time:{value:0},wind:{value:0}},
-    transparent:true,depthWrite:false,
-    vertexShader:`
-      uniform float time,wind;
-      varying float opacity;
+/** The Sun's disc for airless skies, at its true angular size and never under one pixel. */
+export function sunDisc(sky: World['sky']) {
+  const far = 1400;
+  const radius = far * Math.tan(.00465 / (sky.sun.au ?? 1));
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 16), new THREE.ShaderMaterial({
+    uniforms: {color: {value: new THREE.Color(sky.sun.color).lerp(new THREE.Color('#FFF0D6'), .6)}},
+    vertexShader: `
       void main(){
-        vec3 p=position;
-        p.y=mod(p.y-time*.52+8.,16.)-8.;
-        p.x=mod(p.x+wind+8.,16.)-8.;
-        p.z+=.2*sin(time+position.x);
-        opacity=.65*smoothstep(0.,2.,8.-abs(p.x));
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
-        gl_PointSize=1.;
+        // Billboard, at least one pixel across.
+        vec4 centre = modelViewMatrix * vec4(0., 0., 0., 1.);
+        vec4 clip = projectionMatrix * centre;
+        float scale = max(${radius.toFixed(3)}, 1.2 * clip.w / 270. / projectionMatrix[1][1]);
+        gl_Position = projectionMatrix * (centre + vec4(position.xy * scale, 0., 0.));
       }`,
-    fragmentShader:`
-      varying float opacity;
-      void main(){gl_FragColor=vec4(.98,.95,.86,opacity);}`,
-  });
-  return new THREE.Points(geometry,material);
+    fragmentShader: `
+      uniform vec3 color;
+      void main(){ gl_FragColor = vec4(color, 1.); }`,
+    depthWrite: false, fog: false,
+  }));
+  disc.position.set(...sky.sun.direction).normalize().multiplyScalar(far);
+  disc.renderOrder = -1;
+  disc.frustumCulled = false;
+  return disc;
 }

@@ -24,11 +24,7 @@
     "sun": {
       "color": "#2E6BFF",
       "intensity": 2.15,
-      "direction": [
-        -1,
-        0.24,
-        -0.35
-      ]
+      "direction": [-1, 0.2, -1.2], "au": 1.52
     },
     "ambient": {
       "color": "#d6deff",
@@ -59,6 +55,7 @@
     "seed": 149,
     "slope": 0.41
   },
+  "landscape": {"craters":18,"mesas":9,"devils":2,"dunes":5},
   "hazards": [
     {
       "kind": "gust",
@@ -78,12 +75,13 @@
     "type": "wind",
     "staminaM": 0,
     "energyCost": 4.3,
-    "checkpointSteps": 10,
+    "checkpointSteps": 36,
     "recoverySec": 1.05,
     "restSec": 2.3
   },
+  "scoreStars": [0, 3000, 6050],
   "climb": {
-    "metresPerRow": 281,
+    "metresPerRow": 146,
     "exposure": 1,
     "rowGap": 0.55
   },

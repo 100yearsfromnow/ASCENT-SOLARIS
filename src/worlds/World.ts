@@ -48,7 +48,8 @@ export interface World {
   radiationUSvH?: number;
   /** How radiation plays on this world: dose budget, clock and solar flares. */
   radiation?: import('../hazards/Radiation').RadiationRules;
-  weather: { windKmh: number; gustKmh: number };
+  /** Optional `spray`: what a tremor throws from a vent beside the line. */
+  weather: { windKmh: number; gustKmh: number; spray?: 'lava' | 'geyser' };
   sky: {
     top: Hex;
     horizon: Hex;
@@ -56,7 +57,8 @@ export interface World {
     earth?: { direction: [number, number, number]; radius: number };
     /** Fog near and far, metres. */
     fog: [number, number];
-    sun: { color: Hex; intensity: number; direction: [number, number, number] };
+    /** `au`: distance from the Sun, astronomical units; the disc is drawn at its true size. */
+    sun: { color: Hex; intensity: number; direction: [number, number, number]; au?: number };
     ambient: { color: Hex; intensity: number };
   };
   palette: {
@@ -69,6 +71,11 @@ export interface World {
   };
   /** Height-map mountain, in game metres. */
   terrain: { size: number; height: number; roughness: number; seed: number; slope?: number };
+  /** The plain far below: how many of each feature it shows. */
+  landscape?: {
+    craters?: number; maria?: number; mesas?: number; vents?: number; lava?: number;
+    lakes?: number; dunes?: number; ice?: number; devils?: number;
+  };
   hazards: import('../hazards/Encounter').Hazard[];
   hazard?: import('../hazards/Ascent').Conditions;
   /**
@@ -76,6 +83,8 @@ export interface World {
    * ascent (times exposure); rows are rowGap game metres apart.
    */
   climb: { metresPerRow: number; exposure: number; rowGap: number };
+  /** Summit score for one, two and three stars (src/game/Flow.ts). */
+  scoreStars: [number, number, number];
   /** Bands of the mountain, lowest first; the first starts at 0 m. */
   zones: Zone[];
   opening: string;

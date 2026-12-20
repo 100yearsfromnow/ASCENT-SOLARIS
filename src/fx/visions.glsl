@@ -1,4 +1,5 @@
-// Fictional apparitions. Coordinates are measured in short screen edges.
+// Visions in the sky, one per world, each from a real fact about it. No human or
+// climber-shaped figures. Coordinates are measured in short screen edges.
 // No source sampling here: the world shader supplies the underlying relief.
 uniform vec2 viewport;
 uniform float vision;
@@ -7,30 +8,20 @@ float stroke(vec2 p,vec2 a,vec2 b){
   vec2 d=b-a;
   return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.));
 }
-
-// Signed silhouette of a helmet, pack, rope and alternating reaches.
-float wanderer(vec2 p,float phase){
-  float stride=sin(phase);
-  p.y-=.08*cos(phase*2.);
-  float d=length(p-vec2(0.,.59))-.235;
-  d=min(d,stroke(p,vec2(0.,.26),vec2(.06,-.24))-.24);
-  d=min(d,stroke(p,vec2(-.24,.26),vec2(-.24,-.19))-.105);
-  float side=sign(p.x);
-  vec2 q=vec2(abs(p.x),p.y);
-  vec2 knee=vec2(.42,-.53-.18*side*stride);
-  vec2 elbow=vec2(.47,.33+.24*side*stride);
-  d=min(d,stroke(q,vec2(.12,-.25),knee)-.1);
-  d=min(d,stroke(q,knee,vec2(.29,-.88-.23*side*stride))-.085);
-  d=min(d,stroke(q,vec2(.15,.25),elbow)-.085);
-  d=min(d,stroke(q,elbow,vec2(.37,.72+.32*side*stride))-.074);
-  return min(d,abs(p.x-.14*sin(4.*p.y+phase))-.014+max(0.,p.y+.26));
-}
+float hash1(vec2 p){ return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5); }
+mat2 turn(float a){ return mat2(cos(a),-sin(a),sin(a),cos(a)); }
+// 1 inside a disc of radius r, with a one-step soft edge.
+float disc(vec2 p,float r){ return 1.-smoothstep(r-.006,r,length(p)); }
+// 1 on a ring (an ellipse when p is squashed) of radius r and half-width w.
+float ring(vec2 p,float r,float w){ return 1.-smoothstep(w*.5,w,abs(length(p)-r)); }
 
 vec3 apparition(vec3 ink,vec2 uv){
   if(vision<=0.) return ink;
   float t=time;
-  vec2 p=(uv-vec2(.5,.735))*viewport/min(viewport.x,viewport.y);
+  // Centred in the open sky left of the cliff (the cliff runs up the right).
+  vec2 p=(uv-vec2(.31,.72))*viewport/min(viewport.x,viewport.y);
   vec3 A=palette[0],B=palette[1],C=palette[2],D=palette[3];
+  float sky=smoothstep(.53,.63,uv.y)*(1.-smoothstep(.9,.98,uv.y));
   if(mode==12){
     // Pluto: the last stars retreat towards the lamp, then go out.
     vec2 v=(uv-vec2(.5,.43))*viewport/min(viewport.x,viewport.y);
@@ -39,111 +30,198 @@ vec3 apparition(vec3 ink,vec2 uv){
     float seed=fract(sin(dot(cell,vec2(47.1,31.7)))*4181.);
     float star=step(.91,seed)*(1.-smoothstep(.015,.105,length(fract(v*26.)-.5)));
     float fade=smoothstep(.1,.9,.5+.5*cos(t*.47+seed*5.));
-    return mix(ink,A+D*star*fade*(1.-.98*vision*(.5+.5*sin(.47*t))),night*vision*.78*farMix);
+    vec3 scene=mix(ink,A+D*star*fade*(1.-.98*vision*(.5+.5*sin(.47*t))),night*.78);
+    // Sputnik Planitia: the heart-shaped plain, pulsing on the breath.
+    vec2 h=(p-vec2(-.17,-.02))/(.105*(1.+.08*breath));
+    h.y+=.15; // lobes up
+    float heart=length(vec2(h.x,h.y-.6*sqrt(abs(h.x))))-.72;
+    scene=mix(scene,mix(C,D,step(heart,-.25)),(1.-smoothstep(-.03,0.,heart))*.85);
+    // Charon, frozen: it never moves. A dark red cap at its pole.
+    vec2 c=p-vec2(.25,.1);
+    float body=disc(c,.06);
+    scene=mix(scene,mix(B,mix(A,D,.35),step(.035,c.y)),body);
+    return mix(ink,scene,sky*vision*farMix);
   }
-  float sky=smoothstep(.53,.63,uv.y)*(1.-smoothstep(.86,.96,uv.y));
   if(sky<=0.) return ink;
   vec3 scene=ink;
   if(mode==1){
-    // Everest: a roped party appears between curtains of spindrift.
-    float lane=clamp(floor((p.x+.45)/.3),0.,2.);
-    vec2 q=vec2(p.x-.3*(lane-1.),p.y-.065*(lane-1.));
-    q.y-=.034*sin(t*.91+lane);
-    float d=wanderer(q/(.078+.012*lane),t*2.+lane);
-    float snow=.56+.44*sin(p.y*25.+p.x*8.+t*1.38);
-    scene=mix(ink,mix(C,D,smoothstep(-.08,.02,d)),(1.-smoothstep(.02,.08,d))*snow);
+    // Everest: prayer flags ride the jet stream, then melt into aurora curtains.
+    float s=p.x*2.6-t*.22;
+    float line=.1+.045*sin(3.1*p.x-t*.9)+.02*sin(7.*p.x+t*1.7);
+    float cell=floor(s*7.), f=fract(s*7.);
+    float melt=smoothstep(-.25,.45,p.x+.18*sin(t*.21));
+    float drop=.04+.34*melt*melt;
+    float below=(line-p.y)/drop;
+    float flutter=.08*sin(t*5.+cell*1.7+below*4.);
+    float flag=step(.12+flutter,f)*step(f,.86+flutter)*step(0.,below)*step(below,1.);
+    float k=mod(cell,4.);
+    vec3 cloth=k<1.?A:k<2.?B:k<3.?C:D;
+    // Melted flags thin into vertical streaks that fade downward, like curtains.
+    float streak=mix(1.,.55+.45*sin(f*31.+t*2.),melt)*(1.-below*melt);
+    scene=mix(ink,cloth,flag*streak);
+    scene=mix(scene,D,(1.-smoothstep(.0,.004,abs(p.y-line)))*(1.-melt)*.9);
   }else if(mode==2){
-    // Moon: an unattached shadow climbs at its own pace.
-    p.x-=.24*sin(t*.43);
-    p.y-=.085*sin(.73*t);
-    float d=wanderer(p/.154,t*3.1);
-    scene=mix(ink,mix(B,A,smoothstep(-.04,.0,d)),1.-smoothstep(.015,.055,d));
+    // Moon: echoes of the Earth drift apart; cosmic-ray sparks strike.
+    float drift=fract(t*.07);
+    vec3 earths=ink;
+    vec2 base=p-vec2(-.05,.06);
+    // The Earth and three echoes, spreading out and fading.
+    vec2 d0=base, d1=base-vec2(.16,.05)*drift, d2=base+vec2(.13,-.07)*drift, d3=base-vec2(-.04,.15)*drift;
+    float e0=disc(d0,.062), e1=disc(d1,.062)*(1.-drift), e2=disc(d2,.062)*(1.-drift), e3=disc(d3,.062)*(1.-drift);
+    float day=step(0.,base.x+.02*sin(t*.3));
+    earths=mix(earths,mix(B,D,day),e0);
+    earths=mix(earths,C,.6*max(e1*(1.-ring(d1,.062,.01)),0.));
+    earths=mix(earths,D,max(ring(d1,.06,.008)*(1.-drift),max(ring(d2,.06,.008)*(1.-drift),ring(d3,.06,.008)*(1.-drift))));
+    scene=earths;
+    // Sparks: short bright tracks in random cells, a few at a time.
+    vec2 cell=floor(p*vec2(9.,7.));
+    float when=floor(t*2.5);
+    float on=step(.965,hash1(cell+when));
+    vec2 f=fract(p*vec2(9.,7.))-.5;
+    float track=1.-smoothstep(.0,.06,abs(f.y-.6*f.x));
+    scene=mix(scene,D,on*track*step(abs(f.x),.35));
   }else if(mode==3){
-    // Mars: stepped towers and lit windows rise from a dust front.
-    float u=p.x*17.+.6*sin(t*.32);
-    float x=abs(fract(u)-.5);
-    float h=.075+.21*fract(sin(floor(u)*24.3)*275.);
-    float y=p.y+.16+.042*sin(p.x*7.+t);
-    float roof=h-.032*floor(x*6.);
-    float city=step(x,.46)*step(y,roof)*smoothstep(-.01,.1,y);
-    float windows=step(.69,fract(y*54.))*step(.62,fract(x*7.));
-    scene=mix(ink,mix(A,D,max(windows,step(roof-.009,y))),city);
+    // Mars: rainbow dust devils on the horizon; Phobos and Deimos whip round the sky.
+    float ground=-.13;
+    vec2 q=p-vec2(-.22+.04*sin(t*.3),ground);
+    vec2 r=p-vec2(.26+.05*sin(t*.23+2.),ground);
+    float w1=.012+.14*max(0.,q.y), w2=.01+.1*max(0.,r.y);
+    float d1=abs(q.x+.03*sin(q.y*18.-t*4.))-w1, d2=abs(r.x+.025*sin(r.y*16.-t*3.6))-w2;
+    float devil=max(step(d1,0.)*step(q.y,.34),step(d2,0.)*step(r.y,.26))*step(-.01,p.y-ground);
+    float band=fract((p.y*16.+p.x*9.)-t*2.);
+    vec3 rainbow=band<.25?A:band<.5?B:band<.75?C:D;
+    scene=mix(ink,rainbow,devil*.85);
+    // The moons: Phobos fast and low, Deimos slow and high, each with a trail.
+    float ap=t*1.6, ad=t*.62;
+    vec2 phobos=vec2(.38*cos(ap),.05+.12*sin(ap)), deimos=vec2(.33*cos(ad+1.),.17+.07*sin(ad+1.));
+    float trail=0.;
+    vec2 back=vec2(.38*cos(ap-.22),.05+.12*sin(ap-.22));
+    trail=max(trail,(1.-smoothstep(.0,.006,stroke(p,phobos,back))));
+    scene=mix(scene,C,trail*.7);
+    scene=mix(scene,D,max(disc(p-phobos,.016),disc(p-deimos,.01)));
   }else if(mode==4){
-    // Mercury: a corona of staring suns around a larger, blinking iris.
-    float r=length(p);
-    float angle=atan(p.y,p.x+.00001)+.24*sin(t);
-    vec2 q=r<.141 ? p/.14 : vec2(fract(angle*1.909859+.5)-.5,r-.204)*vec2(2.,16.);
-    float lid=.08+.57*smoothstep(.0,.24,abs(sin(t*.83)));
-    float shape=abs(q.y)/lid+q.x*q.x;
-    float pupil=length(q-vec2(.21*sin(t),0.));
-    scene=mix(ink,mix(C,mix(D,A,smoothstep(.24,.36,pupil)),smoothstep(.12,.17,pupil)),1.-smoothstep(.91,1.,shape));
+    // Mercury: solar prominence loops arc over the cliff.
+    float base=-.08;
+    vec3 loops=ink;
+    float glow=0.;
+    vec2 q1=(p-vec2(-.18,base))*vec2(1.,1.35), q2=(p-vec2(.12,base))*vec2(1.,1.1), q3=(p-vec2(.3,base))*vec2(1.,1.6);
+    float rise=.5+.5*sin(t*.4);
+    float l1=ring(q1,.12+.03*rise,.012), l2=ring(q2,.17+.04*rise,.014), l3=ring(q3,.08+.02*rise,.01);
+    float above=step(base,p.y);
+    float flow=.6+.4*sin(atan(p.y-base,p.x)*14.-t*4.);
+    glow=max(l1,max(l2,l3))*above;
+    loops=mix(ink,mix(A,D,flow),glow);
+    // The bright limb they rise from.
+    loops=mix(loops,D,(1.-smoothstep(.0,.006,abs(p.y-base)))*.8);
+    scene=loops;
   }else if(mode==5){
-    // Venus: the mountain inflates, slumps and runs into molten rivulets.
-    float x=p.x+.017*sin(p.y*25.+t);
-    float ridge=.14+.073*breath-abs(x)*.72+.026*sin(x*45.+t);
-    float melt=pow(.5+.5*cos(x*63.+2.*sin(x*17.+t)),5.);
-    float y=p.y-ridge+.17*melt*(.5+.5*sin(t*1.6));
-    scene=mix(ink,D,.64*(1.-smoothstep(-.18,.0,y)));
-    scene=mix(scene,mix(A,B,breath),1.-smoothstep(.004,.024,abs(y)));
+    // Venus: sulphuric acid rain falls in curtains and evaporates before it lands.
+    float curtain=smoothstep(.1,.5,sin(p.x*5.+t*.25)+.35*sin(p.x*13.-t*.4));
+    float col=floor(p.x*90.);
+    float seed=hash1(vec2(col,3.));
+    float drop=step(.55,seed)*step(.62,fract(p.y*7.+t*(1.4+seed)+seed*9.));
+    float lands=-.08+.05*sin(p.x*3.+t*.5); // the drops are gone by here
+    float fade=smoothstep(lands,lands+.16,p.y);
+    scene=mix(ink,mix(C,D,seed),drop*curtain*fade*.85);
+    scene=mix(scene,B,curtain*.18*fade);
   }else if(mode==6){
-    // Vesta: fragments fly apart and weld themselves into a broken sphere.
-    float phase=.5+.5*cos(.96*t);
-    vec2 q=p/(.21+.16*phase);
-    vec2 tile=floor(q*4.+.5);
-    float seed=fract(sin(dot(tile,vec2(4.2,33.)))*176.);
-    vec2 chip=abs(q*4.-tile);
-    float edge=max(max(chip.x,chip.y),.63*(chip.x+chip.y));
-    float size=.495-phase*(.18+.21*seed);
-    float body=step(edge,size)*step(length(q),1.+.07*seed);
-    scene=mix(ink,mix(mix(B,C,seed),A,step(size-.045,edge)),body);
+    // Vesta: rock fragments orbit a slowly rotating crater ring.
+    vec2 q=turn(t*.16)*p;
+    vec2 e=q*vec2(1.,2.6);
+    float crater=ring(e,.2,.014);
+    float rim=ring(e,.2,.03)*step(0.,q.y);
+    scene=mix(ink,C,rim*.5);
+    scene=mix(scene,D,crater);
+    float a=atan(e.y,e.x), r=length(e);
+    float speed=.6;
+    float slot=(a+t*speed)/(6.2832/14.);
+    float id=floor(slot), f=fract(slot)-.5;
+    float rad=.27+.05*hash1(vec2(id,1.));
+    float chip=step(abs(f),.11+.05*hash1(vec2(id,2.)))*step(abs(r-rad),.016);
+    scene=mix(scene,mix(A,B,hash1(vec2(id,4.))),chip);
   }else if(mode==7){
-    // Io: ballistic sulphur fountains launched on the suit pulse.
-    float x=abs(p.x);
-    float hot=breath*breath;
-    float arc=.19+.14*hot-7.*(x-.17)*(x-.17);
-    float plume=abs(p.y+.14-arc+.018*sin(x*82.-t*6.));
-    float fire=1.-smoothstep(.004,.022+.05*hot,plume);
-    float smoke=1.-smoothstep(.02,.11,plume);
-    scene=mix(ink,C,.89*smoke);
-    scene=mix(scene,mix(D,A,hot),fire);
-    float ejecta=abs(p.y+.102-arc+.03*sin(28.*x-t*2.));
-    scene=mix(scene,D,step(ejecta,.008)*step(.54,fract(x*49.-t*1.4)));
+    // Io: Jupiter's Great Red Spot opens and closes like an eye; umbrella plumes rise.
+    vec2 j=p-vec2(.14,.2);
+    float body=disc(j*vec2(1.,1.08),.32);
+    float belts=step(.5,fract(j.y*9.+.15*sin(j.x*6.+t*.2)));
+    vec3 jupiter=mix(C,D,belts*.6);
+    vec2 s=(j-vec2(-.07,-.12))*vec2(1.,1.8);
+    float lid=.18+.82*abs(sin(t*.45));
+    float eye=1.-smoothstep(.9,1.,abs(s.y)/(.06*lid)+pow(abs(s.x)/.12,2.));
+    float iris=1.-smoothstep(.02,.03,length(s*vec2(1.,lid*.6+.4)));
+    jupiter=mix(jupiter,mix(B,A,iris),eye);
+    scene=mix(ink,jupiter,body*.9);
+    // Umbrella plumes: a stem and a canopy that rains back down.
+    float x=p.x+.22, h=.1+.04*breath;
+    float stem=step(abs(x),.006)*step(-.14,p.y)*step(p.y,-.14+h);
+    float canopy=1.-smoothstep(.0,.008,abs(p.y-(-.14+h-9.*x*x)));
+    float fall=step(abs(x),.11)*step(p.y,-.14+h-9.*x*x)*step(-.14,p.y)*step(.7,fract(x*60.+t*2.));
+    scene=mix(scene,D,max(stem,canopy*step(abs(x),.12))*.9);
+    scene=mix(scene,B,fall*.5);
   }else if(mode==8){
-    // Titan: a vast body and a trailing fluke beneath a liquid surface.
-    p.y+=.016*sin(31.*p.x-t*2.);
-    float surface=p.y-.12;
-    p.x-=.32*sin(t*.48);
-    p.y+=.045*sin(p.x*10.+t*2.);
-    float body=length(p*vec2(3.3,10.));
-    float tail=abs(p.y)-.86*(-p.x-.26);
-    float animal=min(body-1.,max(tail,-p.x-.41));
-    scene=mix(ink,B,.36*step(surface,0.));
-    scene=mix(scene,C,1.-smoothstep(.0,.009,animal));
-    scene=mix(scene,D,1.-smoothstep(.006,.014,length(p-vec2(.19,.024))));
-    scene=mix(scene,D,1.-smoothstep(.002,.009,abs(surface)));
+    // Titan: Saturn's rings ghost through the haze; the sky is mirrored in methane lakes.
+    float lake=-.11;
+    vec2 q=p;
+    float mirrored=step(q.y,lake);
+    if(mirrored>.5){ q.y=2.*lake-q.y; q.x+=.01*sin(q.y*70.+t*2.); }
+    vec2 s=q-vec2(.08,.13);
+    float ghost=.45+.25*sin(t*.5+q.x*3.);
+    float planet=disc(s,.07);
+    vec2 e=turn(-.35)*s*vec2(1.,3.4);
+    float rings=ring(e,.16,.03)*(1.-planet*step(0.,(turn(-.35)*s).y));
+    vec3 saturn=mix(ink,C,planet*ghost);
+    saturn=mix(saturn,D,rings*ghost*(.6+.4*step(.5,fract(length(e)*40.))));
+    scene=mix(saturn,mix(saturn,B,.35),mirrored);
+    scene=mix(scene,D,(1.-smoothstep(.0,.004,abs(p.y-lake)))*.6);
   }else if(mode==9){
-    // Iapetus: paired eclipses exchange their illuminated halves.
-    float side=sign(p.x);
-    p.x=abs(p.x)-.173;
-    float r=length(p);
-    float terminator=side*(p.x+.15*sin(t)*sqrt(max(0.,1.-r*r/.021)));
-    vec3 face=mix(A,B,smoothstep(-.003,.003,terminator));
-    scene=mix(ink,mix(face,side>0.?C:D,step(.139,r)),1.-smoothstep(.144,.15,r));
+    // Iapetus: Saturn's rings as op-art bands, and a turning two-tone yin-yang.
+    vec2 e=turn(-.28)*(p-vec2(0.,.12))*vec2(1.,4.);
+    float r=length(e);
+    float annulus=step(.18,r)*step(r,.4);
+    float bands=step(.5,fract(r*26.-t*.6));
+    scene=mix(ink,mix(A,B,bands),annulus*.9);
+    // The moon itself: half dark, half bright, turning.
+    vec2 y=turn(t*.5)*(p-vec2(0.,.12))/.1;
+    float inside=step(length(y),1.);
+    float side=step(0.,y.x);
+    side=length(y-vec2(0.,.5))<.5?1.:length(y+vec2(0.,.5))<.5?0.:side;
+    if(length(y-vec2(0.,.5))<.15) side=0.;
+    if(length(y+vec2(0.,.5))<.15) side=1.;
+    scene=mix(scene,mix(A,B,side),inside);
+    scene=mix(scene,C,ring(y,1.,.06));
   }else if(mode==10){
-    // Miranda: four stair flights climb endlessly around an empty centre.
-    float a=atan(p.y,p.x+.00001)+.13*sin(t*.57);
-    float sector=mod(a+.785398,1.570796)-.785398;
-    vec2 q=length(p)*vec2(cos(sector),sin(sector));
-    float tread=fract(q.y*33.-t*1.6);
-    float edge=abs(q.x-.167-.025*tread);
-    vec3 stair=mix(B,D,.75*tread);
-    scene=mix(ink,mix(stair,C,step(.85,tread)),1.-smoothstep(.046,.05,edge));
+    // Miranda: Uranus rolls on its side; terrain tiles flip like cards.
+    vec2 u=p-vec2(.15,.18);
+    float planet=disc(u,.1);
+    vec2 v=turn(1.71+.2*sin(t*.3))*u; // 98° axial tilt, gently rolling
+    float bands=step(.5,fract(v.y*14.+t*.2));
+    float rings=ring(v*vec2(3.4,1.),.15,.02)*(1.-planet);
+    scene=mix(ink,mix(B,C,bands*.5),planet);
+    scene=mix(scene,D,rings);
+    // Tiles near the horizon, each turning over on its own beat.
+    vec2 g=(p-vec2(0.,-.12))*vec2(9.,9.);
+    vec2 id=floor(g), f=fract(g)-.5;
+    float spin=cos(t*1.8+hash1(id)*6.2832);
+    float tile=step(abs(f.x),.42*abs(spin))*step(abs(f.y),.42)*step(p.y,-.02)*step(-.2,p.y);
+    scene=mix(scene,spin>0.?A:D,tile*.9);
   }else if(mode==11){
-    // Triton: ice doubles descend through the shards in reverse.
-    p.x=abs(p.x)-.214;
-    p.y+=.13*sin(.87*t)+.016*floor(p.x*32.+t);
-    float d=wanderer(p/.123,-t*3.);
-    scene=mix(ink,mix(C,D,smoothstep(-.15,.01,d)),1.-smoothstep(.02,.07,d));
+    // Triton: nitrogen geysers rise eight kilometres, then the wind blows them sideways;
+    // Neptune's storm turns overhead.
+    vec2 n=p-vec2(-.18,.2);
+    float neptune=disc(n,.13);
+    vec2 spot=turn(t*.6)*(n-vec2(.04,-.03));
+    float swirl=sin(atan(spot.y,spot.x)*2.+length(spot)*60.);
+    float storm=(1.-smoothstep(.02,.035,length(spot*vec2(1.,1.6))))*step(0.,swirl);
+    scene=mix(ink,mix(B,C,step(.5,fract(n.y*8.))*.4),neptune);
+    scene=mix(scene,A,storm*neptune);
+    float top=.02+.02*sin(t*.7);
+    vec2 g1=p-vec2(.12,-.15), g2=p-vec2(.3,-.15);
+    float column=max(step(abs(g1.x),.005)*step(g1.y,top+.15)*step(0.,g1.y),
+                     step(abs(g2.x),.004)*step(g2.y,top+.1)*step(0.,g2.y));
+    float plume1=(1.-smoothstep(.0,.012,abs(g1.y-top-.15)))*step(0.,g1.x)*(1.-smoothstep(.1,.32,g1.x));
+    float plume2=(1.-smoothstep(.0,.01,abs(g2.y-top-.1)))*step(0.,g2.x)*(1.-smoothstep(.06,.24,g2.x));
+    float puff=.6+.4*sin(p.x*40.-t*3.);
+    scene=mix(scene,D,max(column,max(plume1,plume2)*puff));
   }
   // Visions live in the sky and far background only, never over the wall.
   return mix(ink,scene,sky*vision*farMix);

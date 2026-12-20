@@ -9,7 +9,7 @@ type Cell = 'perfect' | 'good' | 'fall';
 const SQUARE: Record<Cell, string> = { perfect: '🟨', good: '🟦', fall: '🟥' };
 
 /** What gets kept and shared: the first finish of the day. */
-interface Result { grid: string; from: number; time: number; falls: number; gold: number }
+interface Result { grid: string; from: number; time: number; falls: number; gold: number; score?: number }
 
 /**
  * One short climb a day, the same for everyone: the world and the seed for its
@@ -41,10 +41,10 @@ export class Daily {
     return !!this.result;
   }
 
-  /** The first row: the rest ledge about MOVES rows below the summit. */
+  /** The first row: the last rest ledge at least MOVES rows below the summit. */
   startStep(last: number, interval: number): number {
     this.last = last;
-    this.start = Math.max(0, Math.ceil((last - MOVES) / interval) * interval);
+    this.start = Math.max(0, Math.floor((last - MOVES) / interval) * interval);
     this.cells = Array(last - this.start).fill(undefined);
     this.time = 0;
     return this.start;
@@ -79,10 +79,18 @@ export class Daily {
   }
 
   /** The result on screen: the grid and a line of stats. */
+  /** Today's score: the best of the day is kept with the result. */
+  score(points: number): void {
+    if (!this.result) return;
+    this.result.score = Math.max(this.result.score ?? 0, points);
+    try { localStorage.setItem(KEY + this.number, JSON.stringify(this.result)); } catch { /* session only */ }
+  }
+
   summary(): string {
     const r = this.result!;
     const falls = r.falls === 1 ? '1 fall' : r.falls + ' falls';
-    return r.grid + '\n' + clock(r.time) + '  ·  ' + falls + '  ·  ' + r.gold + '% gold';
+    return r.grid + '\n' + clock(r.time) + '  ·  ' + falls + '  ·  ' + r.gold + '% gold' +
+      (r.score !== undefined ? '\nToday\'s best  ·  ' + r.score.toLocaleString('en-GB') : '');
   }
 
   /** The text to share, with a link straight to today's climb. */

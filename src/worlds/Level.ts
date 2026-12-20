@@ -1,10 +1,13 @@
 import { returnField } from '../fx/Return';
 import { horizon } from '../fx/Horizon';
 import * as THREE from 'three';
-import { createSky, ranges, spindrift } from '../fx/Sky';
+import { createSky, ranges, sunDisc } from '../fx/Sky';
 import { earthrise, highlands, mare } from '../fx/Lunar';
 import { createStarfield } from '../fx/Starfield';
 import { createMountain } from './Mountain';
+import { createPlain } from './Plain';
+import { instances, scatter, type Placement } from './Rocks';
+import { posterMaterial } from './Mountain';
 import { placeRoute, routeSpan, zoneAt } from './Route';
 import { StoneView } from './Stones';
 import { summitFlag } from './Flag';
@@ -22,9 +25,8 @@ export function buildLevel(world: World) {
   scene.add(backdrop,landscape);
   const globe = sky.earth ? earthrise(sky.earth) : null;
   let dome: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | null = null;
-  const ice = world.weather.windKmh > 0 ? spindrift() : null;
   if (globe) {
-    backdrop.add(globe);
+    backdrop.add(globe, sunDisc(sky));
     landscape.add(mare(world),highlands(terrain.seed));
   } else {
     dome = createSky(sky) as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
@@ -33,28 +35,45 @@ export function buildLevel(world: World) {
     peaks.position.y=-terrain.height;
     landscape.add(peaks);
   }
-  if (ice) scene.add(ice);
-  const mountain = createMountain(world, routeSpan(world, terrain.height).base);
-  const route = placeRoute(world, mountain.mesh, mountain.summit);
+  const span = routeSpan(world, terrain.height);
+  const mountain = createMountain(world, span.base);
+  const route = placeRoute(world, mountain.mesh, mountain.summit, mountain.profile.lean);
   const stones = new StoneView(route, world);
-  // A shelf under each ledge row, wide enough to stand on with both boots.
+  // The rock kit, as one instanced mesh per piece, shaded like the face.
+  const zoneOf = (_x: number, y: number) =>
+    zoneAt(world.zones, world.summitM * (y - span.base) / (terrain.height - span.base));
+  // Three fog layers across the route; the kit shares the face's fog.
+  const haze = mountain.material.uniforms;
+  haze.hazeY.value.set(...[.3, .58, .84].map(f => span.base + (span.top - span.base) * f) as [number, number, number]);
+  const kitPoster = posterMaterial(world, true);
+  Object.assign(kitPoster.uniforms, {hazeY: haze.hazeY, hazeTime: haze.hazeTime});
+  const kit = kitPoster.material;
+  const placed = scatter(terrain.seed, mountain.profile, route, zoneOf);
+  const rocks = new THREE.Group();
+  rocks.add(instances('buttress', placed.buttress, kit), instances('overhang', placed.overhang, kit),
+    instances('ledge', placed.ledge, kit));
+  // A blue lip on each rest ledge, the cue to stop and breathe.
   const ledges = route.rows.filter((row, r) => r > 0 && row[0].kind === 'ledge');
   if(ledges.length){
-    const count=ledges.length;
-    const stone=new THREE.CylinderGeometry(.8,.58,.36,8);
-    stone.scale(1.25,1,.46); // shallow: the body climbs past it
-    const shelf=new THREE.InstancedMesh(stone,new THREE.MeshLambertMaterial({color:palette.rock[3],flatShading:true}),count);
     const rim=new THREE.InstancedMesh(new THREE.CylinderGeometry(.82,.82,.045,8).scale(1.25,1,.46),
-      new THREE.MeshBasicMaterial({color:0x56caff}),count);
+      new THREE.MeshBasicMaterial({color:0x56caff}),ledges.length);
     const place=new THREE.Matrix4();
-    for(let j=0;j<count;j++){
-      const [l,r]=ledges[j];
-      const x=(l.pos.x+r.pos.x)/2, y=Math.min(l.pos.y,r.pos.y), z=(l.pos.z+r.pos.z)/2;
-      shelf.setMatrixAt(j,place.makeTranslation(x,y-.25,z-.02));
-      rim.setMatrixAt(j,place.makeTranslation(x,y-.106,z));
-    }
-    scene.add(shelf,rim);
+    ledges.forEach(([l,r],j)=>{
+      rim.setMatrixAt(j,place.makeTranslation((l.pos.x+r.pos.x)/2,Math.min(l.pos.y,r.pos.y)-.106,(l.pos.z+r.pos.z)/2));
+    });
+    scene.add(rim);
   }
+  // The plain below, its mesas drawn by the kit.
+  let mesas: THREE.InstancedMesh | null = null;
+  const plain = createPlain(world, (list, sizes) => {
+    if (!list.length) return;
+    const at: Placement[] = list.map((position, i) => ({position, rotation: i * 2.4, scale: sizes[i], zone: 0}));
+    mesas = instances('mesa', at, kit);
+  });
+  plain.group.position.y = -60;
+  if (mesas) plain.group.add(mesas);
+  if (!globe) landscape.add(plain.group);
+  scene.add(mountain.massif, rocks);
   const field=world.id==='pluto'?returnField(mountain.summit):undefined;
   if(field) scene.add(field.group);
   const flag=summitFlag(mountain.summit,world.weather.windKmh);
@@ -100,6 +119,6 @@ export function buildLevel(world: World) {
     // Inside the cloud, the far ranges and the stars are gone.
     landscape.visible=stars.visible=fog.far>120;
   }
-  return { field,updateHorizon,updateSky,scene, backdrop, landscape, ice, globe, route, stones, dome, summit:mountain.summit,
+  return { plain, field,updateHorizon,updateSky,scene, rocks, massif:mountain.massif, poster:mountain.material, backdrop, landscape, globe, route, stones, dome, summit:mountain.summit,
     cliff: mountain.mesh, flag };
 }

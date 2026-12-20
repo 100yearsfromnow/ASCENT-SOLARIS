@@ -18,7 +18,7 @@ test('visions stay off the wall, which keeps its shape',()=>{
   const visions=readFileSync(new URL('../src/fx/visions.glsl',import.meta.url),'utf8');
   assert.match(visions,/sky\*vision\*farMix/);
   assert.match(shader,/vec3 wall=mix\(raw,tone,min\(\.7,/);
-  assert.match(shader,/\.0034\*min\(1\.,/,'the wall ripple is capped');
+  assert.match(shader,/\.0034\*strength\*min\(1\.,/,'the wall ripple is capped (and eased in the clarity bubble)');
 });
 
 test('all twelve apparitions use procedural geometry without extra reads or loops',()=>{
@@ -26,4 +26,14 @@ test('all twelve apparitions use procedural geometry without extra reads or loop
   assert.doesNotMatch(shader,/\b(?:texture\w*|shifted|for|while)\s*\(/);
   const modes=Array.from(shader.matchAll(/mode==(\d+)/g),m=>Number(m[1]));
   assert.deepEqual(modes.sort((a,b)=>a-b),Array.from({length:12},(_,i)=>i+1));
+});
+
+test('no silhouettes: no wanderer() and no human or climber-shaped figure in any vision',()=>{
+  const shader=readFileSync(new URL('../src/fx/visions.glsl',import.meta.url),'utf8');
+  const frag=readFileSync(new URL('../src/fx/trip.frag',import.meta.url),'utf8');
+  for(const text of [shader,frag]){
+    assert.doesNotMatch(text,/wanderer/);
+    const source=text.replace(/\/\/.*$/gm,''); // code only, not comments
+    assert.doesNotMatch(source,/\b(?:silhouette|helmet|climber|party|doubles)\b/i);
+  }
 });

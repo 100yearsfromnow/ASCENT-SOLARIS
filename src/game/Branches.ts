@@ -6,9 +6,11 @@ export const routes={
   Extreme:{cost:1.28,offset:.36,points:3}
 };
 
-// Each section ends at a shared ledge, including on the shortest route.
+// Each section ends at a shared ledge, including on the shortest route. The three
+// forks are spread over the ledges that still have a whole section above them.
 export function forks(last:number,interval:number){
-  return [interval,Math.floor(last/(3*interval))*interval,Math.floor(2*last/(3*interval))*interval];
+  const ledges=Math.max(1,Math.floor((last-4)/interval)-1);
+  return [1,Math.max(1,Math.round((1+ledges)/2)),ledges].map(j=>j*interval);
 }
 
 export function branchStep(path:Path,row:number,last:number,interval:number){

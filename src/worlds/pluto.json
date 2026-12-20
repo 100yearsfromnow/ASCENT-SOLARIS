@@ -24,11 +24,7 @@
     "sun": {
       "color": "#FFF6B0",
       "intensity": 2.15,
-      "direction": [
-        -1,
-        0.24,
-        -0.35
-      ]
+      "direction": [-1, 0.2, -1.2], "au": 39.5
     },
     "ambient": {
       "color": "#d6deff",
@@ -59,6 +55,7 @@
     "seed": 1076,
     "slope": 0.16
   },
+  "landscape": {"ice":10,"craters":6},
   "hazards": [
     {
       "kind": "shadow",
@@ -78,12 +75,13 @@
     "type": "vacuum",
     "staminaM": 0,
     "energyCost": 5.74,
-    "checkpointSteps": 11,
+    "checkpointSteps": 36,
     "recoverySec": 1.05,
     "restSec": 2.3
   },
+  "scoreStars": [0, 3050, 6100],
   "climb": {
-    "metresPerRow": 47,
+    "metresPerRow": 41.3,
     "exposure": 1,
     "rowGap": 0.55
   },

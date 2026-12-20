@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Breath } from '../suit/Breath';
+import { CREAM, NIGHT } from './brand';
 
 export function holdRadius(width:number){
   return Math.max(29,Math.min(41,width*.087));
@@ -14,6 +15,13 @@ export class Target {
     new THREE.RingGeometry(.955,1,40,1,i*2.094,4.45),this.ring.material));
   private readonly sparks=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),
     new THREE.MeshBasicMaterial({color:0xffdf81,depthTest:false,depthWrite:false,transparent:true}),8);
+  // The next hold itself: a cream core in a solid one-pixel night outline, the brightest
+  // thing on screen. The ring around it pulses in the timing colour.
+  private readonly core=new THREE.Mesh(new THREE.CircleGeometry(1,16),
+    new THREE.MeshBasicMaterial({color:CREAM,depthTest:false,depthWrite:false}));
+  private readonly outline=new THREE.Mesh(new THREE.CircleGeometry(1,16),
+    new THREE.MeshBasicMaterial({color:NIGHT,depthTest:false,depthWrite:false}));
+  private pixel=1;
   private readonly matrix=new THREE.Matrix4();
   private age=1;
   private time=0;
@@ -55,15 +63,18 @@ export class Target {
     camera.add(this.sparks);
     this.ring.traverse(o=>{o.layers.set(1);o.renderOrder=20;});
     camera.add(this.ring);
+    for(const [i,m] of [this.outline,this.core].entries()){ m.layers.set(1); m.renderOrder=22+i; camera.add(m); }
     this.resize(camera);
     this.hide();
   }
-  resize(camera:THREE.PerspectiveCamera){
+  resize(camera:THREE.PerspectiveCamera,pixel=this.pixel){
     this.unit=2*Math.tan(camera.fov*Math.PI/360)/innerHeight;
+    this.pixel=pixel;
   }
   gap(on:boolean){ this.arc.visible=on; }
   sonar(on:boolean){ this.sonarOn=on; }
   hide(){
+    this.core.visible=this.outline.visible=false;
     this.ring.visible=this.sonarOn;
     if(this.sonarOn){
       this.arc.visible=false;
@@ -97,6 +108,13 @@ export class Target {
     this.ring.rotation.z=this.vivid && !this.arc.visible ? this.time*2:0;
     if(!this.vivid) this.ring.scale.setScalar(this.radius*this.unit);
     this.ring.material.opacity=b.open?1:.75;
+    // Timing colour: red when blocked or missed, gold on the beat, cyan when open.
     this.ring.material.color.setHex(this.missTime||blocked?0xff7356:b.onBreath?0xffdf81:b.open?0x99ffff:0xdfebfa);
+    const r=Math.max(2.5,Math.round(this.radius*.16/this.pixel))*this.pixel;
+    this.core.visible=this.outline.visible=true;
+    this.core.position.copy(this.ring.position);
+    this.outline.position.copy(this.ring.position);
+    this.core.scale.setScalar(r*this.unit);
+    this.outline.scale.setScalar((r+this.pixel)*this.unit);
   }
 }

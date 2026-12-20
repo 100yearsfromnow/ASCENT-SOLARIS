@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pixelScale } from './pixelScale';
 
 const COUNT = 24;
 const LIFE = .09; // seconds a flash stays lit
@@ -20,14 +21,15 @@ export class Flashes {
     this.geometry.setAttribute('position', new THREE.BufferAttribute(this.position, 3));
     this.geometry.setAttribute('life', new THREE.BufferAttribute(this.life, 1));
     this.object = new THREE.Points(this.geometry, new THREE.ShaderMaterial({
-      transparent: true, depthTest: false, depthWrite: false,
+      transparent: true, depthTest: false, depthWrite: false, uniforms: {pixelScale},
       vertexShader: `
         attribute float life;
+        uniform float pixelScale;
         varying float alpha;
         void main(){
           alpha=life;
           gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-          gl_PointSize=life>0. ? 1. : 0.;
+          gl_PointSize=life>0. ? floor(pixelScale+.5) : 0.;
         }`,
       fragmentShader: `
         varying float alpha;

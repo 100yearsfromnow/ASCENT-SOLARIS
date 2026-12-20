@@ -30,16 +30,16 @@ test('three choices on each world with an attainable discovery after each',()=>{
 });
 
 test('a saved choice survives returning, with a pending fork left open',()=>{
-  const b=new Branches(195,12,60,'Safe');
-  assert.equal(b.next,60);
+  const b=new Branches(150,36,72,'Safe');
+  assert.equal(b.next,72);
   b.choices.push('Extreme');
-  const resumed=new Branches(195,12,63,b.choices.join(','));
+  const resumed=new Branches(150,36,75,b.choices.join(','));
   assert.equal(resumed.active,'Extreme');
-  assert.equal(resumed.next,120);
-  assert.equal(resumed.rewardAt(71),undefined);
-  assert.equal(resumed.rewardAt(72),'Extreme');
-  assert.equal(new Branches(195,12,0,'Safe').active,undefined);
-  assert.equal(new Branches(195,12,12,'invalid').next,12);
+  assert.equal(resumed.next,108);
+  assert.equal(resumed.rewardAt(107),undefined);
+  assert.equal(resumed.rewardAt(108),'Extreme');
+  assert.equal(new Branches(150,36,0,'Safe').active,undefined);
+  assert.equal(new Branches(150,36,36,'invalid').next,36);
 });
 
 test('each field note scores once, even after revisiting the same ledge',()=>{

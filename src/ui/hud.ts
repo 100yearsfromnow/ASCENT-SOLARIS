@@ -40,6 +40,7 @@ class Line {
 
   private readonly host:HTMLElement;
   private readonly phase:number;
+  get connected(){ return this.host.isConnected; }
   constructor(host:HTMLElement,phase:number){
     this.host=host;
     this.phase=phase;
@@ -170,6 +171,9 @@ class Line {
   }
 }
 
+/** The words on a menu screen: headings, copy, labels on the sticker plates. */
+export const MENU_WORDS=':scope > small,:scope > h1,:scope > p,:scope > a,nav button > span,:scope > button > span,.lines b,:scope > div:not(.lines)';
+
 export class Hud {
   private lines:Line[];
   private time=0;
@@ -177,9 +181,25 @@ export class Hud {
   private kick:Kick='tap';
   private pixel=1;
 
+  private readonly seen=new WeakSet<HTMLElement>();
+  private dirty:HTMLElement[]=[];
   constructor(container:HTMLElement){
-    const nodes=container.querySelectorAll<HTMLElement>('.hint,.caption,.story,.summit-title,button,a.card');
-    this.lines=Array.from(nodes,(node,i)=>new Line(node,i*.77));
+    const nodes=container.querySelectorAll<HTMLElement>('.hint,.caption,.streak,.story,.summit-title,button,a.card');
+    this.lines=Array.from(nodes,(node,i)=>{ this.seen.add(node); return new Line(node,i*.77); });
+    // Menu screens are built on demand: every word on them wobbles too.
+    for(const root of container.querySelectorAll<HTMLElement>('.expedition,.session-controls')){
+      new MutationObserver(()=>{ if(!this.dirty.includes(root)) this.dirty.push(root); }).observe(root,{childList:true});
+      this.dirty.push(root);
+    }
+  }
+  /** Give each new word host on a menu its own wobbling line; forget the ones taken off screen. */
+  scan(root:HTMLElement){
+    for(let i=this.lines.length-1;i>=0;i--) if(!this.lines[i].connected) this.lines.splice(i,1);
+    for(const node of root.querySelectorAll<HTMLElement>(MENU_WORDS)){
+      if(this.seen.has(node)) continue;
+      this.seen.add(node);
+      this.lines.push(new Line(node,this.lines.length*.77));
+    }
   }
   resize(pixel:number){
     this.pixel=pixel;
@@ -188,6 +208,7 @@ export class Hud {
   fire(kick:Kick){this.kick=kick;this.last=this.time;}
   update(dt:number,vivid:boolean,playing:boolean,energy:number){
     this.time+=dt;
+    while(this.dirty.length) this.scan(this.dirty.pop()!);
     if(!vivid) this.last=-5;
     const amp=vivid?(playing?.61+1.03*energy:1.16):0;
     for(const line of this.lines) line.update(this.time,amp,this.pixel,this.kick,this.time-this.last,playing);

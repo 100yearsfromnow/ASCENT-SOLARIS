@@ -11,7 +11,7 @@
   },
   "weather": {
     "windKmh": 0,
-    "gustKmh": 0
+    "gustKmh": 0, "spray": "lava"
   },
   "sky": {
     "top": "#060617",
@@ -24,11 +24,7 @@
     "sun": {
       "color": "#F5E9C8",
       "intensity": 2.15,
-      "direction": [
-        -1,
-        0.24,
-        -0.35
-      ]
+      "direction": [-1, 0.2, -1.2], "au": 5.2
     },
     "ambient": {
       "color": "#d6deff",
@@ -59,6 +55,7 @@
     "seed": 561,
     "slope": 0.29
   },
+  "landscape": {"lava":10,"vents":6,"mesas":5},
   "hazards": [
     {
       "kind": "tremor",
@@ -78,12 +75,13 @@
     "type": "vacuum",
     "staminaM": 0,
     "energyCost": 4.9399999999999995,
-    "checkpointSteps": 10,
+    "checkpointSteps": 36,
     "recoverySec": 1.05,
     "restSec": 2.3
   },
+  "scoreStars": [0, 3000, 6050],
   "climb": {
-    "metresPerRow": 172,
+    "metresPerRow": 116.7,
     "exposure": 1,
     "rowGap": 0.55
   },
