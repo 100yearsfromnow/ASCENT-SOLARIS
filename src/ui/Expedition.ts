@@ -13,6 +13,8 @@ export class Expedition {
   screen:Screen='home';
   difficulty:Difficulty='Standard';
   assist=read('assist')==='yes';
+  /** Pro: drag a hand or boot onto a stone; stone kinds and balance matter. Off by default. */
+  pro=read('pro')==='yes';
   intro=0;
   private panel=document.createElement('section');
   private controls=document.createElement('aside');
@@ -96,8 +98,9 @@ export class Expedition {
       'Use the speaker above to mute sound.\n'+
       (this.assist?'Assistance braces and clears gaps with a tap.':
       this.difficulty==='Extreme'?'Missed leaps can cause falls.':this.difficulty==='Relaxed'?'Leap at any time. Longer catches.':'Wide leap timing. Misses allow a retry.'),
-      [['difficulty','Difficulty · '+this.difficulty],['assist','Assistance · '+(this.assist?'On':'Off')],['back','Done']]);
-    store('difficulty',this.difficulty);store('assist',this.assist?'yes':'no');
+      [['difficulty','Difficulty · '+this.difficulty],['assist','Assistance · '+(this.assist?'On':'Off')],
+        ['pro','Pro: place limbs · '+(this.pro?'On':'Off')],['back','Done']]);
+    store('difficulty',this.difficulty);store('assist',this.assist?'yes':'no');store('pro',this.pro?'yes':'no');
   }
   get fromPause(){return this.back==='pause';}
   pause(daily:boolean,training:boolean){

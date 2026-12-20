@@ -24,6 +24,7 @@ import { Climber } from '../climber/Climber';
 import { PixelRenderer } from '../fx/PixelRenderer';
 import { Touch, type KeyAction } from '../input/Touch';
 import { HOLDS, slick, slipReason, type Texture } from '../climber/Holds';
+import type { StoneKind } from '../worlds/World';
 import { balance, emptyBalance, keepHigher, limbCap } from '../climber/Body';
 import { Breath } from '../suit/Breath';
 import { SuitRing } from '../suit/SuitRing';
@@ -80,6 +81,12 @@ export class Game {
   private holdTime=0;
   private get classic(){return !this.training && params.get('controls')==='classic';}
   private get difficulty(){return this.daily?'Standard':this.ui.difficulty;}
+  /** Pro mode: limbs can be dragged onto stones, and each kind of stone holds differently. */
+  private get pro(){return this.ui.pro && !this.classic && !this.training;}
+  /** How a stone behaves. Out of Pro (and classic) mode every stone is a standard edge. */
+  private feel(kind:StoneKind):StoneKind{
+    return this.pro || this.classic || kind==='summit' || kind==='ledge' ? kind : 'edge';
+  }
   private get assisted(){return !this.daily && !this.training && !this.classic && this.ui.assist;}
   private get guided(){return !this.classic && !this.daily && this.world.id==='earth' && this.current<12;}
   private preview=Object.values(trips).find(p=>p.id===params.get('tripPreview'));
@@ -347,6 +354,7 @@ export class Game {
         ui.difficulty=ui.difficulty==='Standard'?'Extreme':ui.difficulty==='Extreme'?'Relaxed':'Standard';
         ui.settings();break;
       case 'assist': ui.assist=!ui.assist;ui.settings();break;
+      case 'pro': ui.pro=!ui.pro;ui.settings();break;
       case 'back': if(ui.fromPause) ui.pause(!!this.daily,this.training);else ui.home();break;
       case 'pause':
         if(!this.climber.busy && !this.falling){ this.saved=-1;this.save(); }
@@ -476,8 +484,8 @@ export class Game {
   /** Where the weight is: the hips settle over it, and a poor stance sways and recovers slowly. */
   private weigh(){
     const s=this.route.stones, g=this.grips;
-    const footing=(HOLDS[s[g[2]].kind].stability+HOLDS[s[g[3]].kind].stability)/2;
-    const grip=(HOLDS[s[g[0]].kind].grip+HOLDS[s[g[1]].kind].grip)/2;
+    const footing=(HOLDS[this.feel(s[g[2]].kind)].stability+HOLDS[this.feel(s[g[3]].kind)].stability)/2;
+    const grip=(HOLDS[this.feel(s[g[0]].kind)].grip+HOLDS[this.feel(s[g[1]].kind)].grip)/2;
     balance(g.map(i=>s[i].pos),footing,grip,this.gravity,this.body);
     this.climber.weight=this.body.feet;
     this.climber.steady=this.body.steady;
@@ -699,7 +707,7 @@ export class Game {
     if(!this.training) keepHigher(next,this.grips,i=>stones[i].row,i=>stones[i].pos.x,this.kept);
     else this.kept.splice(0,4,...next);
     // The hands' new stones set the effort: jugs are cheap, crimps and slopers cost more.
-    const holds=(HOLDS[stones[this.kept[0]].kind].hand+HOLDS[stones[this.kept[1]].kind].hand)/2;
+    const holds=(HOLDS[this.feel(stones[this.kept[0]].kind)].hand+HOLDS[this.feel(stones[this.kept[1]].kind)].hand)/2;
     const scale=holds*this.climate.cost*this.radiation.cost*config.cost*(this.line?routes[this.line].cost:1);
     const risk=this.challenge?.attempt(beat,gap,this.training || r.flow ? 0:scale);
     if(risk){
@@ -925,7 +933,7 @@ export class Game {
   /** The player can take a limb now: climbing, still, and not in the training lessons or classic mode. */
   private get handsFree(){
     const a=this.challenge;
-    return this.ui.screen==='play' && !this.classic && !this.training && !!a && !this.briefing && !this.travelling &&
+    return this.ui.screen==='play' && this.pro && !!a && !this.briefing && !this.travelling &&
       this.atlas.canvas.hidden && this.summitTime<0 && !this.falling && !this.climber.busy && !this.reachDirty &&
       !a.resting && this.current<this.last && !this.run.queued;
   }
@@ -1254,11 +1262,13 @@ export class Game {
       this.feedbackLeft=Math.max(0,this.feedbackLeft-dt);
       const guide=this.training && this.lesson===1 ? (this.braced?'Keep holding…':'Hold anywhere to brace against wind'):
         this.training && this.lesson===2 ? 'Release, then swipe up to leap':
-        this.guided ? (this.current<5?'Tap anywhere to climb':this.current<8?'Tap on gold for a faster, cheaper move':'Or drag a hand or boot onto a stone'):'';
+        this.guided ? (this.current<5?'Tap anywhere to climb':this.current<8?'Tap on gold for a faster, cheaper move':this.pro?'Or drag a hand or boot onto a stone':hint):'';
       // Danger first, then what the player's own limb just did, then the guide.
       const limbNote=a.brittle?a.message():this.feedbackLeft>0 && this.feedback===this.said?this.feedback:'';
       const danger=[e.message,rad.warning?'Solar flare · Hold still':''].filter(Boolean).join(' · ');
-      const msg=a.resting?(this.discovery || a.message()):(this.training?'':danger) || limbNote || guide || danger || (
+      // Out of Pro mode the hint line only carries the three controls (and danger, and rest).
+      const msg=!this.pro && !this.training ? (a.resting?(this.discovery || a.message()):danger || hint) :
+        a.resting?(this.discovery || a.message()):(this.training?'':danger) || limbNote || guide || danger || (
         rad.flaring?'Solar flare · Shelter':this.braced?'Braced':this.feedbackLeft>0 && this.feedback.startsWith('Almost')?this.feedback:
         a.energy<12?'Release to restore stamina':this.ahead.gap?(this.assisted||this.run.flow?'Tap to leap':this.difficulty==='Extreme'?'Swipe up on gold':this.difficulty==='Relaxed'?'Swipe up to leap':'Swipe up on cyan or gold'):
         a.energy<26?'Low stamina · Pause to recover':hint);
