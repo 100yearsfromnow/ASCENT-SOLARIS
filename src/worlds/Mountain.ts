@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { pixelScale } from '../fx/pixelScale';
-import { zoneAt } from './Route';
+import { routeSpan, zoneAt } from './Route';
+import { lunarFaults } from './Traverse';
 import type { World } from './World';
 
 function noise(x: number, y: number) {
@@ -39,8 +40,9 @@ export function profile(world: World) {
     return [ramp * (2.4 + .8 * drop), ramp * (2.7 + 1.25 * drop)] as const;
   };
   /** Off the route the rock gets its big shapes; on the route it stays climbable. */
-  const everest=world.id==='earth';
-  const wild = (x: number) => everest && x>0 ? smooth(x,5.6,8) : smooth(Math.abs(x), 2.3, 4.8);
+  const everest=world.id==='earth', lunar=world.id==='moon';
+  const span=routeSpan(world,height), interval=world.hazard?.checkpointSteps??12;
+  const wild = (x: number) => (everest || lunar) && x>0 ? smooth(x,lunar?6.6:5.6,lunar?9:8) : smooth(Math.abs(x), 2.3, 4.8);
   /** z of the face at x, `drop` metres below the summit. */
   function face(x: number, drop: number, coarse = false) {
     const y = height - drop;
@@ -52,12 +54,26 @@ export function profile(world: World) {
     z -= x < 0 ? .45 * turn * turn + .06 * x * x + .3 * x * x / Math.max(left, .5) : .33 * x * x / Math.max(right, .5);
     // A convex shoulder wraps the eastern face away from the main line.
     if(everest) z-=.92*Math.max(0,Math.min(5,x-1.45));
+    if(lunar){
+      // A broad crater shoulder; transverse scars cut the rim between
+      // launch and landing anchors, deeper off-route than under the boots.
+      const row=(y-span.base)/world.climb.rowGap;
+      const local=((row%interval)+interval)%interval;
+      z-=3.1*smooth(x,1.4,6.8);
+      for(const fault of lunarFaults){
+        const d=Math.abs(local-fault-1.5);
+        z-=(.4+1.9*smooth(x,5.5,9))*smooth(x,1.4,3.1)*(1-smooth(d,.5,1.35));
+      }
+      const bowl=Math.hypot((x-11)/6.5,(local-19)/10);
+      z-=3.2*(1-smooth(bowl,.25,1.0))*smooth(x,5.8,8);
+      z+=1.1*(1-smooth(Math.abs(bowl-1),.05,.24))*smooth(x,6,8);
+    }
     const m = wild(x);
     // Buttresses and arêtes, running up the face.
     z += (.1 + 1.7 * m) * tri(x / (3.3 + .8 * Math.sin(x * .21 + phase)) + .015 * y + phase);
     if (coarse) return z + 3 * (tri(x / 13 + .004 * y) - 1); // never in front of the detailed face
     // Stepped ledges every few metres; the band below juts out as a shelf.
-    const step = 2.6 + .9 * noise(Math.floor(x / 5) + seed, 1);
+    const step = (lunar?4.2:2.6) + .9 * noise(Math.floor(x / 5) + seed, 1);
     const band = (y + .9 * Math.sin(x * .29 + phase)) / step;
     z += (.06 + .72 * m) * (band - Math.floor(band));
     // Cracks and chimneys.
@@ -108,6 +124,10 @@ export function posterMaterial(world: World, instanced = false) {
     pal: {value: pal}, zoneInfo: {value: info},
     sunDir: {value: new THREE.Vector3(sun.direction[0], sun.direction[1], Math.abs(sun.direction[2]) + .37).normalize()},
     lightScale: {value: Math.PI / Math.max(.05, lum(sun.color, sun.intensity) + lum(ambient.color, ambient.intensity))},
+    lunarPeak: {value: world.id==='moon'?world.terrain.height:-1},
+    lunarBase: {value: routeSpan(world,world.terrain.height).base},
+    lunarGap: {value: world.climb.rowGap},
+    lunarInterval: {value: world.hazard?.checkpointSteps??12},
     icePeak: {value: world.id==='earth'?world.terrain.height:-1},
     cream: {value: new THREE.Color('#FFF0D6')},
     occlusion: {value: 1},
@@ -138,7 +158,7 @@ export function posterMaterial(world: World, instanced = false) {
         uniform vec3 pal[48];
         uniform vec2 zoneInfo[8];
         uniform vec3 sunDir, cream;
-        uniform float icePeak;
+        uniform float icePeak, lunarPeak, lunarBase, lunarGap, lunarInterval;
         uniform float lightScale, occlusion, pixelScale, hazeDensity, hazeTime;
         uniform vec3 hazeY, hazeColor;
         varying vec2 vInfo;
@@ -158,6 +178,10 @@ export function posterMaterial(world: World, instanced = false) {
         float checker = mod(px.x + px.y, 2.);
         vec2 q = vec2(vWorld.x + .6 * vWorld.z, vWorld.y);
         // Project onto the face, with staggered joints and a diagonal fracture per slab.
+        if(lunarPeak>0.) {
+          // Larger impact-fractured plates rather than sedimentary beds.
+          q=vec2(q.x*.72+.55*q.y,q.y*.58-.29*q.x);
+        }
         float bed = (q.y + .18*q.x + .27*abs(mod(q.x,4.)-2.)) / 1.65;
         float row = floor(bed), v = fract(bed);
         float col = q.x/2.65 + .42*v + posterHash(vec2(row,3.));
@@ -180,6 +204,17 @@ export function posterMaterial(world: World, instanced = false) {
           vec3 blue=tone==0?vec3(.013,.057,.16):tone==1?vec3(.023,.24,.42):
             tone==2?vec3(.12,.61,.81):vec3(.56,.91,1.);
           posterColor=flute<.068?vec3(.025,.15,.32):blue;
+        }
+        if(lunarPeak>0.){
+          float x=vWorld.x+0.2*(lunarPeak-vWorld.y);
+          float shade=smoothstep(1.8,6.4,x);
+          if(shade>.45) tone=max(0,tone-1);
+          // Render the geological scar as a continuous shadow, not another HUD marker.
+          float local=mod((vWorld.y-lunarBase)/lunarGap,lunarInterval);
+          float edge=.19*sin(x*1.3)+.10*sin(x*4.);
+          float fault=min(abs(local-16.5+edge),abs(local-26.5+edge));
+          if(x>2.+.25*sin(vWorld.y*2.) && fault<.82) tone=0;
+          posterColor=pal[base+tone];
         }
         if (tone < 2) {
           vec2 dotCell = mod(px,4.)-1.5;

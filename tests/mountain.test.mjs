@@ -67,3 +67,41 @@ test('Everest has four ice traverses with independent holds and a shared exit',a
     }
   }
 });
+
+test('Moon: four crater rims, offset anchors and two three-row launches per rim',async()=>{
+  const {stance}=await import('../src/worlds/Route.ts');
+  const {crossing,lunarStep,lunarBootCap,lunarLaunch,charge}=await import('../src/worlds/Traverse.ts');
+  const w=load('moon'), span=routeSpan(w,w.terrain.height);
+  const m=createMountain(w,span.base), route=placeRoute(w,m.mesh,m.summit,m.profile.lean);
+  const interval=w.hazard.checkpointSteps;
+  const forks=route.rows.map((_,i)=>i).filter(i=>crossing(i,route.last,interval));
+  assert.deepEqual(forks,[7,43,79,115]);
+  for(const start of forks){
+    const exit=start-7+interval;
+    for(const row of [start,exit]) assert.deepEqual(stance(route,row),stance(route,row,0,interval));
+    const launches=[];
+    for(let row=start;row<exit;){
+      const next=lunarStep(row,route.last,interval);
+      if(next.gap){
+        launches.push(row-start+7);
+        assert.equal(next.row-row,3);
+        assert.equal(lunarBootCap(row,route.last,interval,true),row);
+      }
+      const grips=stance(route,row,0,interval), land=stance(route,next.row,0,interval);
+      for(let i=0;i<4;i++) assert.ok(route.stones[grips[i]].pos.distanceTo(route.stones[land[i]].pos)<(next.gap?3.4:1.7), `row ${row} limb ${i}: ${route.stones[grips[i]].pos.distanceTo(route.stones[land[i]].pos)}`);
+      assert.ok(next.row<=exit);
+      row=next.row;
+    }
+    assert.deepEqual(launches,[15,25]);
+    const mid=start+13;
+    assert.ok(route.stones[stance(route,mid,0,interval)[2]].pos.x-route.stones[stance(route,mid)[2]].pos.x>4);
+    assert.equal(lunarBootCap(start-2,route.last,interval,false),start);
+  }
+  assert.equal(lunarBootCap(147,route.last,interval,false),route.last);
+  assert.equal(lunarLaunch(false,true,.95,.32),'charge');
+  assert.equal(lunarLaunch(true,charge(200),.95,.32),'charge');
+  assert.equal(lunarLaunch(true,charge(700),.15,.32),'timing');
+  assert.equal(lunarLaunch(true,charge(700),.55,.32),'land');
+  assert.equal(lunarLaunch(true,charge(700),0,0),'land');
+  assert.equal(lunarLaunch(true,charge(1300),.95,.32),'charge');
+});
