@@ -13,6 +13,9 @@ const LEG = 0.72;
 const OUT = 0.405; // body centre distance out from the wall
 const GRIP_OUT = 0.1; // ...pulled in while bracing against the wind
 const BOOT_OUT = 0.04; // boots stand a little proud of the stone
+const MAX_RATE = 1.25; // fastest a clip plays, times its own speed
+const JUMP_FROM = 0.24; // the jump clip's crouch ends here; a leap starts in the air
+const IDLE_AFTER = 0.3; // seconds braced or resting before the idle clip takes over
 const UP = new THREE.Vector3(0, 1, 0);
 const DOWN = new THREE.Vector3(0, -1, 0);
 
@@ -90,6 +93,9 @@ export class Climber {
   /** How firmly IK holds the model's limbs to their stones, against the clip's own pose. */
   private hold=1;
   private climbRate=1;
+  /** The climb clip's playback rate, eased so the body never stops dead after a move. */
+  private climbSpeed=0;
+  private still=0;
   private resting=false;
   private summit=false;
 
@@ -208,13 +214,16 @@ export class Climber {
     this.animate();
   }
 
-  // Each move plays its clip: a climb move is half the climb cycle, time-scaled to fit.
+  // Each move plays its clip. A climb move is half the climb cycle, time-scaled to
+  // fit but capped, so short moves don't run the clip at several times its speed.
+  // A leap skips the jump clip's wind-up and plays its flight.
   private animate(){
     if(this.motion==='leap'){
       this.rig.play(JUMP,true);
-      this.rig.speed(JUMP,this.rig.duration(JUMP)/Math.max(.2,this.duration));
+      this.rig.seek(JUMP,JUMP_FROM);
+      this.rig.speed(JUMP,Math.min(MAX_RATE,(.62-JUMP_FROM)*this.rig.duration(JUMP)/Math.max(.2,this.duration)));
     }else if(this.motion==='fall') this.rig.play(FALL);
-    else this.climbRate=this.rig.duration(CLIMB)/2/this.duration;
+    else this.climbRate=Math.min(MAX_RATE,this.rig.duration(CLIMB)/2/this.duration);
   }
 
   stride(points:THREE.Vector3[],duration:number,leap:boolean,beat:boolean){
@@ -260,7 +269,8 @@ export class Climber {
       const p = this.now[i];
       if (fall) p.lerpVectors(this.from[i], this.to[i], this.slowDrop ? dropFraction(t) : t*t);
       else if(this.limb===-1 && t<1){
-        const phase=this.motion==='leap'?t:THREE.MathUtils.smoothstep(t,[0,.22,.32,.1][i], [.68,.9,1,.78][i]);
+        // One limb after another, left hand, right boot, right hand, left boot: a climb, not a hop.
+        const phase=this.motion==='leap'?t:THREE.MathUtils.smoothstep(t,[0,.37,.18,.55][i], [.45,.82,.63,1][i]);
         p.lerpVectors(this.from[i],this.to[i],phase);
         p.z+=.15*Math.sin(Math.PI*phase);
         if(this.motion==='slip') p.y-=.18*Math.sin(Math.PI*Math.min(1,t*3));
@@ -318,10 +328,13 @@ export class Climber {
     this.torso.scale.set(chest, 1, chest);
     if(this.rig.ready){
       // Falling lets the fall clip flail, then grabs the new stance; a leap shows the jump mid-air.
+      // Bracing and resting only switch to idle once they last, so a flickering warning can't toggle clips.
+      this.still=this.gripping || this.resting ? this.still+dt : 0;
       const clip=this.summit ? VICTORY : fall ? FALL : this.motion==='leap' && t<1 ? JUMP
-        : this.gripping || this.resting ? IDLE : CLIMB;
+        : this.still>IDLE_AFTER ? IDLE : CLIMB;
       this.rig.play(clip);
-      this.rig.speed(CLIMB,t<1 ? this.climbRate : 0);
+      this.climbSpeed+=((t<1 ? this.climbRate : .15)-this.climbSpeed)*(1-Math.exp(-dt*6));
+      this.rig.speed(CLIMB,this.climbSpeed);
       this.resting=false;
       // Look up the route on the wall; not while flailing or celebrating.
       this.rig.update(dt,chest,this.axis.set(0,1,0).applyQuaternion(this.object.quaternion),fall || this.summit ? 0 : .8);
@@ -333,7 +346,9 @@ export class Climber {
     for (let s = 0; s < 2; s++) {
       const side = s === 0 ? -1 : 1;
       this.target.copy(this.now[s]);
-      this.target.x+=.022*this.strain*Math.sin(this.clock*47+s*3);
+      // Strain shakes the hands; on the skinned arm a small, slower tremor reads better than a buzz.
+      if(this.rig.ready) this.target.x+=.007*this.strain*Math.sin(this.clock*19+s*3);
+      else this.target.x+=.022*this.strain*Math.sin(this.clock*47+s*3);
       if(fall){
         this.local.set(side*.45,.9,0).add(this.center);
         // Let go progressively, then reach back toward the wall.
