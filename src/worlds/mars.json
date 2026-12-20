@@ -24,11 +24,7 @@
     "sun": {
       "color": "#2E6BFF",
       "intensity": 2.15,
-      "direction": [
-        -1,
-        0.24,
-        -0.35
-      ]
+      "direction": [-1, 0.2, -1.2], "au": 1.52
     },
     "ambient": {
       "color": "#d6deff",
@@ -59,6 +55,7 @@
     "seed": 149,
     "slope": 0.41
   },
+  "landscape": {"craters":18,"mesas":9,"devils":2,"dunes":5},
   "hazards": [
     {
       "kind": "gust",

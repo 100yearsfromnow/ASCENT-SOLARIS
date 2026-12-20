@@ -24,11 +24,7 @@
     "sun": {
       "color": "#C6FF00",
       "intensity": 2.15,
-      "direction": [
-        -1,
-        0.24,
-        -0.35
-      ]
+      "direction": [-1, 0.2, -1.2], "au": 0.72
     },
     "ambient": {
       "color": "#d6deff",
@@ -59,6 +55,7 @@
     "seed": 355,
     "slope": 0.3
   },
+  "landscape": {"lava":8,"mesas":6,"vents":3},
   "hazards": [
     {
       "kind": "gust",

@@ -25,11 +25,7 @@
     "sun": {
       "color": "#ffc89a",
       "intensity": 2.4,
-      "direction": [
-        -1,
-        0.108,
-        -0.27
-      ]
+      "direction": [-1, 0.108, -1.2], "au": 1
     },
     "ambient": {
       "color": "#d4e2ff",
@@ -59,6 +55,7 @@
     "roughness": 0.9,
     "seed": 10
   },
+  "landscape": {"ice":10,"lakes":4},
   "hazards": [
     {"kind":"gust","delay":5.5,"warning":1.6,"duration":1.5}
   ],

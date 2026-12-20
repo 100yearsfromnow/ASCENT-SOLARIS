@@ -50,7 +50,8 @@ export function zoneAt(zones: Zone[], metres: number): number {
  * Places rows of stones on the face that looks toward +z, ending in a single
  * summit stone. Every few rows, a ledge for the mandatory rest.
  */
-export function placeRoute(world: World, mountain: THREE.Mesh, summit: THREE.Vector3): Route {
+export function placeRoute(world: World, mountain: THREE.Mesh, summit: THREE.Vector3,
+                           lean: (drop: number) => number = () => 0): Route {
   const {last, top, base} = routeSpan(world, summit.y);
   const gap = world.climb.rowGap;
   const ledgeEvery = world.hazard?.checkpointSteps ?? 12;
@@ -77,10 +78,12 @@ export function placeRoute(world: World, mountain: THREE.Mesh, summit: THREE.Vec
   for (let r = 0; r <= last; r++) {
     rows.push([]);
     const fade = Math.min(1, r/6, (last-r)/6); // the line starts and ends in the middle
-    const x = fade*(.5*Math.sin(r*.13 + phase) + .25*Math.sin(r*.047 + 2*phase));
+    const y0 = base + r*gap;
+    // The line follows the mountain's lean.
+    const x = fade*(.5*Math.sin(r*.13 + phase) + .25*Math.sin(r*.047 + 2*phase)) + lean(summit.y - y0);
     spine.push(x);
-    const y = base + r*gap + (r && r < last ? (random()-.5)*.12 : 0);
-    if (r === last) { add(r, 'summit', 0, top); continue; }
+    const y = y0 + (r && r < last ? (random()-.5)*.12 : 0);
+    if (r === last) { add(r, 'summit', lean(summit.y - top), top); continue; }
     if (r % ledgeEvery === 0) { // a ledge: a shelf wide enough for both boots
       add(r, 'ledge', x-.3, y);
       add(r, 'ledge', x+.3, y);

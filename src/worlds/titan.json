@@ -24,11 +24,7 @@
     "sun": {
       "color": "#E8C98A",
       "intensity": 2.15,
-      "direction": [
-        -1,
-        0.24,
-        -0.35
-      ]
+      "direction": [-1, 0.2, -1.2], "au": 9.58
     },
     "ambient": {
       "color": "#d6deff",
@@ -59,6 +55,7 @@
     "seed": 664,
     "slope": 0.34
   },
+  "landscape": {"lakes":8,"dunes":10},
   "hazards": [
     {
       "kind": "gust",

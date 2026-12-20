@@ -56,7 +56,8 @@ export interface World {
     earth?: { direction: [number, number, number]; radius: number };
     /** Fog near and far, metres. */
     fog: [number, number];
-    sun: { color: Hex; intensity: number; direction: [number, number, number] };
+    /** `au`: distance from the Sun, astronomical units; the disc is drawn at its true size. */
+    sun: { color: Hex; intensity: number; direction: [number, number, number]; au?: number };
     ambient: { color: Hex; intensity: number };
   };
   palette: {
@@ -69,6 +70,11 @@ export interface World {
   };
   /** Height-map mountain, in game metres. */
   terrain: { size: number; height: number; roughness: number; seed: number; slope?: number };
+  /** The plain far below: how many of each feature it shows. */
+  landscape?: {
+    craters?: number; maria?: number; mesas?: number; vents?: number; lava?: number;
+    lakes?: number; dunes?: number; ice?: number; devils?: number;
+  };
   hazards: import('../hazards/Encounter').Hazard[];
   hazard?: import('../hazards/Ascent').Conditions;
   /**

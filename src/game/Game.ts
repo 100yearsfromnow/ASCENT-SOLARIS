@@ -38,7 +38,11 @@ import { FlashGate, Inversion, TripCurve } from '../fx/Trip';
 import { StageTick } from '../ui/StageTick';
 import { photosensitivityNotice } from '../ui/Comfort';
 
-const CAMERA = new THREE.Vector3(3.9, 1.05, 5.3); // from the climber
+// Poster framing: three-quarter view from below and to the side of the route. The route
+// runs near the mountain's left arête, so the cliff runs diagonally up the right of the
+// screen and the sky, the plain and the low sun fill the left.
+const CAMERA = new THREE.Vector3(8.4, -4.6, 16.2); // from the climber
+const LOOK = new THREE.Vector3(-1.9, -.7, -.4); // the screen centre, from the climber
 const DIM = new THREE.Color(0x9fc3d4), CYAN = new THREE.Color(0x7fe8f0), GOLD = new THREE.Color(0xffdf81);
 
 export class Game {
@@ -157,6 +161,7 @@ export class Game {
   private readonly pixel: PixelRenderer;
   private readonly sun: THREE.DirectionalLight;
   private readonly clock = new THREE.Clock();
+  private drift = 0;
   private readonly breath = new Breath();
   private readonly ring = new SuitRing();
   /** The trip's stage and levels; `?trip=full-psych` forces every layer to full. */
@@ -1402,27 +1407,32 @@ export class Game {
     // At the summit it circles.
     const c = this.climber.center;
     if (this.summitTime >= 0) {
-      const a = 1.16 + .085*Math.sin(this.summitTime*.41);
+      // Swing out wide from the left to show the whole mountain.
+      const wide = this.reduced.matches ? 1 : THREE.MathUtils.smootherstep(this.summitTime, .6, 7);
+      const a = .5 + .085*Math.sin(this.summitTime*.41) - .04*this.summitTime*wide;
       const pull=this.reveal*this.reveal*(3-2*this.reveal);
-      const radius=8.7+pull*41;
-      this.tmp.set(Math.sin(a)*radius,1.7+pull*44,Math.cos(a)*radius).add(this.level.summit);
+      const radius=9+Math.max(pull*41,wide*118);
+      this.tmp.set(Math.sin(a)*radius,1.7+Math.max(pull*44,wide*26),Math.cos(a)*radius).add(this.level.summit);
       this.look.copy(this.level.summit);
-      this.look.y+=1.26;
+      this.look.y+=1.26-wide*34;
       this.camLook.lerp(this.look, 1 - Math.exp(-dt * 3));
     } else {
-      // Three-quarter view from the valley side: the face and its stones, and the drop beyond.
-      const distance = this.level.globe ? 1.12 : 1;
-      this.tmp.set(c.x + CAMERA.x*distance, c.y + CAMERA.y, c.z + CAMERA.z*distance);
-      this.look.set(c.x - .1, c.y + .78, c.z - .1); // a little above, so the stones in reach are in view
+      const distance = this.level.globe ? 1.08 : 1;
+      // A slow drift, so the frame breathes while it follows.
+      if (this.vivid) this.drift += dt;
+      const drift = this.drift;
+      this.tmp.set(c.x + CAMERA.x*distance + .45*Math.sin(drift*.31), c.y + CAMERA.y + .3*Math.sin(drift*.23),
+        c.z + CAMERA.z*distance);
+      this.look.copy(c).add(LOOK);
       // A short glance down the valley while sheltered on a ledge.
       if(this.vivid && this.challenge?.resting){
         const glance=Math.sin(Math.PI*this.challenge.restLeft/this.challenge.rules.restSec);
         this.tmp.y+=glance*3.6;
         this.look.y-=glance*.86;
       }
-      this.camLook.lerp(this.look, this.snapCamera ? 1 : 1 - Math.exp(-dt * (this.falling?.final ? 24 : 4)));
+      this.camLook.lerp(this.look, this.snapCamera ? 1 : 1 - Math.exp(-dt * (this.falling?.final ? 24 : 2.6)));
     }
-    this.camPos.lerp(this.tmp, this.snapCamera ? 1 : 1 - Math.exp(-dt * (this.falling?.final ? 24 : 4)));
+    this.camPos.lerp(this.tmp, this.snapCamera ? 1 : 1 - Math.exp(-dt * (this.falling?.final ? 24 : 2.2)));
     this.snapCamera = false;
     this.camera.position.copy(this.camPos);
     // Temporary dolly only during locked movement. Never feed it back into
@@ -1487,7 +1497,8 @@ export class Game {
       ice.material.uniforms.wind.value+=dt*(this.world.weather.windKmh+
         progress*gust*gust*(this.world.weather.gustKmh-this.world.weather.windKmh))/12;
     }
-    cliffWindow(this.level.cliff,c.y,27,22);
+    cliffWindow(this.level.cliff,c.y,58,48);
+    this.level.plain.update(this.vivid?dt:0);
     if(this.vivid && this.summitTime<0){
       this.echoes.update(this.climber.object,dt,this.climber.leaping);
     } else this.echoes.reset();

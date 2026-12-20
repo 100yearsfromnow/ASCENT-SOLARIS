@@ -24,11 +24,7 @@
     "sun": {
       "color": "#FFF6B0",
       "intensity": 2.15,
-      "direction": [
-        -1,
-        0.24,
-        -0.35
-      ]
+      "direction": [-1, 0.2, -1.2], "au": 39.5
     },
     "ambient": {
       "color": "#d6deff",
@@ -59,6 +55,7 @@
     "seed": 1076,
     "slope": 0.16
   },
+  "landscape": {"ice":10,"craters":6},
   "hazards": [
     {
       "kind": "shadow",

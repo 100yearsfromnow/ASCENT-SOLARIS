@@ -32,11 +32,7 @@
     "sun": {
       "color": "#fff6e2",
       "intensity": 3.8,
-      "direction": [
-        -1,
-        0.35,
-        0.25
-      ]
+      "direction": [-1, 0.2, -1.2], "au": 1
     },
     "ambient": {
       "color": "#ccd3ed",
