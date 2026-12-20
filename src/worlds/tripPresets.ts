@@ -2,14 +2,12 @@ export interface TripPreset {
   id: string;
   gravity: number; // Earth multiples, distinct from World.gravity in m/s²
   palette: [string,string,string,string];
+  /** The world's one distortion mode. Its one vision is picked by the same id in visions.glsl. */
   shader: string;
-  baseIntensity: number;
-  maxIntensity: number;
 }
 
-function preset(id:string, gravity:number, palette:TripPreset['palette'], shader:string,
-                baseIntensity=.55, maxIntensity=1): TripPreset {
-  return {id, gravity, palette, shader, baseIntensity, maxIntensity};
+function preset(id:string, gravity:number, palette:TripPreset['palette'], shader:string): TripPreset {
+  return {id, gravity, palette, shader};
 }
 
 export const trips: Record<string, TripPreset> = {

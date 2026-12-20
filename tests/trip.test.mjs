@@ -101,3 +101,23 @@ test('the Moon\'s warning flash and shadow together stay under 3 flashes per sec
   assert.ok(flashes.length>20);
   assert.ok(rate(flashes)<3,`${rate(flashes).toFixed(2)} flashes a second`);
 });
+
+test('one signature per world: one distortion mode and one vision, nothing stacked', async () => {
+  const { trips } = await import('../src/worlds/tripPresets.ts');
+  const fs = await import('node:fs');
+  const frag = fs.readFileSync(new URL('../src/fx/trip.frag', import.meta.url), 'utf8');
+  const vis = fs.readFileSync(new URL('../src/fx/visions.glsl', import.meta.url), 'utf8');
+  const shaders = Object.values(trips).map(t => t.shader);
+  assert.equal(new Set(shaders).size, shaders.length, 'every world has its own mode');
+  for (const t of Object.values(trips)) {
+    assert.equal(typeof t.shader, 'string');
+    assert.ok(!('maxIntensity' in t) && !('baseIntensity' in t), 'no intensity lock left in presets');
+  }
+  // The vision is chosen by one if/else-if chain per mode: each mode appears once as a branch.
+  for (let m = 1; m <= shaders.length; m++) {
+    const branches = vis.match(new RegExp(`mode==${m}\\b`, 'g')) ?? [];
+    assert.ok(branches.length <= 1, `mode ${m} has ${branches.length} vision branches`);
+  }
+  // Exactly one vision layer: apparition() is applied once in the composite.
+  assert.equal((frag.match(/apparition\(/g) ?? []).length, 1);
+});
