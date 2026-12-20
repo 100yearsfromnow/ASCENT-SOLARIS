@@ -1,4 +1,4 @@
-import {charge, crossing, traverseWidth} from '../worlds/Traverse';
+import {charge, crossing, traverseWidth, lunarFault, lunarStep, lunarLaunch, lunarBootCap} from '../worlds/Traverse';
 import {Signal, SUMMIT_SECONDS} from '../fx/Signal';
 import { WorldEntry } from '../fx/WorldEntry';
 import { Branches, branchStep, routes, paths, notes, journalStats, type Path } from './Branches';
@@ -76,8 +76,11 @@ export class Game {
     return this.side && this.current%this.interval>=19 && this.current%this.interval<=22 &&
       this.heard!==Math.floor(this.current/this.interval);
   }
+  private get lunar(){return this.world.id==='moon';}
+  private get sideKey(){return this.lunar?'east:moon':'east';}
+  private get fault(){return this.lunar && !!this.side && lunarFault(this.current,this.last,this.interval);}
   private get exploring(){
-    return this.world.id==='earth' && !this.training && !this.practice && !this.daily && !this.classic;
+    return (this.world.id==='earth' || this.lunar) && !this.training && !this.practice && !this.daily && !this.classic;
   }
   private get interval(){return this.challenge!.rules.checkpointSteps;}
   private get side(){return this.east && this.exploring ? this.interval:0;}
@@ -92,11 +95,11 @@ export class Game {
       return;
     }
     if(this.challenge?.resting || this.dragging>=0 || (this.climber.busy && key!=='down')) return;
-    if(this.junction && !this.climber.busy){
+    if(this.junction && !this.climber.busy && key!=='down'){
       this.east=key==='right';
       this.reachDirty=true;
       this.saved=-1;
-      this.say(this.east?'East face · Tap to cross':'Ridge · Tap to climb',1.4);
+      this.say(this.east?(this.lunar?'Crater rim · Tap to cross':'East face · Tap to cross'):'Ridge · Tap to climb',1.4);
       this.score.play('tick');
     }else if(key==='down' && this.run.queued && !this.encounter.force){
       this.run.take();
@@ -142,6 +145,7 @@ export class Game {
   private braced=false;
   private get gravity(){return trips[this.world.id].gravity;}
   private get step(){
+    if(this.side && this.lunar) return lunarStep(this.current,this.last,this.interval);
     if(this.side || this.training || this.guided) return {gap:this.training && this.lesson===2,row:this.current+(this.training && this.lesson===2?2:1)};
     if(this.line) return branchStep(this.line,this.current,this.last,this.challenge!.rules.checkpointSteps);
     return nextStep(this.current,this.last,this.challenge?.rules.checkpointSteps??12);}
@@ -151,7 +155,7 @@ export class Game {
    */
   private get ahead(){
     const step=this.step;
-    if(this.training || !this.challenge) return step;
+    if(this.training || !this.challenge || (this.exploring && this.lunar)) return step;
     const s=this.route.stones, high=Math.max(s[this.grips[LF]].row,s[this.grips[RF]].row);
     const cap=Math.min(limbCap(2,this.current,this.challenge.rules.checkpointSteps,this.last),this.last-4);
     return high>=step.row && high>this.current+1 && high<=cap ? {gap:false,row:high} : step;
@@ -535,7 +539,7 @@ export class Game {
     if(this.current===this.last) this.flags.add(this.world.id);
     try {
       if(this.branches) store('lines:'+this.world.id,this.branches.choices.join(','));
-      if(this.exploring) store('east',this.east?String(this.current):null);
+      if(this.exploring) store(this.sideKey,this.east?String(this.current):null);
       store('run:'+this.world.id,this.run.snapshot());
       store('flow:'+this.world.id,JSON.stringify(this.flow.snapshot()));
       if(this.challenge) localStorage.setItem('solaris:stats:'+this.world.id,this.challenge.snapshot());
@@ -691,7 +695,7 @@ export class Game {
     if (resume && this.current>0 && !this.practice && !this.daily) {
       try { this.radiation.dose = Math.max(0, Number(localStorage.getItem('solaris:dose:'+world.id)) || 0); } catch { /* a fresh dose */ }
     }
-    if(resume && this.exploring && read('east')===String(this.current)) this.east=true;
+    if(resume && this.exploring && read(this.sideKey)===String(this.current)) this.east=true;
     this.best = this.current;
     this.cleanRow = true;
     this.feedbackLeft=0;
@@ -842,7 +846,7 @@ export class Game {
 
   private stride(swipe:boolean,timing=this.breath.value,charged=false){
     let {gap,row}=this.ahead;
-    if(charged && swipe && this.exploring && !this.junction && !gap &&
+    if(charged && swipe && this.exploring && !this.lunar && !this.junction && !gap &&
        this.current%this.interval>=10 && this.current%this.interval<this.interval-2 && this.current+6<this.last){
       row=this.current+2;
       gap=true;
@@ -850,9 +854,25 @@ export class Game {
     const r=this.run;
     if(this.training && (this.lesson===1 || this.lesson===3)) return;
     if(this.encounter.force || this.encounter.active==='shadow' || this.braced || this.dragging>=0) return;
+    const config=settings[this.difficulty];
+    if(this.fault){
+      const launch=lunarLaunch(swipe,charged,timing,config.leap);
+      if(launch==='charge'){
+        this.say('Fault ahead · Hold, then swipe up',1.6);
+        this.score.play('miss');
+        return;
+      }
+      if(launch==='timing'){
+        if(this.difficulty==='Extreme') return this.fall('slip');
+        if(this.challenge) this.challenge.energy=Math.max(1,this.challenge.energy-3);
+        this.flowBreak();
+        this.say('Missed launch · Release on cyan or gold',1.6);
+        this.score.play('miss');
+        return;
+      }
+    }
     if(gap && !swipe && !this.assisted && !r.flow) return;
     const beat=timing>=.82;
-    const config=settings[this.difficulty];
     if(gap && !this.training && !this.assisted && !r.flow && timing<config.leap){
       if(this.difficulty==='Extreme') return this.fall('slip');
       this.feedbackLeft=1;
@@ -862,14 +882,14 @@ export class Game {
     }
     const next=stance(this.route,row,this.offset,this.side);
     const stones=this.route.stones;
-    if(!this.training) keepHigher(next,this.grips,i=>stones[i].row,i=>stones[i].pos.x,this.kept);
+    if(!this.training && !(this.exploring && this.lunar)) keepHigher(next,this.grips,i=>stones[i].row,i=>stones[i].pos.x,this.kept);
     else this.kept.splice(0,4,...next);
     // The hands' new stones set the effort: jugs are cheap, crimps and slopers cost more.
     const holds=(HOLDS[this.feel(stones[this.kept[0]].kind)].hand+HOLDS[this.feel(stones[this.kept[1]].kind)].hand)/2;
     // The sheltered line trades a leap for a longer traverse. A rushed grip
     // on glazed rock costs stamina; a gold catch bypasses that penalty.
     const glazed=this.side && stones[this.kept[1]].kind==='ice';
-    const effort=this.side?(glazed && !beat?1.65:.76):1;
+    const effort=this.side?(this.lunar?(this.fault?(beat?.62:1.5):.72):glazed && !beat?1.65:.76):1;
     const scale=effort*holds*this.climate.cost*this.radiation.cost*config.cost*(this.line?routes[this.line].cost:1);
     const risk=this.challenge?.attempt(beat,gap,this.training || r.flow ? 0:scale);
     if(risk){
@@ -898,7 +918,7 @@ export class Game {
     if(this.side && this.current%this.interval===0) this.east=false;
     this.reachDirty=true;
     this.climber.stride(this.grips.map(i=>this.route.stones[i].pos),
-      gap?Math.min(1.75,.48/Math.sqrt(this.gravity)):
+      gap?Math.min(1.75,(this.lunar && this.side?.57:.48)/Math.sqrt(this.gravity)):
       (beat?.27:.39)*(r.flow?.82:1/moveSpeed(this.flow.tier)),gap,true);
     for(;this.best<this.current;this.best++) this.daily?.move(this.best+1,beat);
     this.climate.moved();
@@ -977,7 +997,7 @@ export class Game {
     }
     if (this.challenge?.resting || this.current === this.last) return;
     if(!this.classic && (this.climber.busy || this.reachDirty)){
-      if(!this.junction) this.run.queue(swipe,timing);
+      if(!this.junction && !this.fault) this.run.queue(swipe,timing);
       return;
     }
     if(this.climber.busy || this.reachDirty) return;
@@ -1143,7 +1163,10 @@ export class Game {
   private canPlace(m:Move){
     const a=this.challenge;
     if(!a || this.broken(m.stone.index)) return false;
-    return m.stone.kind==='summit' || m.stone.row<=limbCap(m.limb,this.current,a.rules.checkpointSteps,this.last);
+    const cap=limbCap(m.limb,this.current,a.rules.checkpointSteps,this.last);
+    if(this.exploring && this.lunar && m.limb>=2)
+      return m.stone.row<=Math.min(cap,lunarBootCap(this.current,this.last,this.interval,!!this.side));
+    return m.stone.kind==='summit' || m.stone.row<=cap;
   }
 
   /** The stone a dragged limb would take at this point of the screen. */
@@ -1256,6 +1279,7 @@ export class Game {
     this.reachDirty=true;
     const s=this.route.stones;
     this.current=stone.kind==='summit' ? this.last : Math.max(this.current,Math.min(s[this.grips[LF]].row,s[this.grips[RF]].row));
+    if(this.side && this.current%this.interval===0) this.east=false;
     for(;this.best<this.current;this.best++) this.daily?.move(this.best+1,beat);
     r.move(beat);
     c.moved();
@@ -1301,7 +1325,9 @@ export class Game {
       } else this.tap(0,0,false,this.breath.value);
       return;
     }
-    this.tap(innerWidth/2,innerHeight/2,action==='leap',this.breath.value);
+    const ms=action==='leap' && this.exploring && this.braced?200+this.holdTime*1000:0;
+    if(ms) this.braced=false;
+    this.tap(innerWidth/2,innerHeight/2,action==='leap',this.breath.value,ms);
   }
 
   /** Stars for this climb: from the score and the world's thresholds, two at most past the dose budget. */
@@ -1537,14 +1563,15 @@ export class Game {
       const danger=[e.message,rad.warning?'Solar flare · Hold still':''].filter(Boolean).join(' · ');
       // Out of Pro mode the hint line only carries the three controls (and danger, and rest).
       const routeHint=this.exploring && !a.resting && !danger && !rad.flaring ?
-        (limbNote || (this.junction ? this.east?'Tap to cross · Swipe left for ridge':'Tap for ridge · Swipe right for ice' :
-          this.receiver?'Radio in the ice · Hold to listen':
-          this.braced && this.current%this.interval>=10 && this.current%this.interval<this.interval-2 ?
+        (limbNote || (this.junction ? this.east?'Tap to cross · Swipe left for ridge':this.lunar?'Tap for ridge · Swipe right for crater rim':'Tap for ridge · Swipe right for ice' :
+          this.receiver?(this.lunar?'Receiver in the dust · Hold to listen':'Radio in the ice · Hold to listen'):
+          this.fault?(this.braced?(this.holdTime<.25?'Charging…':this.holdTime<=.9?'Swipe up on cyan or gold':'Release and charge again'):'Fault ahead · Hold, then swipe up'):
+          !this.lunar && this.braced && this.current%this.interval>=10 && this.current%this.interval<this.interval-2 ?
             this.holdTime<.25?'Charging…':this.holdTime<=.9?'Swipe up now to leap':'Release and charge again':
           this.ahead.gap?'Swipe up on cyan or gold':
-          this.side?'East face · Gold saves grip on ice':
-          this.current%this.interval===12?'Hold briefly, then swipe up to leap':
-          this.current%this.interval===6?'Ahead · Ridge or east face':'')):'';
+          this.side?(this.lunar?'Crater rim · Look for the next fault':'East face · Gold saves grip on ice'):
+          !this.lunar && this.current%this.interval===12?'Hold briefly, then swipe up to leap':
+          this.current%this.interval===6?(this.lunar?'Ahead · Ridge or crater rim':'Ahead · Ridge or east face'):'')):'';
       const msg=routeHint || (!this.pro && !this.training ? (a.resting?(this.discovery || a.message()):danger || hint) :
         a.resting?(this.discovery || a.message()):(this.training?'':danger) || limbNote || guide || danger || (
         rad.flaring?'Solar flare · Shelter':this.braced?'Braced':this.feedbackLeft>0 && this.feedback.startsWith('Almost')?this.feedback:
@@ -1801,7 +1828,7 @@ export class Game {
       this.turn+=(wrap-this.turn)*(this.snapCamera || !this.vivid?1:1-Math.exp(-dt*4));
       if(this.turn>.001){
         // Orbit the actual anchors, keeping screen scale stable across the shoulder.
-        const yaw=.58*this.turn;
+        const yaw=(this.lunar?.74:.58)*this.turn;
         const dx=this.tmp.x-c.x, dz=this.tmp.z-c.z;
         this.tmp.x=c.x+dx*Math.cos(yaw)+dz*Math.sin(yaw);
         this.tmp.z=c.z+dz*Math.cos(yaw)-dx*Math.sin(yaw);

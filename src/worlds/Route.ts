@@ -109,13 +109,13 @@ export function placeRoute(world: World, mountain: THREE.Mesh, summit: THREE.Vec
   }
   const ridgeCount=stones.length;
   // Append after generation to preserve the original stone IDs and random sequence.
-  if(world.id==='earth'){
+  if(world.id==='earth' || world.id==='moon'){
     for(let r=0;r<last;r++){
       const w=traverseWidth(r,last,ledgeEvery);
       if(!w) continue;
-      const x=spine[r]+4*w, y=rows[r][0].pos.y;
+      const x=spine[r]+(world.id==='moon'?4.8:4)*w, y=rows[r][0].pos.y;
       add(r,'jug',x-.38,y);
-      add(r,r%4===0?'ice':'jug',x+.38,y+.045);
+      add(r,world.id==='moon'?(r%4===0?'crimp':'edge'):r%4===0?'ice':'jug',x+.38,y+.045);
     }
   }
   return {stones, rows, spine, last, base, top, ridgeCount};

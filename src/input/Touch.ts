@@ -84,7 +84,7 @@ export class Touch {
         if(!placed){
           limbs!.release();
           // Dragged off any stone: still a swipe up if it was one.
-          if(classify(e.timeStamp-start,e.clientX-x,e.clientY-y)==='swipe') advance(x,y,true,beat);
+          if(classify(e.timeStamp-start,e.clientX-x,e.clientY-y)==='swipe') advance(x,y,true,beat,e.timeStamp-start);
         }
         cancel();
         return;
@@ -103,6 +103,11 @@ export class Touch {
       (t.isContentEditable || ['INPUT','TEXTAREA','SELECT','BUTTON','A'].includes(t.tagName));
     window.addEventListener('keydown',e=>{
       if(e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+      if(gesture && !classic() && (e.code==='ArrowLeft' || e.code==='ArrowRight')){
+        e.preventDefault();
+        if(!e.repeat) gesture(e.code==='ArrowLeft'?'left':'right',sample());
+        return;
+      }
       const k=keyAction(e.code);
       if(!k) return;
       e.preventDefault();
