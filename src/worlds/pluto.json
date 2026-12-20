@@ -189,13 +189,17 @@
       }
     }
   ],
+  "signal": "Playback ready. Sender unknown.",
   "sighting": "Frozen nitrogen fills the western lobe of Pluto’s heart.",
   "thought": "I left the radio on all night. Just in case.",
   "opening": "One light remained. I switched off my lamp. It stayed.",
   "ending": [
     "There was already a flag here.",
     "The name stitched into it was mine.",
-    "YOU HAVE BEEN HERE BEFORE."
+    "EVEREST  /  ARCHIVE 01\n“I’d climbed every peak on Earth but one.”",
+    "It was my voice. I’d been following my own transmission.",
+    "Twelve summits. One signal.",
+    "I spent all this time getting away from Earth.\nWhy was it the only thing I kept looking for?"
   ],
   "notes": "Fictional expedition. Heights, climate, radiation and event timings are gameplay parameters."
 }

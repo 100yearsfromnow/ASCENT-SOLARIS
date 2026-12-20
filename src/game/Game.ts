@@ -1,3 +1,4 @@
+import {Signal, SUMMIT_SECONDS} from '../fx/Signal';
 import { WorldEntry } from '../fx/WorldEntry';
 import { Branches, branchStep, routes, paths, notes, journalStats, type Path } from './Branches';
 import { Particles } from '../fx/Particles';
@@ -198,6 +199,9 @@ export class Game {
   private summitStats = '';
   /** A skippable, world-specific reveal over the CLEAR climbing frame. */
   private entry?:WorldEntry;
+  private signal=new Signal();
+  private summitCaption='';
+  private get filmEnd(){return this.daily || this.practice || !this.vivid ? 1.8 : SUMMIT_SECONDS;}
   private thoughtAt=Infinity;
   private readonly field=document.createElement('aside');
   private rayOn = false;
@@ -357,6 +361,7 @@ export class Game {
   }
 
   private showHome(){
+    this.pixel.skyEvent(-1,0,0);
     this.atlas.hide();
     this.briefing?.dispose();
     this.briefing=undefined;
@@ -381,6 +386,7 @@ export class Game {
     if(key!=='pause' && !this.paused) this.score.unlock();
     if(ui.screen==='fork' && this.branches && paths.includes(key as Path)){
       this.branches.choices.push(key as Path);
+      if(this.challenge?.resting && !this.signal.sent) this.receiveSignal();
       this.saved=-1;
       this.save();
       this.reachDirty=true;
@@ -579,6 +585,8 @@ export class Game {
     this.echoes.reset();
     this.moments.reset();
     this.field.textContent='';
+    this.pixel.skyEvent(-1,0,0);
+    this.signal=new Signal();
     this.trip=new TripCurve();
     this.lift=new Lift();
     this.summitStats='';
@@ -772,9 +780,10 @@ export class Game {
   private land(limb:number,heavy:boolean,gold:boolean,texture?:Texture){
     const x=(i:number)=>this.toScreen(this.climber.rests(i)).x;
     const contactX=limb<0 ? (x(0)+x(1))*.5 : x(limb);
-    this.score.contact(heavy,2*contactX/innerWidth-1,texture);
+    this.score.contact(heavy,2*contactX/innerWidth-1,texture,limb);
     if(!this.vivid) return;
     const amount=heavy?12:gold?8:4;
+    if(heavy || texture==='crumble') this.particles.emit('dust',this.climber.rests(limb<0?2:limb),14,2.4,3,.85,1);
     if(limb<0){
       this.particles.puff(this.climber.rests(0),amount);
       this.particles.puff(this.climber.rests(1),amount);
@@ -891,10 +900,16 @@ export class Game {
       return;
     }
     if (this.summitTime >= 0) {
-      if (this.summitTime < 1.8) return;
+      if(this.summitTime<1.8) return;
+      if(this.summitTime<this.filmEnd){
+        this.summitTime=this.filmEnd;
+        this.tellStory();
+        return;
+      }
       if (this.daily) { this.showHome(); return; }
       if(this.practice) { this.enter(0); return; }
       if (++this.page < this.world.ending.length) this.tellStory();
+      else if(this.level.field) this.showHome();
       else this.report();
       return;
     }
@@ -904,7 +919,7 @@ export class Game {
         this.run.catches++;
         this.score.play('catch');
         this.hint.textContent='Caught!';
-        if(!this.classic) this.climber.fallTo(this.stanceAt(this.falling.target),.16);
+        if(!this.classic) this.climber.fallTo(this.stanceAt(this.falling.target),.28,true);
       }
       return;
     }
@@ -980,10 +995,16 @@ export class Game {
       this.hint.textContent='Tap to practise again';
       return;
     }
+    this.caption.textContent=this.summitCaption;
+    if(this.level.field && this.page>=4){
+      this.caption.textContent='';
+      this.card.hidden=true;
+    }
+    if(this.level.field && this.page===2) this.score.radio(true);
     this.story.textContent=this.world.ending[this.page];
     const more = this.page+1 < this.world.ending.length;
     // The summit's time, perfect share and best Flow sit above the prompt.
-    this.hint.textContent=(this.summitStats?this.summitStats+'\n':'')+(more ? 'Tap to continue' : 'Tap for expedition report');
+    this.hint.textContent=(this.summitStats && !(this.level.field && this.page>=4)?this.summitStats+'\n':'')+(more ? 'Tap to continue' : this.level.field?'Return home':'Tap for expedition report');
     if(this.vivid) this.story.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],600);
   }
 
@@ -1343,6 +1364,12 @@ export class Game {
     this.save();
   }
 
+  private receiveSignal(){
+    this.signal.sent=true;
+    this.story.textContent='CH 01  ·  '+this.world.signal;
+    this.score.radio();
+  }
+
   private hazards(dt:number) {
     const a=this.challenge;
     if(!a || this.summitTime>=0) return;
@@ -1356,11 +1383,15 @@ export class Game {
       if(a.resting) {
         this.target.hide();
         this.score.play('rest');
-        if(this.current/this.last>=this.thoughtAt && this.current!==this.branches?.next &&
+        if(!this.signal.sent && !this.daily && !this.training && !this.practice &&
+          this.current!==this.branches?.next && !this.branches?.rewardAt(this.current)){
+          this.receiveSignal();
+        }else if(this.current/this.last>=this.thoughtAt && this.current!==this.branches?.next &&
           !this.branches?.rewardAt(this.current) && !this.radiation.warning){
           this.thoughtAt=Infinity;
           store('thought:'+this.world.id,'1');
           this.story.textContent=this.world.thought;
+          if(this.vivid && Math.random()<.35) this.signal.memory=3;
         }
         if(!this.classic && (this.encounter.warning || this.encounter.active))
           this.encounter=new Encounter(this.world.hazards);
@@ -1648,6 +1679,8 @@ export class Game {
           this.caption.append(dose);
         }
       }
+      this.summitCaption=this.caption.textContent??'';
+      this.caption.textContent='';
       this.ring.object.visible = false;
       this.ring.steady();
     }
@@ -1661,7 +1694,10 @@ export class Game {
         if(this.page>=1) this.reveal=this.reduced.matches?1:Math.min(1,this.reveal+dt/6);
         this.level.field.reveal(this.reveal);
       }
-      if (previous < 1.8 && this.summitTime >= 1.8) this.tellStory();
+      if(previous<3 && this.summitTime>=3 && !this.signal.sent && !this.daily && !this.practice) this.receiveSignal();
+      if(previous<7 && this.summitTime>=7 && this.filmEnd>7) this.story.textContent='';
+      if(previous<this.filmEnd && this.summitTime>=this.filmEnd) this.tellStory();
+      else if(this.summitTime>=1.8 && this.summitTime<this.filmEnd) this.hint.textContent='Tap to skip';
     }
 
     this.drawClimb(dt);
@@ -1674,13 +1710,14 @@ export class Game {
     const c = this.climber.center;
     if (this.summitTime >= 0) {
       // Swing out wide from the left to show the whole mountain.
-      const wide = this.reduced.matches ? 1 : THREE.MathUtils.smootherstep(this.summitTime, .6, 7);
-      const a = .5 + .085*Math.sin(this.summitTime*.41) - .04*this.summitTime*wide;
+      const wide = this.reduced.matches ? 1 : THREE.MathUtils.smootherstep(this.summitTime, 1.7, 11);
+      const orbit=this.vivid?Math.min(12,this.summitTime):12;
+      const a=.5+.085*Math.sin(orbit*.41)-(.026+.002*this.index)*orbit*wide;
       const pull=this.reveal*this.reveal*(3-2*this.reveal);
       const radius=9+Math.max(pull*41,wide*118);
       this.tmp.set(Math.sin(a)*radius,1.7+Math.max(pull*44,wide*26),Math.cos(a)*radius).add(this.level.summit);
       this.look.copy(this.level.summit);
-      this.look.y+=1.26-wide*34;
+      this.look.y+=1.26-wide*(19-16*pull);
       this.camLook.lerp(this.look, 1 - Math.exp(-dt * 3));
     } else {
       const distance = this.level.globe ? 1.08 : 1;
@@ -1794,10 +1831,14 @@ export class Game {
     this.moments.update(dt);
     this.pixel.moments(this.moments);
     if(this.entry) this.pixel.entry(preset,entryProgress,!this.vivid);
+    if(!this.entry && this.summitTime<0) this.signal.update(dt,progress);
+    const age=this.summitTime>=0 ? this.summitTime-2 : this.signal.age;
+    const home=this.level.field && this.page>=4 ? (this.vivid && this.page===4?this.reveal:1) : 0;
+    this.pixel.skyEvent(this.vivid?age:-1, this.vivid?Math.sin(this.signal.memory*Math.PI/3):0,home);
     this.pixel.climb(this.level.scene,this.camera,preset,this.trip,
       this.vivid?dt:0,this.vivid?b.value:.5,this.vivid?(e.force?.45+.55*progress:a?.gust?1:0):0,
       inverted,this.rayLit?Math.min(1,e.remaining*5):0);
-    if(!this.practice && !this.daily && this.summitTime>=1.8 && this.card.hidden){
+    if(!this.practice && !this.daily && this.summitTime>=this.filmEnd && !(this.level.field && this.page>=4) && this.card.hidden){
       this.card.download='Ascent-Solaris-'+this.world.id+'.png';
       this.card.href=postcard(this.pixel.renderer.domElement,this.world,this.challenge && this.summitStars);
       this.card.hidden=false;

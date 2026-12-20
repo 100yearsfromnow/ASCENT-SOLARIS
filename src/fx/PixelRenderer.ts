@@ -1,3 +1,4 @@
+import spectacle from './spectacle.glsl?raw';
 import * as THREE from 'three';
 import { BloomEffect, ChromaticAberrationEffect, EffectPass, VignetteEffect } from 'postprocessing';
 
@@ -12,7 +13,7 @@ import entry from './entry.glsl?raw';
 import present from './present.frag?raw';
 import trip from './trip.frag?raw';
 import visions from './visions.glsl?raw';
-const fragmentShader=trip.replace('#include <visions>',visions);
+const fragmentShader=trip.replace('#include <visions>',visions).replace('#include <spectacle>',spectacle);
 
 const modes=['fallback','aurora_shear','phosphor_solarize','chromatic_echo','corona_kaleido',
   'oil_refract','comet_lattice','mandala_pulse','caustic_ripple','op_polarity',
@@ -51,7 +52,7 @@ export class PixelRenderer {
     vignette:new VignetteEffect({offset:.32,darkness:.5})
   };
   private readonly blend=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
-    uniforms:{entryMode:{value:0},entryProgress:{value:0},lamp:{value:new THREE.Vector2()},
+    uniforms:{homeward:{value:0},entryMode:{value:0},entryProgress:{value:0},lamp:{value:new THREE.Vector2()},
       current:{value:null},previous:{value:null},progress:{value:1},kind:{value:0},
       aspect:{value:.5},ink:{value:Array.from({length:4},()=>new THREE.Color())}},
     depthTest:false,depthWrite:false,fragmentShader:present.replace('#include <entry>',entry),
@@ -76,6 +77,7 @@ export class PixelRenderer {
     palette:{value:Array.from({length:4},()=>new THREE.Color())},
     ramp:{value:Array.from({length:4},()=>new THREE.Color())},
     mode:{value:0}, tint:{value:0}, warp:{value:0}, ripple:{value:0}, pulse:{value:0}, spike:{value:0},
+    eventAge:{value:-1},memoryLight:{value:0},
     cometAge:{value:2},time:{value:0}, breath:{value:0}, gust:{value:0}, shadowFlip:{value:0}, flash:{value:0},
     clearA:{value:new THREE.Vector2(-9,-9)}, clearB:{value:new THREE.Vector2(-9,-9)}, wallDepth:{value:20}, pixelScale,
     rewind:{value:0}, negFlash:{value:0}, exhale:{value:0}, bloom:{value:0}, bloomAt:{value:new THREE.Vector2(.5,.5)}
@@ -140,6 +142,11 @@ export class PixelRenderer {
     const u=this.blend.material.uniforms;
     u.kind.value=Math.max(0,KINDS.indexOf(kind));
     palette.forEach((hex,i)=>u.ink.value[i].set(hex));
+  }
+  skyEvent(age:number,memory:number,home:number){
+    this.uniforms.eventAge.value=age;
+    this.uniforms.memoryLight.value=memory;
+    this.blend.material.uniforms.homeward.value=home;
   }
   comet(){ this.uniforms.cometAge.value=0; }
 

@@ -21,6 +21,7 @@ export function returnField(summit:THREE.Vector3){
   ice.position.y=-1.9;
   group.add(flags,poles,ice);
   group.traverse(node=>node.layers.set(1));
+  ice.layers.set(0);
   const m=new THREE.Matrix4();
   for(let i=0;i<count;i++){
     const r=i?5+Math.sqrt(i)*1.02:0;
@@ -36,6 +37,8 @@ export function returnField(summit:THREE.Vector3){
     map.needsUpdate=true;
   },reveal(k:number){
     group.visible=true;
+    ice.visible=k>0;
+    ice.scale.setScalar(Math.sqrt(k));
     flags.count=poles.count=1+Math.floor((count-1)*k);
   }};
 }

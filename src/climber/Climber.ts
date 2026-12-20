@@ -235,7 +235,9 @@ export class Climber {
   }
 
   /** Come off the rock and drop onto a new stance. */
-  fallTo(points: THREE.Vector3[], duration: number): void {
+  private catching=false;
+  fallTo(points: THREE.Vector3[], duration: number, catching=false): void {
+    this.catching=catching;
     for (let i = 0; i < 4; i++) {
       this.from[i].copy(this.now[i]);
       this.place(this.to[i], points[i], i);
@@ -346,16 +348,30 @@ export class Climber {
     for (let s = 0; s < 2; s++) {
       const side = s === 0 ? -1 : 1;
       this.target.copy(this.now[s]);
+      // A searching glove sweeps across the lip before the fingers close.
+      if(this.expressive && !fall && t<1 && (this.limb===s || this.limb===-1)){
+        const probe=Math.sin(Math.PI*THREE.MathUtils.smoothstep(t,.54,.99));
+        this.target.x+=side*.063*probe;
+        this.target.y+=.075*probe;
+      }
       // Strain shakes the hands; on the skinned arm a small, slower tremor reads better than a buzz.
       if(this.rig.ready) this.target.x+=.007*this.strain*Math.sin(this.clock*19+s*3);
       else this.target.x+=.022*this.strain*Math.sin(this.clock*47+s*3);
-      if(fall){
+      if(fall && this.catching && this.expressive && s===0){
+        // The leading hand arrests the fall before the other three anchors settle.
+        this.target.lerp(this.to[s],THREE.MathUtils.smoothstep(t,0,.44));
+        this.hold=1;
+      }else if(fall){
         this.local.set(side*.45,.9,0).add(this.center);
         // Let go progressively, then reach back toward the wall.
         this.target.lerp(this.local,this.expressive ? 4*t*(1-t) : 1);
       }
       this.aim(this.arms[s], UP, ARM, side);
+      if(fall && this.catching) this.hold=THREE.MathUtils.smoothstep(t,.7,1);
       this.target.copy(this.now[2+s]);
+      if(this.expressive && !fall && this.strain>.4 && (this.limb===2+s || this.limb===-1)){
+        this.target.y-=.14*this.strain*Math.sin(Math.PI*THREE.MathUtils.smoothstep(t,.68,1));
+      }
       if(this.expressive && (fall || arc>0)){
         const kick=fall ? lift(t) : swing;
         this.target.x+=side*.21*kick;
