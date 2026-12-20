@@ -34,6 +34,9 @@ import { Reach, type Move } from '../climber/Reach';
 import { Climate } from '../hazards/Climate';
 import { Radiation } from '../hazards/Radiation';
 import { Flashes } from '../fx/Flashes';
+import { FlashGate, Inversion, TripCurve } from '../fx/Trip';
+import { StageTick } from '../ui/StageTick';
+import { photosensitivityNotice } from '../ui/Comfort';
 
 const CAMERA = new THREE.Vector3(3.9, 1.05, 5.3); // from the climber
 const DIM = new THREE.Color(0x9fc3d4), CYAN = new THREE.Color(0x7fe8f0), GOLD = new THREE.Color(0xffdf81);
@@ -156,6 +159,14 @@ export class Game {
   private readonly clock = new THREE.Clock();
   private readonly breath = new Breath();
   private readonly ring = new SuitRing();
+  /** The trip's stage and levels; `?trip=full-psych` forces every layer to full. */
+  private readonly trip = new TripCurve();
+  private readonly fullPsych = new URLSearchParams(location.search).get('trip')==='full-psych';
+  private readonly flashGate = new FlashGate();
+  private readonly inversion = new Inversion();
+  private rayOn = false;
+  private rayLit = false;
+  private stageTick!: StageTick;
   private readonly chalk=new Chalk();
   private contact?:{limb:number;heavy:boolean;gold:boolean;texture?:Texture};
   private readonly climber = new Climber();
@@ -216,6 +227,8 @@ export class Game {
     container.appendChild(this.story);
     this.caption.className = 'caption';
     container.appendChild(this.caption);
+    this.stageTick = new StageTick(container);
+    photosensitivityNotice(container);
     this.hint.className = 'hint';
     this.hint.setAttribute('role', 'status');
     container.appendChild(this.hint);
@@ -1304,8 +1317,6 @@ export class Game {
       return;
     }
     this.time+=dt;
-    this.pixel.arrival=this.vivid?Math.max(0,1-this.time/.85):0;
-    this.pixel.finale=this.vivid?this.reveal:0;
     const fatigue=1-(this.challenge?.energy??100)/100;
     const stress=Math.min(1,.86*fatigue+.32*Math.abs(this.climate.stress)+.18*this.radiation.load+
       (this.encounter.warning || this.encounter.active ? .35:0));
@@ -1478,13 +1489,26 @@ export class Game {
     }
     cliffWindow(this.level.cliff,c.y,27,22);
     if(this.vivid && this.summitTime<0){
-      this.echoes.update(this.climber.object,dt,this.time,this.world.id,this.climber.leaping || this.climber.busy && (this.run.streak>=10 || this.run.flow>0),this.strain);
+      this.echoes.update(this.climber.object,dt,this.climber.leaping);
     } else this.echoes.reset();
     const e=this.encounter;
-    this.pixel.sync=this.run.streak>=15 || this.run.flow>0;
-    this.pixel.climb(this.level.scene,this.camera,this.preview??trips[this.world.id],
+    const preset=this.preview??trips[this.world.id];
+    // The trip builds with the route; a hazard's warning spikes the world's own effect.
+    const omen=Math.max(e.omen,a?.omen ?? -1);
+    this.trip.update(dt,{progress,flow:this.run.flow,resting:!!a?.resting,summit:this.summitTime>=0,
+      breath:b.value,omen:this.vivid?omen:-1,full:this.fullPsych});
+    this.stageTick.update(this.ui.screen==='play' && this.summitTime<0,this.trip.stage,this.trip.changes,this.vivid);
+    // Full-screen flashes pass a gate: never more than three a second. The Moon's
+    // shadow is preceded by one negative flash, its own warning.
+    const now=performance.now()/1000;
+    const warnFlash=this.vivid && preset.shader==='phosphor_solarize' && e.warning && e.event?.kind==='shadow' && omen>.55 && omen<.67;
+    const inverted=this.inversion.update(e.active==='shadow' || warnFlash,now,this.flashGate);
+    const ray=e.active==='ray';
+    if(ray && !this.rayOn){ this.rayOn=true; this.rayLit=this.vivid && this.flashGate.allow(now); }
+    if(!ray) this.rayOn=this.rayLit=false;
+    this.pixel.climb(this.level.scene,this.camera,preset,this.trip,
       this.vivid?dt:0,this.vivid?b.value:.5,this.vivid?(e.force?.45+.55*progress:a?.gust?1:0):0,
-      e.active==='shadow',e.active==='ray'?Math.min(1,e.remaining*5):0);
+      inverted,this.rayLit?Math.min(1,e.remaining*5):0);
     if(!this.practice && !this.daily && this.summitTime>=1.8 && this.card.hidden){
       this.card.download='Ascent-Solaris-'+this.world.id+'.png';
       this.card.href=postcard(this.pixel.renderer.domElement,this.world,this.challenge && Math.min(this.challenge.stars,this.radiation.over?2:3));
