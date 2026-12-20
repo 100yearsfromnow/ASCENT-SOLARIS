@@ -1,6 +1,8 @@
 import { paths, notes, journalStats, routes } from '../game/Branches';
 import {read,store,type Difficulty} from '../game/Session';
 import { drawMark } from './brand';
+import { stickers } from './Sticker';
+import { Wipe } from './Wipe';
 
 type Screen='fork'|'journal'|'home'|'intro'|'settings'|'pause'|'confirm'|'report'|'training'|'play';
 const lines=[
@@ -26,7 +28,10 @@ export class Expedition {
   private readonly mark=document.createElement('canvas');
   private turn=0;
   private send:(action:string)=>void;
+  /** Every change of screen peels away in a trip wipe. */
+  readonly wipe:Wipe;
   constructor(container:HTMLElement,send:(action:string)=>void){
+    this.wipe=new Wipe(container);
     this.send=send;
     const d=read('difficulty');
     if(d==='Relaxed'||d==='Extreme') this.difficulty=d;
@@ -40,6 +45,7 @@ export class Expedition {
       };
     }
     container.append(this.panel,this.controls,this.status);
+    stickers(this.panel,this.controls);
   }
   private button(action:string,text:string){
     const b=document.createElement('button');
@@ -50,6 +56,7 @@ export class Expedition {
     return b;
   }
   private page(screen:Screen,kicker:string,title:string,copy:string,actions:string[][]){
+    if(screen!==this.screen || this.panel.hidden) this.wipe.play();
     this.screen=screen;
     this.controls.replaceChildren();
     this.status.hidden=true;
@@ -173,8 +180,12 @@ export class Expedition {
     }
   }
   play(view:'brief'|'atlas'|'climb'|'none',details=''){
+    const was=this.screen==='play'?this.controls.dataset.view:this.screen;
+    // Briefing to climb is a fractal zoom into the plinth mountain.
+    if(was!==view && !(was==='climb' && view==='none')) this.wipe.play(was==='brief' && view==='climb'?'zoom':undefined);
     this.screen='play';
     this.panel.hidden=true;
+    this.panel.replaceChildren(); // its words stop wobbling off screen
     this.status.hidden=view!=='climb';
     this.controls.dataset.view=view;
     this.controls.replaceChildren();

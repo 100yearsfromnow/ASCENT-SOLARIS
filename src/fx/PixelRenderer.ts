@@ -4,6 +4,7 @@ import { stage } from './Turntable';
 import { NIGHT } from '../ui/brand';
 import type { TripPreset } from '../worlds/tripPresets';
 import type { TripCurve } from './Trip';
+import type { Moments } from './Moments';
 import trip from './trip.frag?raw';
 import visions from './visions.glsl?raw';
 const fragmentShader=trip.replace('#include <visions>',visions);
@@ -38,7 +39,8 @@ export class PixelRenderer {
     ramp:{value:Array.from({length:4},()=>new THREE.Color())},
     mode:{value:0}, tint:{value:0}, warp:{value:0}, ripple:{value:0}, pulse:{value:0}, spike:{value:0},
     time:{value:0}, breath:{value:0}, gust:{value:0}, shadowFlip:{value:0}, flash:{value:0},
-    clearA:{value:new THREE.Vector2(-9,-9)}, clearB:{value:new THREE.Vector2(-9,-9)}, wallDepth:{value:20}
+    clearA:{value:new THREE.Vector2(-9,-9)}, clearB:{value:new THREE.Vector2(-9,-9)}, wallDepth:{value:20},
+    rewind:{value:0}, negFlash:{value:0}, exhale:{value:0}, bloom:{value:0}, bloomAt:{value:new THREE.Vector2(.5,.5)}
   };
   /** CSS pixels per internal pixel. */
   pixelSize=1;
@@ -91,6 +93,16 @@ export class PixelRenderer {
     u.clearA.value.set(ax/width,1-ay/height);
     if(bx<0) u.clearB.value.set(-9,-9); else u.clearB.value.set(bx/width,1-by/height);
     u.wallDepth.value=wallDepth;
+  }
+
+  /** The rewind, exhale and bloom of this frame. */
+  moments(m:Moments){
+    const u=this.uniforms;
+    u.rewind.value=m.rewindLevel;
+    u.negFlash.value=Number(m.negative);
+    u.exhale.value=m.exhaleLevel;
+    u.bloom.value=m.bloomLevel;
+    if(m.bloomCentre) u.bloomAt.value.set(.5,.5); else u.bloomAt.value.copy(u.clearA.value);
   }
 
   /**

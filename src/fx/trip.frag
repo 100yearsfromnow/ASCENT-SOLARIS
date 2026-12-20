@@ -14,6 +14,10 @@ uniform float time, breath, gust, shadowFlip, flash;
 uniform vec2 clearA, clearB;
 // Camera to climber, metres: rock nearer than this plus a margin is the wall.
 uniform float wallDepth;
+// Moments (src/fx/Moments.ts), 0 when idle: the fall rewind's tape level and its one
+// gated negative frame, the rest exhale's and the bloom's travelling fronts.
+uniform float rewind, negFlash, exhale, bloom;
+uniform vec2 bloomAt;
 varying vec2 vUv;
 // 0 on the wall the climber is on, 1 for the sky and far background.
 float farMix;
@@ -46,7 +50,15 @@ void main(){
   // The wall only ripples, on the beat, by at most about one internal pixel.
   vec2 p=vUv;
   p.x+=.0034*strength*min(1.,ripple*pulse+.5*spike)*(1.-farMix)*sin(46.*p.y-time*3.);
+  // Rewind: VHS tear, a few bands slip sideways and roll upward.
+  if(rewind>0.){
+    float band=floor(vUv.y*18.+time*9.);
+    float slip=fract(sin(band*91.7)*4375.)-.5;
+    p.x+=rewind*.05*slip*step(.55,fract(band*.37));
+  }
   vec3 raw=texture2D(source,p).rgb;
+  // Reverse phosphor: the trails run back toward where the light came from.
+  if(rewind>0.) raw=vec3(texture2D(source,p+vec2(.012*rewind,0.)).r,raw.g,texture2D(source,p-vec2(.012*rewind,.004*rewind)).b);
   float l=brightness(raw);
   vec3 tone=toned(raw,l);
   vec3 wall=mix(raw,tone,min(.7,tint+.25*spike)); // capped: the holds stay readable at PEAK
@@ -171,11 +183,23 @@ void main(){
   }
   // Sky and far background: the world's distortion, spiking before a hazard.
   // The wall: the palette tint (and the beat ripple above), never the distortion.
-  vec3 sky=mix(mix(raw,tone,tint),ink,clamp(warp+k*(1.-warp),0.,1.));
-  vec3 color=mix(wall,sky,farMix);
+  // The bloom: everything inside the travelling front trips at full, then it settles.
+  float bloomD=length((vUv-bloomAt)*vec2(viewport.x/viewport.y,1.))-bloom*1.3;
+  float front=bloom>0.?(1.-smoothstep(-.12,0.,bloomD))*(1.-bloom):0.;
+  vec3 sky=mix(mix(raw,tone,tint),ink,clamp(warp+k*(1.-warp)+front,0.,1.));
+  vec3 color=mix(wall,sky,max(farMix,.8*front));
   color=apparition(color,vUv);
   color=mix(raw,color,strength);
-  if(shadowFlip>.5) color=1.-clamp(color,0.,1.);
+  // The exhale: a soft cream wave out from the climber; inside it the trip calms.
+  if(exhale>0.){
+    float d=length((vUv-clearA)*vec2(viewport.x/viewport.y,1.))-exhale*.9;
+    color=mix(color,raw,.5*(1.-exhale)*step(d,0.));
+    color+=ramp[3]*.4*(1.-exhale)*(1.-smoothstep(0.,.06,abs(d)));
+  }
+  // The bloom's edge rings in the palette's brightest colour.
+  if(bloom>0.) color+=ramp[3]*.35*(1.-bloom)*(1.-smoothstep(0.,.03,abs(bloomD)));
+  if(rewind>0.) color=mix(color,color.gbr,.35*rewind); // the tape runs backward in hue
+  if(shadowFlip>.5 || negFlash>.5) color=1.-clamp(color,0.,1.);
   color=mix(color,vec3(1.),flash*(1.-smoothstep(.09,.32,abs(p.y+.57*p.x-.91))));
   gl_FragColor=vec4(color,1.);
   #include <colorspace_fragment>

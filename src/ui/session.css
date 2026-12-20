@@ -23,15 +23,25 @@
   display:block;font:inherit;letter-spacing:.045em;text-transform:uppercase;
   background:none;color:inherit;cursor:pointer;border:none;padding:0;min-height:44px;grid-column:1/-1;
 }
-.expedition button span,.session-controls button span {
-  display:grid;place-items:center;padding:0 8px;min-height:44px;
-  background:var(--night);border:1px solid #8696bb;border-radius:7px;box-shadow:0 3px #344772;
+/* Holographic stickers: a CREAM label on a NIGHT plate, rainbow foil in the world
+   palette round the edge, a chromatic split and a sweeping shine. Only the plate
+   moves; the button, and so the hit area, never does. */
+.expedition button > span,.session-controls button > span {
+  position:relative;display:grid;place-items:center;padding:0 8px;min-height:40px;color:var(--cream);
+  border:2px solid transparent;border-radius:9px;
+  background:linear-gradient(var(--night),var(--night)) padding-box,
+    conic-gradient(from var(--foil),var(--p0),var(--p1),var(--p2),var(--p3),var(--p0)) border-box;
+  box-shadow:-2px 0 color-mix(in srgb,var(--p1) 70%,transparent),2px 0 color-mix(in srgb,var(--p2) 70%,transparent),0 4px #0B102399;
 }
-.expedition nav button:first-child span,.session-controls [data-action=begin] span {
-  color:var(--night);background:#a1ffea;box-shadow:0 4px #438aa7;border-color:#e7fff9;
+.expedition button > span::after,.session-controls button > span::after {
+  content:'';position:absolute;inset:0;border-radius:7px;pointer-events:none;
+  background:linear-gradient(105deg,transparent 40%,#fff3 49%,#ffffff12 54%,transparent 62%) 160% 0/300% 100% no-repeat;
 }
+.expedition nav button:first-child > span,.session-controls [data-action=begin] > span {
+  border-width:3px;box-shadow:-3px 0 var(--p1),3px 0 var(--p2),0 0 14px color-mix(in srgb,var(--p2) 45%,transparent),0 4px #0B102399;
+}
+.spark {position:absolute;width:4px;height:4px;margin:-2px;pointer-events:none;image-rendering:pixelated}
 .expedition[data-page=home] button:nth-last-child(-n+4){grid-column:auto}
-.expedition button:active span,.session-controls button:active span {scale:.95}
 .expedition a {margin-top:24px;color:#99ffff}
 .session-controls {inset:0;pointer-events:none}
 .session-controls button {pointer-events:auto;position:absolute;top:calc(6px + env(safe-area-inset-top));left:9px;font-size:11px}
@@ -50,16 +60,46 @@ body:has(.expedition:not([hidden])) :is(.story,.caption,.hint,.streak,.brand,.ca
   body .caption{top:48px}
   body.branded .caption{top:68px}
 }
+@property --foil{syntax:'<angle>';inherits:false;initial-value:0deg}
+:root{--p0:#1b1f4a;--p1:#6334a9;--p2:#99ffff;--p3:#ffdf81}
 @media(prefers-reduced-motion:no-preference){
-  body:not(.quiet) .expedition button span,body:not(.quiet) .session-controls button span {animation:drift 2.6s ease-in-out infinite alternate}
-  body:not(.quiet) .expedition button:nth-child(even) span {animation-delay:-1.4s}
+  body:not(.quiet) :is(.expedition,.session-controls) button > span {
+    animation:drift 2.6s ease-in-out infinite alternate,foil 3.4s linear infinite;
+  }
+  body:not(.quiet) :is(.expedition,.session-controls) button > span::after {animation:shine 3.1s ease-in-out infinite}
+  body:not(.quiet) .expedition button:nth-child(even) > span {animation-delay:-1.4s,-.9s}
+  body:not(.quiet) .expedition button:nth-child(even) > span::after {animation-delay:-1.2s}
+  body:not(.quiet) .expedition::before {animation:foil 5s linear infinite,liquid 7s ease-in-out infinite alternate}
+  body:not(.quiet) .expedition::after {animation:scan 8s linear infinite}
 }
-@keyframes drift {from{transform:rotate(-.55deg)}to{transform:rotate(.55deg) translateY(-1px)}}
+/* Idle tilt and sway: each sticker rocks and leans a little in 3D. */
+@keyframes drift {from{transform:perspective(300px) rotate(-.9deg) rotateY(-7deg)}to{transform:perspective(300px) rotate(.9deg) rotateY(7deg) translateY(-1px)}}
+@keyframes foil {to{--foil:360deg}}
+@keyframes shine {0%,55%{background-position:160% 0}100%{background-position:-60% 0}}
+@keyframes liquid {
+  0%{border-radius:22px 34px 18px 40px/30px 20px 38px 24px}
+  50%{border-radius:38px 18px 34px 22px/20px 40px 22px 34px}
+  100%{border-radius:26px 40px 24px 30px/38px 26px 30px 20px}
+}
+@keyframes scan {to{background-position:0 48px}}
+/* Every panel: a liquid rainbow border and faint CRT scanlines. Neither takes a touch. */
+.expedition::before {
+  content:'';position:fixed;inset:calc(5px + env(safe-area-inset-top)) 5px max(5px,env(safe-area-inset-bottom));
+  z-index:-1;pointer-events:none;padding:3px;border-radius:26px 34px 22px 40px/30px 22px 36px 24px;
+  background:conic-gradient(from var(--foil),var(--p0),var(--p1),var(--p2),var(--p3),var(--p0));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);opacity:.85;
+}
+.expedition::after {
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:1;
+  background:repeating-linear-gradient(#0000 0 2px,#0B102330 2px 3px);
+}
+/* The trip wipe between screens: tiny pixels, scaled up sharp, over every menu. */
+.wipe {position:fixed;inset:0;width:100%;height:100%;z-index:9;pointer-events:none;image-rendering:pixelated}
+.wipe[hidden]{display:none}
 .expedition[data-page=journal] nav button:not(:last-child){grid-column:auto}
 .expedition[data-page=journal] p {font-size:16px;min-height:15em}
-.expedition[data-page=fork] button span{min-height:54px}
-.expedition[data-page=fork] button:nth-child(2) span{color:#99ddff}
-.expedition[data-page=fork] button:nth-child(3) span{color:#ff8cd6}
+.expedition[data-page=fork] nav button > span{min-height:54px}
 @media(max-height:650px){.expedition[data-page=home]{justify-content:safe flex-end}}
 /* The trip stage: four tiny pips under the altitude. Never takes a touch. */
 .stage-tick {position:fixed;left:50%;translate:-50% 0;top:calc(7% + env(safe-area-inset-top) + 64px);display:flex;gap:5px;pointer-events:none;z-index:3}
@@ -85,13 +125,13 @@ body:has(.expedition:not([hidden])) .stage-tick{visibility:hidden}
 /* Choose your line: three big icon buttons. */
 .expedition .lines{width:min(100%,338px);display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0 22px}
 .expedition .lines button{grid-column:auto}
-.expedition .lines button span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:132px;padding:12px 4px;position:relative}
+.expedition .lines button > span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:132px;padding:12px 4px;position:relative}
 .expedition .lines svg{height:22px;max-width:100%;fill:currentColor;stroke:currentColor}
-.expedition .lines b{font-size:12px;letter-spacing:.06em}
+.expedition .lines b{font-size:12px;letter-spacing:.06em;color:var(--cream)}
 .expedition .lines i{display:flex;gap:4px}
 .expedition .lines u{width:7px;height:7px;border:1px solid currentColor;text-decoration:none}
 .expedition .lines u.on{background:currentColor}
 .expedition .lines small{position:absolute;top:6px;right:8px;color:inherit;letter-spacing:0}
-.expedition .lines button:nth-child(1) span{color:#a1ffea}
-.expedition .lines button:nth-child(2) span{color:#99ddff}
-.expedition .lines button:nth-child(3) span{color:#ff8cd6}
+.expedition .lines button:nth-child(1) > span{color:#a1ffea}
+.expedition .lines button:nth-child(2) > span{color:#99ddff}
+.expedition .lines button:nth-child(3) > span{color:#ff8cd6}

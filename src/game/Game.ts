@@ -14,7 +14,7 @@ import { postcard } from '../ui/Postcard';
 import { Score } from '../audio/Score';
 import { Ascent, type Risk } from '../hazards/Ascent';
 import { Atlas } from '../ui/Atlas';
-import { Transit } from '../fx/Transit';
+import { Transit, RING_BONUS } from '../fx/Transit';
 import { Turntable } from '../fx/Turntable';
 import { Daily, share } from './Daily';
 import { logo } from '../ui/brand';
@@ -36,6 +36,9 @@ import { Climate } from '../hazards/Climate';
 import { Radiation } from '../hazards/Radiation';
 import { Flashes } from '../fx/Flashes';
 import { FlashGate, Inversion, TripCurve } from '../fx/Trip';
+import { Moments } from '../fx/Moments';
+import { km as journeyKm } from '../fx/Journey';
+import { setPalette } from '../ui/Sticker';
 import { StageTick } from '../ui/StageTick';
 import { photosensitivityNotice } from '../ui/Comfort';
 
@@ -127,6 +130,10 @@ export class Game {
   private readonly logo: HTMLImageElement;
   private transit?: Transit;
   private travelling=false;
+  /** The distance last shown on the rover journey, and the rings caught so far. */
+  private journeyKm=-1;
+  private journeyRings=0;
+  private journeyTick=0;
   private briefing?: Turntable; // the spinning model shown before each climb
   private climbText: string[] = [];
   private daily?: Daily; // today's Daily Summit, while climbing it
@@ -176,6 +183,11 @@ export class Game {
   private readonly fullPsych = new URLSearchParams(location.search).get('trip')==='full-psych';
   private readonly flashGate = new FlashGate();
   private readonly inversion = new Inversion();
+  /** Fall rewind, rest exhale, summit and landing bloom. */
+  private readonly moments = new Moments();
+  private restSeen = false;
+  /** Set by the rover's landing: the first view of the new world blooms. */
+  private landed = false;
   private rayOn = false;
   private rayLit = false;
   private stageTick!: StageTick;
@@ -248,6 +260,12 @@ export class Game {
       (x,y,swipe,beat)=>this.tap(x,y,swipe,beat),on=>{ this.braced=on; },()=>this.breath.value,
       {grab:(x,y)=>this.limbAt(x,y),drag:(l,x,y)=>this.dragLimb(l,x,y),drop:(l,x,y,b)=>this.dropLimb(l,x,y,b),release:()=>this.releaseLimb()},
       (action,down,limb)=>this.key(action,down,limb));
+    // On the rover journey a drag left and right steers through the light rings.
+    const steer=(e:PointerEvent)=>{
+      if(this.travelling && (e.buttons&1 || e.pointerType==='touch')) this.transit?.steer(2*e.clientX/innerWidth-1);
+    };
+    this.pixel.renderer.domElement.addEventListener('pointermove',steer);
+    this.pixel.renderer.domElement.addEventListener('pointerdown',steer);
 
     window.addEventListener('pagehide',()=>{
       if(this.ui.screen==='play' && this.challenge && !this.travelling && this.atlas.canvas.hidden && !this.briefing && !this.climber.busy && !this.falling){
@@ -498,6 +516,7 @@ export class Game {
     this.shareButton.hidden=this.dailyButton.hidden=true;
     this.card.hidden=true;
     this.index = index;
+    setPalette(trips[this.worlds[index].id].palette);
     this.score.mode=this.world.hazard?.type==='vacuum'?'moon':'earth';
     this.score.destination(this.world.id,this.index);
     this.falling=undefined;
@@ -510,6 +529,8 @@ export class Game {
     this.score.flow=false;
     this.score.strain=0;
     this.echoes.reset();
+    this.moments.reset();
+    this.landed=false;
     this.level.scene.add(this.echoes.object,this.chalk.object);
     // Reparent shared objects so repeat trips use one renderer, model and input listener.
     this.level.scene.add(this.camera, this.climber.object, this.sun, this.sun.target);
@@ -646,14 +667,18 @@ export class Game {
     this.dailyButton.hidden = true;
     this.briefing?.dispose();
     this.briefing = undefined;
+    // Landing blooms the destination's trip outward, then it settles into CLEAR.
+    if(this.landed && this.vivid) this.moments.bloom(true);
+    this.landed=false;
     [this.caption.textContent, this.story.textContent, this.hint.textContent] = this.climbText;
     this.snapCamera = true;
   }
 
   private openAtlas(): void {
     if(this.briefing) this.endBriefing();
-    this.ui.play('atlas');
     this.destination=this.next;
+    setPalette(trips[this.worlds[this.next].id].palette);
+    this.ui.play('atlas');
     this.caption.textContent=this.hint.textContent=this.story.textContent='';
     this.card.hidden=true;
     this.atlas.show(this.flags,this.next);
@@ -662,7 +687,11 @@ export class Game {
   private arrive(): void {
     this.travelling=false;
     this.score.play('arrive');
+    const rings=this.transit?.caught??0;
     this.enter(this.destination,true);
+    this.landed=true;
+    // Light rings caught on the way: a small stamina bonus, never a fail state.
+    if(rings && this.challenge) this.challenge.energy=Math.min(100,this.challenge.energy+rings*RING_BONUS);
     if(location.hash==='#atlas') history.replaceState(null,'',location.pathname+location.search);
   }
 
@@ -754,15 +783,18 @@ export class Game {
       const selected=this.atlas.pick(x,y);
       if(selected>=0) this.destination=selected;
       this.atlas.hide();
+      setPalette(trips[this.worlds[this.destination].id].palette);
       this.ui.play('none');
       this.transit ??= new Transit();
       const destination=this.worlds[this.destination];
-      this.transit.begin(this.destination,destination.palette.rock[2]);
+      this.transit.begin(this.destination,destination.palette.rock[2],this.world.sky.sun.au??1,destination.sky.sun.au??1,trips[destination.id].palette,[this.world.world,destination.world]);
+      this.journeyKm=-1;
+      this.journeyRings=0;
       this.travelling=true;
       this.score.mode='flight';
       this.score.play('launch');
       this.caption.textContent='SOLARIS   /   '+ destination.world;
-      this.hint.textContent='Tap to skip';
+      this.hint.textContent='Drag to steer  ·  Tap to skip';
       return;
     }
     if(this.travelling) {
@@ -1125,6 +1157,7 @@ export class Game {
     this.run.take();
     this.run.move(false);
     this.run.flow=0;
+    if(this.vivid) this.moments.rewind(performance.now()/1000,this.flashGate);
     this.target.hide();
     this.climber.gripping=false;
     this.feedbackLeft=0;
@@ -1303,6 +1336,7 @@ export class Game {
     const dt = Math.min(elapsed, 0.1);
     this.ui.tick(dt,this.vivid);
     if(this.ui.screen!=='play'){
+      this.hud.update(dt,this.vivid,false,1); // every word on every menu wobbles
       if(this.paused || this.ui.screen==='fork' || this.ui.screen==='report' || this.ui.screen==='training') return;
       const film=this.ui.screen==='intro';
       this.launch.update(dt,this.camera.aspect,film?this.ui.intro:-1,this.vivid);
@@ -1324,7 +1358,23 @@ export class Game {
     }
     if(this.travelling && this.transit){
       if(this.transit.update(dt,this.camera.aspect)) this.arrive();
-      else this.pixel.render(this.transit.scene,this.transit.camera);
+      else {
+        this.journeyTick-=dt;
+        if(this.journeyTick<=0){ // the real distance ticks up, ten times a second
+          this.journeyTick=.1;
+          const km=Math.round(this.transit.km);
+          if(km!==this.journeyKm){
+            this.journeyKm=km;
+            this.caption.textContent='SOLARIS   /   '+this.worlds[this.destination].world+'\n'+journeyKm(km);
+          }
+        }
+        if(this.transit.caught>this.journeyRings){
+          this.journeyRings=this.transit.caught;
+          this.score.play('perfect');
+          this.hud.fire('gold');
+        }
+        this.pixel.render(this.transit.scene,this.transit.camera);
+      }
       return;
     }
     if (this.briefing) {
@@ -1379,6 +1429,7 @@ export class Game {
     const last = this.last;
     if (this.summitTime < 0 && this.current === last && !this.climber.busy) {
       this.summitTime = 0;
+      if(this.vivid) this.moments.bloom(false);
       this.daily?.finish(this.world.summitM);
       this.ui.play('none');
       this.score.play('summit');
@@ -1533,6 +1584,11 @@ export class Game {
     // The trip clears round the climber and the next hold.
     const me=this.toScreen(c);
     this.pixel.focus(me.x,me.y,holdX,holdY,innerWidth,innerHeight,this.camera.position.distanceTo(c));
+    const resting=!!a?.resting;
+    if(resting && !this.restSeen && this.vivid) this.moments.exhale();
+    this.restSeen=resting;
+    this.moments.update(dt);
+    this.pixel.moments(this.moments);
     this.pixel.climb(this.level.scene,this.camera,preset,this.trip,
       this.vivid?dt:0,this.vivid?b.value:.5,this.vivid?(e.force?.45+.55*progress:a?.gust?1:0):0,
       inverted,this.rayLit?Math.min(1,e.remaining*5):0);
