@@ -51,7 +51,7 @@
 body .sound {z-index:8}
 body .callsign {bottom:26%}
 body .caption:not(:empty) {padding-top:7px}
-body:has(.expedition:not([hidden])) :is(.story,.caption,.hint,.streak,.brand,.card,.callsign,.summit-title){visibility:hidden}
+body:has(.expedition:not([hidden])) :is(.story,.caption,.hint,.streak,.brand,.card,.callsign,.summit-title,.flow-meter){visibility:hidden}
 @media (max-height:690px){
   .expedition[data-page=home]{justify-content:safe flex-end;padding-bottom:18px}
   .expedition p {margin:6px 0 12px}
@@ -139,3 +139,13 @@ body:has(.expedition:not([hidden])) .stage-tick{visibility:hidden}
 /* ?fps: frame time and quality, for testing on a phone. */
 .fps {position:fixed;left:6px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:50;pointer-events:none;white-space:pre;
   font:700 10px/1.3 "DejaVu Sans Mono",monospace;color:#99ffff;background:#0B1023cc;padding:3px 6px;border-radius:4px}
+
+/* Flow: one big wobbling multiplier on the right, under the sound button. Never takes a touch. */
+.flow-meter {position:fixed;right:14px;top:calc(7% + env(safe-area-inset-top) + 96px);z-index:4;pointer-events:none;
+  font:900 34px/1 "DejaVu Sans Mono",monospace;color:var(--cream);text-shadow:2px 2px var(--night),-1px -1px var(--night)}
+.flow-meter[hidden]{display:none}
+.flow-meter b {display:block;padding:2px 8px;background:#0B1023cc;border-radius:7px}
+.flow-meter[data-tier="3"] b {color:#99ffff}
+.flow-meter[data-tier="4"] b {color:#ffdf81}
+.flow-meter i {position:absolute;inset:0;padding:2px 8px;font-style:normal;color:inherit}
+.hint{white-space:pre-line}

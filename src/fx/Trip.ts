@@ -75,6 +75,15 @@ export interface TripInput {
   omen: number;
   /** `?trip=full-psych`: every layer at full strength, whatever the stage. */
   full: boolean;
+  /** Flow tier lift, in stages (eased by the caller); never past PEAK. */
+  lift?: number;
+}
+
+type Level = 'tint' | 'vision' | 'warp' | 'ripple';
+/** A level at a fractional stage, linear between neighbouring stages, held at PEAK. */
+export function levelAt(key: Level, at: number): number {
+  const x = Math.max(0, Math.min(STAGES.length - 1, at)), i = Math.min(STAGES.length - 2, Math.floor(x));
+  return STAGES[i][key] + (STAGES[i + 1][key] - STAGES[i][key]) * (x - i);
 }
 
 /** The levels the renderer reads, eased between stages. */
@@ -126,6 +135,15 @@ export class TripCurve {
     this.vision = a.vision + (b.vision - a.vision) * k;
     this.warp = a.warp + (b.warp - a.warp) * k;
     this.ripple = a.ripple + (b.ripple - a.ripple) * k;
+    // Flow lifts every level toward the next stages, never past PEAK.
+    const lift = i.lift ?? 0;
+    if (lift > 0) {
+      const at = this.from + (this.stage - this.from) * k;
+      this.tint += levelAt('tint', at + lift) - levelAt('tint', at);
+      this.vision += levelAt('vision', at + lift) - levelAt('vision', at);
+      this.warp += levelAt('warp', at + lift) - levelAt('warp', at);
+      this.ripple += levelAt('ripple', at + lift) - levelAt('ripple', at);
+    }
     // Strongest on the gold window, quiet between breaths.
     this.pulse = Math.max(0, (i.breath - .35) / (1 - .35)) ** 2;
     this.spike = omen(i.omen);

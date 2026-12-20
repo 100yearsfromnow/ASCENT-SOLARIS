@@ -1,3 +1,4 @@
+import { read } from '../game/Session';
 import { trips } from '../worlds/tripPresets';
 import { pose } from './hud';
 import { CREAM, NIGHT, ORANGE } from './brand';
@@ -40,6 +41,19 @@ function pattern(i:number,x:number,y:number,l:number,t:number){
 
 function position(i:number){
   return [40+80*(Math.floor(i/3)%2 ? 2-i%3 : i%3),100+74*Math.floor(i/3)];
+}
+
+/** Best stars on a world, 0 before its first summit. */
+export function bestStars(id:string){
+  try { return Math.max(0,Math.min(3,Number(JSON.parse(read('best:'+id) ?? '{}').stars) || 0)); } catch { return 0; }
+}
+
+/** A five-pixel star, centred at x, y. */
+function star(c:CanvasRenderingContext2D,x:number,y:number,color:string){
+  c.fillStyle=color;
+  c.fillRect(x-.5,y-2.5,1,5);
+  c.fillRect(x-2.5,y-.5,5,1);
+  c.fillRect(x-1.5,y-1.5,3,3);
 }
 
 export class Atlas {
@@ -207,6 +221,9 @@ export class Atlas {
         c.strokeStyle=cyan;c.beginPath();c.arc(x,y,19,0,Math.PI*2);c.stroke();
       }
       label(name.toUpperCase(),x,y+29,i===destination?cyan:cream);
+      // The best summit's stars, as three tiny pixel stars under the name.
+      const stars=bestStars(name.toLowerCase());
+      if(stars) for(let k=0;k<3;k++) star(c,x-8+k*8,y+37,k<stars?'#ffdf81':'#465477');
     });
     fill('#3f4867',24,364,192,1);
     label('NEXT   /   '+stops[destination][0].toUpperCase(),120,384,cyan,9);

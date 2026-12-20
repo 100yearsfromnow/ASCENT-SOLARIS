@@ -71,8 +71,9 @@
     "seed": 74
   },
   "notes": "Height above the surrounding plain is approximate. Temperature represents deep shadow. Earth is enlarged for the poster composition.",
+  "scoreStars": [0, 3050, 6100],
   "climb": {
-    "metresPerRow": 45,
+    "metresPerRow": 34.8,
     "exposure": 0.95,
     "rowGap": 0.55
   },
@@ -190,7 +191,7 @@
     "type": "vacuum",
     "staminaM": 0,
     "energyCost": 4.15,
-    "checkpointSteps": 10,
+    "checkpointSteps": 36,
     "recoverySec": 1.25,
     "restSec": 2.2
   }

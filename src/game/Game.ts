@@ -38,6 +38,8 @@ import { Radiation } from '../hazards/Radiation';
 import { Flashes } from '../fx/Flashes';
 import { FlashGate, Inversion, TripCurve } from '../fx/Trip';
 import { Moments } from '../fx/Moments';
+import { Flow, Lift, moveSpeed, starsFor, tripLift } from './Flow';
+import { FlowMeter } from '../ui/FlowMeter';
 import { km as journeyKm } from '../fx/Journey';
 import { setPalette, palette } from '../ui/Sticker';
 import { StageTick } from '../ui/StageTick';
@@ -54,6 +56,10 @@ export class Game {
   private readonly ui:Expedition;
   private readonly launch=new Launch();
   private run=new Session();
+  /** Flow tiers and the score of this climb. */
+  private flow=new Flow();
+  private readonly lift=new Lift();
+  private meterFlow!: FlowMeter;
   private branches?:Branches;
   private journalIndex=0;
   private found=new Set(Object.keys(notes).flatMap(id=>paths.map(path=>id+'/'+path))
@@ -187,6 +193,8 @@ export class Game {
   /** Fall rewind, rest exhale, summit and landing bloom. */
   private readonly moments = new Moments();
   private restSeen = false;
+  /** The summit's time, perfect % and best Flow, shown with the story prompt. */
+  private summitStats = '';
   /** Set by the rover's landing: the first view of the new world blooms. */
   private landed = false;
   private rayOn = false;
@@ -261,6 +269,7 @@ export class Game {
     this.caption.className = 'caption';
     container.appendChild(this.caption);
     this.stageTick = new StageTick(container);
+    this.meterFlow = new FlowMeter(container);
     photosensitivityNotice(container);
     this.hint.className = 'hint';
     this.hint.setAttribute('role', 'status');
@@ -425,6 +434,7 @@ export class Game {
         this.encounter=new Encounter(this.classic?[]:this.world.hazards);
         this.setStance(this.current);
         this.run.move(false);this.run.flow=0;
+        this.flowBreak();
         this.climate.at(this.metres());
         this.caption.textContent=this.altitude();
         this.snapCamera=true;
@@ -455,7 +465,8 @@ export class Game {
     if(!this.preview && !this.practice && !this.training) store(key,String(best));
     this.ui.report(this.world.peak,[
       this.world.summitM.toLocaleString('en-GB')+' m  ·  '+clock(r.seconds),
-      a.perfect+' perfect moves  ·  '+r.longest+'× best flow',
+      a.perfect+' perfect moves  ·  best Flow ×'+this.flow.best,
+      'Score '+this.flow.score.toLocaleString('en-GB')+'  '+'★'.repeat(this.summitStars)+'☆'.repeat(3-this.summitStars),
       a.falls+' falls  ·  '+r.catches+' catches',
       'Personal best  '+clock(best),
       this.branches ? this.branches.choices.join(' · ')+'\nJournal · '+journalStats(this.found).points+' pts' : ''
@@ -474,6 +485,7 @@ export class Game {
     try {
       if(this.branches) store('lines:'+this.world.id,this.branches.choices.join(','));
       store('run:'+this.world.id,this.run.snapshot());
+      store('flow:'+this.world.id,JSON.stringify(this.flow.snapshot()));
       if(this.challenge) localStorage.setItem('solaris:stats:'+this.world.id,this.challenge.snapshot());
       store('active',this.current===this.last ? null : this.world.id);
       localStorage.setItem('solaris:route2:'+this.world.id,String(this.current));
@@ -559,6 +571,7 @@ export class Game {
     this.echoes.reset();
     this.moments.reset();
     this.landed=false;
+    this.summitStats='';
     this.level.scene.add(this.echoes.object,this.particles.object);
     const windy=world.weather.windKmh>0;
     this.particles.reset(windy?1350:0,world.temperatureC<-5?'snow':'dust');
@@ -606,6 +619,8 @@ export class Game {
       try {snapshot=localStorage.getItem('solaris:stats:'+world.id);} catch { /* session only */ }
     }
     this.run=new Session(snapshot?read('run:'+world.id):null);
+    this.flow=new Flow();
+    if(snapshot) try { this.flow.restore(JSON.parse(read('flow:'+world.id) ?? '{}')); } catch { /* a fresh score */ }
     this.discovery='';
     this.branches=this.classic || this.preview || this.practice || this.training || this.daily ? undefined :
       new Branches(this.last,this.challenge!.rules.checkpointSteps,this.current,
@@ -778,6 +793,7 @@ export class Game {
       return this.fall(risk);
     }
     r.move(beat);
+    this.flowMove(beat);
     if(this.training && gap) this.lesson=3;
     this.target.hide();
     this.story.textContent='';
@@ -793,7 +809,7 @@ export class Game {
     this.reachDirty=true;
     this.climber.stride(this.grips.map(i=>this.route.stones[i].pos),
       gap?Math.min(1.75,.48/Math.sqrt(this.gravity)):
-      (beat?.27:.39)*(r.streak>=5 || r.flow?.82:1),gap,true);
+      (beat?.27:.39)*(r.flow?.82:1/moveSpeed(this.flow.tier)),gap,true);
     for(;this.best<this.current;this.best++) this.daily?.move(this.best+1,beat);
     this.climate.moved();
     this.caption.textContent=this.altitude();
@@ -930,7 +946,8 @@ export class Game {
     }
     this.story.textContent=this.world.ending[this.page];
     const more = this.page+1 < this.world.ending.length;
-    this.hint.textContent=more ? 'Tap to continue' : 'Tap for expedition report';
+    // The summit's time, perfect share and best Flow sit above the prompt.
+    this.hint.textContent=(this.summitStats?this.summitStats+'\n':'')+(more ? 'Tap to continue' : 'Tap for expedition report');
     if(this.vivid) this.story.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],600);
   }
 
@@ -973,6 +990,7 @@ export class Game {
     this.feedbackGrip(beat,dyno,limb);
     this.score.groove(beat);
     this.run.move(beat);
+    this.flowMove(beat);
     this.score.play(dyno?'jump':beat?'perfect':'grab');
     const flight = .8 * Math.sqrt(2 * distance / this.world.gravity);
     // Timed gold dynos restore enough energy for another reach.
@@ -1117,6 +1135,7 @@ export class Game {
       this.score.groove(false);
       this.score.play('miss');
       r.move(false);
+      this.flowBreak();
       this.say(slipReason(stone.kind,c),1.6);
       this.hud.fire('slip');
       return;
@@ -1175,6 +1194,33 @@ export class Game {
     this.tap(innerWidth/2,innerHeight/2,action==='leap',this.breath.value);
   }
 
+  /** Stars for this climb: from the score and the world's thresholds, two at most past the dose budget. */
+  private get summitStars(){
+    return Math.min(starsFor(this.flow.score,this.world.scoreStars),this.radiation.over?2:3);
+  }
+  /** Save the best score and stars per world (the Atlas shows the stars); the daily keeps today's best. */
+  private keepBest(stars:number){
+    if(this.training || this.preview || this.practice) return;
+    this.daily?.score(this.flow.score);
+    if(this.daily) return;
+    const key='best:'+this.world.id;
+    let best={score:0,stars:0};
+    try { best={...best,...JSON.parse(read(key) ?? '{}')}; } catch { /* first summit */ }
+    store(key,JSON.stringify({score:Math.max(best.score,this.flow.score),stars:Math.max(best.stars,stars)}));
+  }
+
+  /** A move scores at its tier; gold adds to Flow, anything else resets it. */
+  private flowMove(gold:boolean){
+    if(this.training) return;
+    const e=this.flow.move(gold);
+    if(e==='up'){ this.hud.fire('gold'); this.score.play('perfect'); }
+    if(e==='reset') this.meterFlow.shatter(this.vivid);
+  }
+  /** A slip or a fall: Flow resets, the trip eases back to its altitude stage. */
+  private flowBreak(){
+    if(this.flow.reset()==='reset') this.meterFlow.shatter(this.vivid);
+  }
+
   /** Spray, cosmic rays and summit sparks, from the hazards of this frame. */
   private emitHazards(dt:number,c:THREE.Vector3){
     if(!this.vivid) return;
@@ -1206,6 +1252,7 @@ export class Game {
     this.run.take();
     this.run.move(false);
     this.run.flow=0;
+    this.flowBreak();
     if(this.vivid) this.moments.rewind(performance.now()/1000,this.flashGate);
     this.target.hide();
     this.climber.gripping=false;
@@ -1415,6 +1462,7 @@ export class Game {
     this.ui.tick(dt,this.vivid);
     if(this.ui.screen!=='play'){
       this.hud.update(dt,this.vivid,false,1); // every word on every menu wobbles
+      this.meterFlow.update(dt,1,0,false,this.vivid);
       if(this.paused || this.ui.screen==='fork' || this.ui.screen==='report' || this.ui.screen==='training') return;
       const film=this.ui.screen==='intro';
       this.launch.update(dt,this.camera.aspect,film?this.ui.intro:-1,this.vivid);
@@ -1423,6 +1471,7 @@ export class Game {
       return;
     }
     const menu=!!this.briefing || this.travelling || !this.atlas.canvas.hidden;
+    if(menu) this.meterFlow.update(dt,1,0,false,this.vivid);
     const summit=!menu && this.summitTime>=0;
     const showTitle=summit && this.summitTime<1.8;
     if(this.summitTitle.hidden===showTitle) this.summitTitle.hidden=!showTitle;
@@ -1525,9 +1574,13 @@ export class Game {
       this.hint.textContent='';
       this.caption.textContent = this.world.peak + '  /  ' + this.world.summitM.toLocaleString('en-GB') + ' m';
       if(this.challenge) {
+        // Time, perfect share, best Flow and score; stars from the world's thresholds.
         // Past the dose budget, the summit is worth two stars at most.
-        const stars=Math.min(this.challenge.stars,this.radiation.over?2:3);
-        this.caption.textContent+='\n'+'★'.repeat(stars)+'☆'.repeat(3-stars);
+        const stars=this.summitStars;
+        const f=this.flow;
+        this.caption.textContent+='\n'+f.score.toLocaleString('en-GB')+'  '+'★'.repeat(stars)+'☆'.repeat(3-stars);
+        this.summitStats=clock(this.run.seconds)+'  ·  '+Math.round(100*f.perfectShare)+'% perfect  ·  best Flow ×'+f.best;
+        this.keepBest(stars);
         if(this.world.radiation) {
           // Its own span: uppercase would turn µSv and mSv into "MSV".
           const dose=document.createElement('span');
@@ -1656,7 +1709,9 @@ export class Game {
     const preset=this.preview??trips[this.world.id];
     // The trip builds with the route; a hazard's warning spikes the world's own effect.
     const omen=Math.max(e.omen,a?.omen ?? -1);
-    this.trip.update(dt,{progress,flow:this.run.flow,resting:!!a?.resting,summit:this.summitTime>=0,
+    const lift=this.lift.update(dt,tripLift(this.flow.tier));
+    this.meterFlow.update(dt,this.flow.tier,this.flow.count,this.ui.screen==='play' && this.summitTime<0 && !this.briefing,this.vivid);
+    this.trip.update(dt,{progress,flow:this.run.flow,lift,resting:!!a?.resting,summit:this.summitTime>=0,
       breath:b.value,omen:this.vivid?omen:-1,full:this.fullPsych});
     this.stageTick.update(this.ui.screen==='play' && this.summitTime<0,this.trip.stage,this.trip.changes,this.vivid);
     // Full-screen flashes pass a gate: never more than three a second. The Moon's
@@ -1680,7 +1735,7 @@ export class Game {
       inverted,this.rayLit?Math.min(1,e.remaining*5):0);
     if(!this.practice && !this.daily && this.summitTime>=1.8 && this.card.hidden){
       this.card.download='Ascent-Solaris-'+this.world.id+'.png';
-      this.card.href=postcard(this.pixel.renderer.domElement,this.world,this.challenge && Math.min(this.challenge.stars,this.radiation.over?2:3));
+      this.card.href=postcard(this.pixel.renderer.domElement,this.world,this.challenge && this.summitStars);
       this.card.hidden=false;
     }
   }

@@ -83,6 +83,8 @@ export interface World {
    * ascent (times exposure); rows are rowGap game metres apart.
    */
   climb: { metresPerRow: number; exposure: number; rowGap: number };
+  /** Summit score for one, two and three stars (src/game/Flow.ts). */
+  scoreStars: [number, number, number];
   /** Bands of the mountain, lowest first; the first starts at 0 m. */
   zones: Zone[];
   opening: string;

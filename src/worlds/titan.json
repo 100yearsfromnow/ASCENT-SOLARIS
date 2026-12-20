@@ -75,12 +75,13 @@
     "type": "wind",
     "staminaM": 0,
     "energyCost": 5.1,
-    "checkpointSteps": 11,
+    "checkpointSteps": 36,
     "recoverySec": 1.05,
     "restSec": 2.3
   },
+  "scoreStars": [0, 3050, 6100],
   "climb": {
-    "metresPerRow": 31,
+    "metresPerRow": 22.2,
     "exposure": 1,
     "rowGap": 0.55
   },

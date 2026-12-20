@@ -75,12 +75,13 @@
     "type": "vacuum",
     "staminaM": 0,
     "energyCost": 4.46,
-    "checkpointSteps": 11,
+    "checkpointSteps": 36,
     "recoverySec": 1.05,
     "restSec": 2.3
   },
+  "scoreStars": [0, 3000, 6050],
   "climb": {
-    "metresPerRow": 54,
+    "metresPerRow": 29.9,
     "exposure": 1,
     "rowGap": 0.55
   },
