@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {register} from 'node:module';
 import {pose,spring,count} from '../src/ui/hud.ts';
-import {Target} from '../src/ui/Target.ts';
 import {PerspectiveCamera} from 'three';
+
+register('./resolve-ts.mjs', import.meta.url);
+const {Target} = await import('../src/ui/Target.ts');
 
 test('letter waves are deterministic, staggered, and bounded during play',()=>{
   for(const kind of ['tap','gold','slip','summit']){

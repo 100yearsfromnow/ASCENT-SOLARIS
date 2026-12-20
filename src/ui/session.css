@@ -37,7 +37,7 @@
 .session-controls button {pointer-events:auto;position:absolute;top:calc(6px + env(safe-area-inset-top));left:9px;font-size:11px}
 .session-controls [data-action=begin] {top:auto;bottom:max(6%,env(safe-area-inset-bottom));left:20%;width:60%;font-size:13px}
 .session-controls div {position:absolute;bottom:14%;width:100%;white-space:pre-line;line-height:1.7;font-size:clamp(10px,2.8vw,13px);text-shadow:1px 2px var(--night);background:#070918ad;padding:5px 0}
-.streak {pointer-events:none;bottom:16%;width:100%;text-shadow:1px 2px var(--night);color:#ffdf81;text-transform:uppercase}
+.streak {pointer-events:none;top:calc(7% + env(safe-area-inset-top) + 76px);width:100%;text-shadow:1px 2px var(--night);color:#ffdf81;text-transform:uppercase;font-size:10px}
 body .sound {z-index:8}
 body .callsign {bottom:26%}
 body .caption:not(:empty) {padding-top:7px}
@@ -71,3 +71,27 @@ body:has(.expedition:not([hidden])) .stage-tick{visibility:hidden}
 .comfort {position:fixed;inset:0;z-index:100;display:grid;place-content:center;justify-items:center;gap:18px;padding:28px;background:var(--night);color:var(--cream);text-align:center}
 .comfort p {font:16px/1.5 Georgia,serif;max-width:320px;margin:0}
 .comfort button {font:700 13px "DejaVu Sans Mono",monospace;letter-spacing:.12em;text-transform:uppercase;padding:12px 26px;border:2px solid #99ffff;background:none;color:var(--cream)}
+
+/* Every HUD line sits on a soft night plate at 80%, so it reads over any trip. The letters keep their wobble. */
+:is(.caption,.hint,.streak) .hud-face{background:#0B1023cc;padding:2px 8px;border-radius:5px;box-shadow:0 0 6px 2px #0B1023cc}
+.caption .hud-face{padding:4px 10px}
+:is(.caption,.hint,.streak):empty{display:none}
+
+.home-mark{position:static;display:block;width:72px;height:72px;margin:8px auto -2px;image-rendering:pixelated}
+@media(prefers-reduced-motion:no-preference){
+  body:not(.quiet) .home-mark{animation:breathe 2.4s ease-in-out infinite alternate}
+}
+
+/* Choose your line: three big icon buttons. */
+.expedition .lines{width:min(100%,338px);display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0 22px}
+.expedition .lines button{grid-column:auto}
+.expedition .lines button span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:132px;padding:12px 4px;position:relative}
+.expedition .lines svg{height:22px;max-width:100%;fill:currentColor;stroke:currentColor}
+.expedition .lines b{font-size:12px;letter-spacing:.06em}
+.expedition .lines i{display:flex;gap:4px}
+.expedition .lines u{width:7px;height:7px;border:1px solid currentColor;text-decoration:none}
+.expedition .lines u.on{background:currentColor}
+.expedition .lines small{position:absolute;top:6px;right:8px;color:inherit;letter-spacing:0}
+.expedition .lines button:nth-child(1) span{color:#a1ffea}
+.expedition .lines button:nth-child(2) span{color:#99ddff}
+.expedition .lines button:nth-child(3) span{color:#ff8cd6}

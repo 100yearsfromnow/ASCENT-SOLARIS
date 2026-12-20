@@ -37,8 +37,11 @@ export class PixelRenderer {
     palette:{value:Array.from({length:4},()=>new THREE.Color())},
     ramp:{value:Array.from({length:4},()=>new THREE.Color())},
     mode:{value:0}, tint:{value:0}, warp:{value:0}, ripple:{value:0}, pulse:{value:0}, spike:{value:0},
-    time:{value:0}, breath:{value:0}, gust:{value:0}, shadowFlip:{value:0}, flash:{value:0}
+    time:{value:0}, breath:{value:0}, gust:{value:0}, shadowFlip:{value:0}, flash:{value:0},
+    clearA:{value:new THREE.Vector2(-9,-9)}, clearB:{value:new THREE.Vector2(-9,-9)}, wallDepth:{value:20}
   };
+  /** CSS pixels per internal pixel. */
+  pixelSize=1;
   private readonly quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
     uniforms:this.uniforms, depthTest:false, depthWrite:false, fragmentShader,
     vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }'
@@ -53,6 +56,7 @@ export class PixelRenderer {
 
   resize(cssWidth: number, cssHeight: number): void {
     const scale = Math.max(Math.min(cssWidth,cssHeight)/SHORT_SIDE, Math.max(cssWidth,cssHeight)/640);
+    this.pixelSize = scale;
     const w = Math.max(1, Math.round(cssWidth / scale));
     const h = Math.max(1, Math.round(cssHeight / scale));
     // false: keep the CSS size at 100% so the browser does the pixel upscale.
@@ -76,6 +80,17 @@ export class PixelRenderer {
     u.strength.value=1;
     u.aspect.value=aspect;
     this.renderer.render(this.atlas,this.screen);
+  }
+
+  /**
+   * Where the trip clears: the climber and the next hold, in CSS pixels (a negative
+   * x for none), and how far the camera is from the wall.
+   */
+  focus(ax:number,ay:number,bx:number,by:number,width:number,height:number,wallDepth:number){
+    const u=this.uniforms;
+    u.clearA.value.set(ax/width,1-ay/height);
+    if(bx<0) u.clearB.value.set(-9,-9); else u.clearB.value.set(bx/width,1-by/height);
+    u.wallDepth.value=wallDepth;
   }
 
   /**

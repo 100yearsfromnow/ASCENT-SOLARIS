@@ -1,5 +1,6 @@
-import { paths, notes, journalStats } from '../game/Branches';
+import { paths, notes, journalStats, routes } from '../game/Branches';
 import {read,store,type Difficulty} from '../game/Session';
+import { drawMark } from './brand';
 
 type Screen='fork'|'journal'|'home'|'intro'|'settings'|'pause'|'confirm'|'report'|'training'|'play';
 const lines=[
@@ -21,6 +22,9 @@ export class Expedition {
   private status=document.createElement('div');
   private line=-1;
   private back:Screen='home';
+  /** The logo mark above the home title: it breathes, orbited by its ring. */
+  private readonly mark=document.createElement('canvas');
+  private turn=0;
   private send:(action:string)=>void;
   constructor(container:HTMLElement,send:(action:string)=>void){
     this.send=send;
@@ -63,12 +67,55 @@ export class Expedition {
     if(saved) actions.push(['continue','Continue · '+saved]);
     actions.push(['journal','Expedition journal'],['atlas','Solar atlas'],['daily','Daily summit'],['train','Training'],['settings','Settings']);
     this.page('home','01 — 12   /   SOLAR EXPEDITION','ASCENT // SOLARIS','One climber. Twelve summits.',actions);
+    this.mark.className='home-mark';
+    this.mark.width=this.mark.height=96;
+    this.mark.setAttribute('aria-hidden','true');
+    this.panel.querySelector('h1')!.before(this.mark);
+    this.tick(0,false);
   }
+  /** Each frame: turn the home mark's ring. */
+  tick(dt:number,vivid:boolean){
+    if(this.screen!=='home' || this.panel.hidden) return;
+    if(vivid) this.turn+=dt*1.3;
+    const c=this.mark.getContext('2d')!;
+    c.clearRect(0,0,96,96);
+    drawMark(c,48,48,96,vivid?this.turn:0);
+  }
+  /** Three big icon buttons: one, two or three gap symbols, the line's name, its stamina cost as pips. */
   fork(index:number,metres:number,found:Set<string>,id:string){
-    const labels=['Safe · No gaps · Less effort','Technical · 1 gap per ledge','Extreme · 2 gaps per ledge'];
-    this.page('fork','ROUTE '+index+' / 3   ·   '+metres.toLocaleString('en-GB')+' M','Choose your line',
-      'Reach the next ledge to find a note. More gaps mean fewer moves and higher stamina costs.',
-      paths.map((path,i)=>[path,labels[i]+(found.has(id+'/'+path)?'  ✓':'  +'+(i+1))]).concat([['home','Save and return to menu']]));
+    this.page('fork','ROUTE '+index+' / 3   ·   '+metres.toLocaleString('en-GB')+' M','',
+      '',[['home','Save and return to menu']]);
+    this.panel.querySelector('h1')!.remove();
+    this.panel.querySelector('p')!.remove();
+    const lines=document.createElement('div');
+    lines.className='lines';
+    const svg='http://www.w3.org/2000/svg';
+    paths.forEach((path,i)=>{
+      const b=document.createElement('button');
+      b.dataset.action=path;
+      const cost=Math.round(routes[path].cost*3);
+      const note=found.has(id+'/'+path);
+      b.setAttribute('aria-label',path+', stamina cost '+cost+' of 4'+(note?', note found':''));
+      const icon=document.createElementNS(svg,'svg');
+      icon.setAttribute('viewBox','0 0 '+(i+1)*22+' 16');
+      icon.setAttribute('aria-hidden','true');
+      for(let g=0;g<=i;g++){ // a gap: two slabs and the leap over it
+        const x=g*22;
+        icon.insertAdjacentHTML('beforeend','<rect x="'+(x+1)+'" y="8" width="7" height="8"/><rect x="'+(x+14)+'" y="8" width="7" height="8"/>'+
+          '<path d="M'+(x+5)+' 7 Q'+(x+11)+' -1 '+(x+17)+' 7" fill="none" stroke-width="1.6"/>');
+      }
+      const name=document.createElement('b');
+      name.textContent=path.toUpperCase();
+      const pips=document.createElement('i');
+      pips.setAttribute('aria-hidden','true');
+      for(let k=0;k<4;k++){ const pip=document.createElement('u'); if(k<cost) pip.className='on'; pips.append(pip); }
+      const face=document.createElement('span');
+      face.append(icon,name,pips);
+      if(note){ const tick=document.createElement('small'); tick.textContent='✓'; face.append(tick); }
+      b.append(face);
+      lines.append(b);
+    });
+    this.panel.querySelector('nav')!.before(lines);
   }
   journal(id:string,world:string,found:Set<string>){
     const {rank,points}=journalStats(found);

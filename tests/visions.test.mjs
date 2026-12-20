@@ -18,7 +18,7 @@ test('visions stay off the wall, which keeps its shape',()=>{
   const visions=readFileSync(new URL('../src/fx/visions.glsl',import.meta.url),'utf8');
   assert.match(visions,/sky\*vision\*farMix/);
   assert.match(shader,/vec3 wall=mix\(raw,tone,min\(\.7,/);
-  assert.match(shader,/\.0034\*min\(1\.,/,'the wall ripple is capped');
+  assert.match(shader,/\.0034\*strength\*min\(1\.,/,'the wall ripple is capped (and eased in the clarity bubble)');
 });
 
 test('all twelve apparitions use procedural geometry without extra reads or loops',()=>{

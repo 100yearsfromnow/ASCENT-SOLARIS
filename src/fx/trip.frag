@@ -9,6 +9,11 @@ uniform int mode;
 // Trip levels for the current stage (src/fx/Trip.ts), all 0..1.
 uniform float tint, warp, ripple, pulse, spike;
 uniform float time, breath, gust, shadowFlip, flash;
+// viewport (internal pixels) is declared with the visions.
+// The climber and the next hold, in uv: the trip fades to 35% around them.
+uniform vec2 clearA, clearB;
+// Camera to climber, metres: rock nearer than this plus a margin is the wall.
+uniform float wallDepth;
 varying vec2 vUv;
 // 0 on the wall the climber is on, 1 for the sky and far background.
 float farMix;
@@ -33,10 +38,14 @@ vec3 toned(vec3 raw,float l){
 }
 void main(){
   float viewZ=-perspectiveDepthToViewZ(texture2D(depthMap,vUv).x,cameraNear,cameraFar);
-  farMix=smoothstep(24.,48.,viewZ);
+  farMix=smoothstep(wallDepth+10.,wallDepth+42.,viewZ);
+  // A clarity bubble about 24 internal pixels round the climber and the next hold.
+  vec2 px=vUv*viewport;
+  float bubble=max(1.-smoothstep(14.,24.,length(px-clearA*viewport)),1.-smoothstep(14.,24.,length(px-clearB*viewport)));
+  float strength=1.-.65*bubble;
   // The wall only ripples, on the beat, by at most about one internal pixel.
   vec2 p=vUv;
-  p.x+=.0034*min(1.,ripple*pulse+.5*spike)*(1.-farMix)*sin(46.*p.y-time*3.);
+  p.x+=.0034*strength*min(1.,ripple*pulse+.5*spike)*(1.-farMix)*sin(46.*p.y-time*3.);
   vec3 raw=texture2D(source,p).rgb;
   float l=brightness(raw);
   vec3 tone=toned(raw,l);
@@ -165,6 +174,7 @@ void main(){
   vec3 sky=mix(mix(raw,tone,tint),ink,clamp(warp+k*(1.-warp),0.,1.));
   vec3 color=mix(wall,sky,farMix);
   color=apparition(color,vUv);
+  color=mix(raw,color,strength);
   if(shadowFlip>.5) color=1.-clamp(color,0.,1.);
   color=mix(color,vec3(1.),flash*(1.-smoothstep(.09,.32,abs(p.y+.57*p.x-.91))));
   gl_FragColor=vec4(color,1.);

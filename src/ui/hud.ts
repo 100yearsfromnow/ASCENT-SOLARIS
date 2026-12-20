@@ -178,7 +178,7 @@ export class Hud {
   private pixel=1;
 
   constructor(container:HTMLElement){
-    const nodes=container.querySelectorAll<HTMLElement>('.hint,.caption,.story,.summit-title,button,a.card');
+    const nodes=container.querySelectorAll<HTMLElement>('.hint,.caption,.streak,.story,.summit-title,button,a.card');
     this.lines=Array.from(nodes,(node,i)=>new Line(node,i*.77));
   }
   resize(pixel:number){

@@ -75,7 +75,27 @@ export class Rig {
             * smoothstep(.3, .5, (high - low) / max(high, 1e-3)) * smoothstep(.04, .1, texel.r - texel.b);
           diffuseColor.rgb = mix(texel, suitOrange * high, suitMask);`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          totalEmissiveRadiance *= suitMask;`);
+          totalEmissiveRadiance *= suitMask;`)
+        // However the world lights it, the suit's hue stays between 15° and 30°:
+        // its shadows go dark burnt orange, never pink.
+        .replace('#include <opaque_fragment>', `
+          vec3 suitLit = pow(max(outgoingLight, vec3(0.)), vec3(1. / 2.2));
+          float sMax = max(suitLit.r, max(suitLit.g, suitLit.b)), sMin = min(suitLit.r, min(suitLit.g, suitLit.b));
+          float chroma = sMax - sMin;
+          float hue = 0.;
+          if (chroma > 1e-4) {
+            if (sMax == suitLit.r) hue = mod((suitLit.g - suitLit.b) / chroma, 6.);
+            else if (sMax == suitLit.g) hue = (suitLit.b - suitLit.r) / chroma + 2.;
+            else hue = (suitLit.r - suitLit.g) / chroma + 4.;
+          }
+          hue *= 60.;
+          // Pinks and magentas fold back to 15°; yellows and greens to 30°.
+          hue = hue > 195. ? 15. : clamp(hue, 15., 30.);
+          float sat = max(sMax > 0. ? chroma / sMax : 0., .78);
+          vec3 suitRgb = clamp(abs(mod(hue / 60. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.);
+          suitRgb = sMax * mix(vec3(1.), suitRgb, sat);
+          outgoingLight = mix(outgoingLight, pow(suitRgb, vec3(2.2)), suitMask);
+          #include <opaque_fragment>`);
     };
     models.load(url, ({ scene, animations }) => {
       let skin: THREE.SkinnedMesh | undefined;

@@ -279,8 +279,8 @@ export class Game {
     this.summitTitle.textContent='SUMMIT';
     this.summitTitle.hidden=true;
     container.append(this.summitTitle);
-    this.hud=new Hud(container);
     this.ui=new Expedition(container,key=>this.action(key));
+    this.hud=new Hud(container);
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden && this.ui.screen==='play' && this.level && !this.briefing &&
         !this.travelling && this.atlas.canvas.hidden && this.summitTime<0) this.action('pause');
@@ -1293,14 +1293,15 @@ export class Game {
     this.camera.aspect = w / h;
     this.camera.fov = THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(25)) * Math.max(1,.46/this.camera.aspect)));
     this.camera.updateProjectionMatrix();
-    this.target.resize(this.camera);
     this.pixel.resize(w, h);
+    this.target.resize(this.camera,this.pixel.pixelSize);
     this.hud.resize(w/this.pixel.renderer.domElement.width);
   }
 
   private frame(): void {
     const elapsed=this.clock.getDelta();
     const dt = Math.min(elapsed, 0.1);
+    this.ui.tick(dt,this.vivid);
     if(this.ui.screen!=='play'){
       if(this.paused || this.ui.screen==='fork' || this.ui.screen==='report' || this.ui.screen==='training') return;
       const film=this.ui.screen==='intro';
@@ -1477,10 +1478,12 @@ export class Game {
     this.target.sonar(!!this.falling && !this.classic && !this.falling.final && !this.falling.caught && this.gravity<.3);
     // While a limb is dragged, the circle follows the stone it would take.
     const shown=this.dragging>=0 ? this.aim : this.suggested;
+    let holdX=-1, holdY=0;
     if((ready || this.dragging>=0) && shown && this.encounter.active!=='shadow'){
       this.target.vivid=this.vivid;
       this.target.gap(!this.classic && this.dragging<0 && this.ahead.gap);
       const p=this.toScreen(shown.stone.pos);
+      holdX=p.x; holdY=p.y;
       this.target.draw(p.x,p.y,this.breath,!!a?.warning,dt);
     } else this.target.hide();
     // Rings on every stone in reach, brightening with the breath.
@@ -1527,6 +1530,9 @@ export class Game {
     const ray=e.active==='ray';
     if(ray && !this.rayOn){ this.rayOn=true; this.rayLit=this.vivid && this.flashGate.allow(now); }
     if(!ray) this.rayOn=this.rayLit=false;
+    // The trip clears round the climber and the next hold.
+    const me=this.toScreen(c);
+    this.pixel.focus(me.x,me.y,holdX,holdY,innerWidth,innerHeight,this.camera.position.distanceTo(c));
     this.pixel.climb(this.level.scene,this.camera,preset,this.trip,
       this.vivid?dt:0,this.vivid?b.value:.5,this.vivid?(e.force?.45+.55*progress:a?.gust?1:0):0,
       inverted,this.rayLit?Math.min(1,e.remaining*5):0);
