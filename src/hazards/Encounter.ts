@@ -19,6 +19,11 @@ export class Encounter {
   }
   get active(){ return this.event && this.remaining<=this.event.duration ? this.event.kind : undefined; }
   get force(){ return this.active==='gust'||this.active==='tremor'; }
+  /** 0..1 through the warning before the next hazard, or -1: the trip's warning spike follows it. */
+  get omen(){
+    if(!this.warning) return -1;
+    return Math.min(1,Math.max(0,1-(this.remaining-this.event.duration)/this.event.warning));
+  }
   get message(){
     if(!this.active && !this.warning) return '';
     if(this.event.label) return this.event.label + (this.event.kind==="gust" || this.event.kind==="tremor" ? " · Hold to brace" : this.warning ? " ahead" : "");

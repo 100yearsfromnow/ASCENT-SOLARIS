@@ -59,6 +59,10 @@ export class Ascent {
   get period() { return (this.rules.everySec ?? Infinity) * (this.high ? .74 : 1); }
   get gust() { return this.windClock >= this.period - (this.rules.lastsSec ?? 0); }
   get warning() { return this.windClock >= this.period - (this.rules.lastsSec ?? 0) - 1.35; }
+  /** 0..1 through the 1.35 s before a gust, or -1: the trip's warning spike follows it. */
+  get omen() {
+    return this.warning && !this.gust ? (this.windClock - (this.period - (this.rules.lastsSec ?? 0) - 1.35)) / 1.35 : -1;
+  }
   get stars() { return this.falls ? 1 : this.moves && this.perfect >= .9 * this.moves ? 3 : 2; }
 
   rock(step: number): Rock {

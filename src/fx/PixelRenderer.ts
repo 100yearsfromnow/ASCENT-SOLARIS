@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { stage } from './Turntable';
 import { NIGHT } from '../ui/brand';
 import type { TripPreset } from '../worlds/tripPresets';
+import type { TripCurve } from './Trip';
 import trip from './trip.frag?raw';
 import visions from './visions.glsl?raw';
 const fragmentShader=trip.replace('#include <visions>',visions);
@@ -21,26 +22,27 @@ const SHORT_SIDE = 240;
 export class PixelRenderer {
   readonly renderer: THREE.WebGLRenderer;
 
+  // Depth comes along so the trip can tell the wall from the sky and far background.
   private readonly target=new THREE.WebGLRenderTarget(1,1,{
     minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,
-    type:THREE.UnsignedByteType,generateMipmaps:false
+    type:THREE.UnsignedByteType,generateMipmaps:false,depthTexture:new THREE.DepthTexture(1,1)
   });
   private readonly atlas=stage(new THREE.Color(NIGHT),new THREE.Color(NIGHT),'earth');
   private atlasId='';
   private readonly screen=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
   private readonly uniforms={
     viewport:{value:new THREE.Vector2()}, vision:{value:0},
-    source:{value:this.target.texture},
+    source:{value:this.target.texture}, depthMap:{value:this.target.depthTexture},
+    cameraNear:{value:.1}, cameraFar:{value:1000},
     palette:{value:Array.from({length:4},()=>new THREE.Color())},
-    mode:{value:0}, intensity:{value:0}, time:{value:0}, breath:{value:0},
-    arrival:{value:0}, finale:{value:0}, gust:{value:0}, shadowFlip:{value:0}, flash:{value:0}
+    ramp:{value:Array.from({length:4},()=>new THREE.Color())},
+    mode:{value:0}, tint:{value:0}, warp:{value:0}, ripple:{value:0}, pulse:{value:0}, spike:{value:0},
+    time:{value:0}, breath:{value:0}, gust:{value:0}, shadowFlip:{value:0}, flash:{value:0}
   };
   private readonly quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
     uniforms:this.uniforms, depthTest:false, depthWrite:false, fragmentShader,
     vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }'
   }));
-  arrival=0;
-  finale=0;
   private preset?:TripPreset;
 
   constructor(container: HTMLElement) {
@@ -76,8 +78,13 @@ export class PixelRenderer {
     this.renderer.render(this.atlas,this.screen);
   }
 
-  sync=false;
-  climb(scene:THREE.Scene,camera:THREE.Camera,preset:TripPreset,
+  /**
+   * The climb, in three layers: the scene through the world's trip (sky and far
+   * background carry the vision and distortion; the wall only a tint and a capped
+   * ripple), then the climber, next hold and suit ring clean on layer 1.
+   * `trip` sets every level: nothing here is fixed at full strength.
+   */
+  climb(scene:THREE.Scene,camera:THREE.PerspectiveCamera,preset:TripPreset,trip:TripCurve,
         dt:number,breath:number,gust:number,shadow:boolean,flash:number){
     const r=this.renderer, u=this.uniforms;
     const background=scene.background, mask=camera.layers.mask, clear=r.autoClear;
@@ -85,17 +92,24 @@ export class PixelRenderer {
     if(this.preset!==preset){
       this.preset=preset;
       preset.palette.forEach((hex,i)=>u.palette.value[i].set(hex));
+      const lum=(c:THREE.Color)=>.2126*c.r+.7152*c.g+.0722*c.b;
+      u.palette.value.slice().sort((a,b)=>lum(a)-lum(b)).forEach((c,i)=>u.ramp.value[i].copy(c));
       u.mode.value=Math.max(0,modes.indexOf(preset.shader));
     }
-    u.time.value+=dt*(this.sync ? .5+breath : 1);
-    u.vision.value=1;
-    u.arrival.value=this.arrival;
-    u.finale.value=this.finale;
+    // Vision motion rides the beat: quickest on the gold window.
+    u.time.value+=dt*(.55+.9*trip.pulse);
+    u.cameraNear.value=camera.near;
+    u.cameraFar.value=camera.far;
+    u.vision.value=trip.vision;
+    u.tint.value=trip.tint;
+    u.warp.value=trip.warp;
+    u.ripple.value=trip.ripple;
+    u.pulse.value=trip.pulse;
+    u.spike.value=trip.spike;
     u.breath.value=breath;
     u.gust.value=gust;
     u.shadowFlip.value=Number(shadow);
     u.flash.value=flash;
-    u.intensity.value=preset.maxIntensity;
     r.setRenderTarget(this.target);
     r.render(scene,camera);
     r.setRenderTarget(null);

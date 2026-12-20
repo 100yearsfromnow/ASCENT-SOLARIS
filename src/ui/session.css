@@ -61,3 +61,13 @@ body:has(.expedition:not([hidden])) :is(.story,.caption,.hint,.streak,.brand,.ca
 .expedition[data-page=fork] button:nth-child(2) span{color:#99ddff}
 .expedition[data-page=fork] button:nth-child(3) span{color:#ff8cd6}
 @media(max-height:650px){.expedition[data-page=home]{justify-content:safe flex-end}}
+/* The trip stage: four tiny pips under the altitude. Never takes a touch. */
+.stage-tick {position:fixed;left:50%;translate:-50% 0;top:calc(7% + env(safe-area-inset-top) + 64px);display:flex;gap:5px;pointer-events:none;z-index:3}
+.stage-tick[hidden]{display:none}
+.stage-tick i {width:4px;height:4px;background:var(--cream);opacity:.22;box-shadow:1px 1px var(--night)}
+.stage-tick i.lit {opacity:.85}
+body:has(.expedition:not([hidden])) .stage-tick{visibility:hidden}
+/* One-time photosensitivity notice, over everything until dismissed. */
+.comfort {position:fixed;inset:0;z-index:100;display:grid;place-content:center;justify-items:center;gap:18px;padding:28px;background:var(--night);color:var(--cream);text-align:center}
+.comfort p {font:16px/1.5 Georgia,serif;max-width:320px;margin:0}
+.comfort button {font:700 13px "DejaVu Sans Mono",monospace;letter-spacing:.12em;text-transform:uppercase;padding:12px 26px;border:2px solid #99ffff;background:none;color:var(--cream)}

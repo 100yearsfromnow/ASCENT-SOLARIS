@@ -3,12 +3,22 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {trips} from '../src/worlds/tripPresets.ts';
 
-test('all worlds use full colour and visions from the first frame',()=>{
+test('visions and distortion follow the trip curve, never a fixed level',()=>{
   const renderer=readFileSync(new URL('../src/fx/PixelRenderer.ts',import.meta.url),'utf8');
-  for(const world of Object.values(trips)) assert.equal(world.maxIntensity,1);
-  assert.match(renderer,/u.vision.value=1;/);
-  assert.match(renderer,/u.intensity.value=preset.maxIntensity;/);
-  assert.doesNotMatch(renderer,/TripMode|poster-0|baseIntensity/);
+  const shader=readFileSync(new URL('../src/fx/trip.frag',import.meta.url),'utf8');
+  for(const world of Object.values(trips)) assert.ok(world.palette.length===4 && world.shader);
+  assert.match(renderer,/u.vision.value=trip.vision;/);
+  assert.match(renderer,/u.warp.value=trip.warp;/);
+  // One vision and one distortion mode per world: the stacked arrival warp and finale overlay are gone.
+  assert.doesNotMatch(shader,/\b(?:arrival|finale|intensity)\b/);
+});
+
+test('visions stay off the wall, which keeps its shape',()=>{
+  const shader=readFileSync(new URL('../src/fx/trip.frag',import.meta.url),'utf8');
+  const visions=readFileSync(new URL('../src/fx/visions.glsl',import.meta.url),'utf8');
+  assert.match(visions,/sky\*vision\*farMix/);
+  assert.match(shader,/vec3 wall=mix\(raw,tone,min\(\.7,/);
+  assert.match(shader,/\.0034\*min\(1\.,/,'the wall ripple is capped');
 });
 
 test('all twelve apparitions use procedural geometry without extra reads or loops',()=>{
