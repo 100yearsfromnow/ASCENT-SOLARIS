@@ -1668,12 +1668,11 @@ export class Game {
     let holdX=-1, holdY=0;
     if((ready || this.dragging>=0) && shown && this.encounter.active!=='shadow'){
       this.target.vivid=this.vivid;
-      this.target.gap(!this.classic && this.dragging<0 && this.ahead.gap);
       const p=this.toScreen(shown.stone.pos);
       holdX=p.x; holdY=p.y;
       this.target.draw(p.x,p.y,this.breath,!!a?.warning,dt);
     } else this.target.hide();
-    // Rings on every stone in reach, brightening with the breath.
+    // A soft fill for reachable stones while placing individual limbs.
     this.level.stones.rings.visible=ready && this.classic || this.dragging>=0;
     const b=this.breath;
     this.level.stones.glow(a?.warning ? DIM : b.onBreath ? GOLD : b.open ? CYAN : DIM, b.open ? 1 : .5, b.onBreath);

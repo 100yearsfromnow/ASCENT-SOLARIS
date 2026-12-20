@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BloomEffect, BlendFunction, ChromaticAberrationEffect, EffectPass, NoiseEffect, VignetteEffect } from 'postprocessing';
+import { BloomEffect, ChromaticAberrationEffect, EffectPass, VignetteEffect } from 'postprocessing';
 
 import { stage } from './Turntable';
 import { NIGHT } from '../ui/brand';
@@ -32,7 +32,7 @@ const buffer=(depth=false)=>new THREE.WebGLRenderTarget(1,1,{
  * frame buffers, then presents it to the canvas, blending in the previous frame
  * during a transition. CSS `image-rendering: pixelated` upscales the canvas with
  * sharp nearest-neighbour pixels. The climb adds the trip pass, then one post
- * chain (bloom, trip-scaled chromatic aberration, grain, vignette), then the
+ * chain (bloom, trip-scaled chromatic aberration, vignette), then the
  * clean overlay, last and sharp.
  */
 export class PixelRenderer {
@@ -47,7 +47,6 @@ export class PixelRenderer {
   private readonly chroma=new ChromaticAberrationEffect({offset:new THREE.Vector2(),radialModulation:true,modulationOffset:.25});
   private readonly effects={
     bloom:new BloomEffect({luminanceThreshold:.8,luminanceSmoothing:.12,intensity:.85,mipmapBlur:true,radius:.55}),
-    grain:new NoiseEffect({blendFunction:BlendFunction.OVERLAY}),
     vignette:new VignetteEffect({offset:.32,darkness:.5})
   };
   private readonly blend=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
@@ -92,7 +91,6 @@ export class PixelRenderer {
     this.renderer.setPixelRatio(1);
     this.renderer.autoClear=true;
     this.chroma.blendMode.opacity.value=1;
-    this.effects.grain.blendMode.opacity.value=.12;
     container.appendChild(this.renderer.domElement);
   }
 
@@ -102,7 +100,7 @@ export class PixelRenderer {
     this.quality=q;
     this.post?.dispose();
     // Low keeps the cheap part of the chain: no bloom.
-    const list=q==='low'?[this.chroma,this.effects.grain,this.effects.vignette]:[this.effects.bloom,this.chroma,this.effects.grain,this.effects.vignette];
+    const list=q==='low'?[this.chroma,this.effects.vignette]:[this.effects.bloom,this.chroma,this.effects.vignette];
     this.post=new EffectPass(undefined,...list);
     this.post.initialize(this.renderer,false,THREE.HalfFloatType);
     this.resize(cssWidth,cssHeight);

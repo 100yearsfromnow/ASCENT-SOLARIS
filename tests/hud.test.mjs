@@ -37,7 +37,7 @@ test('counter reaches both positive and negative readings without overshooting',
   }
 });
 
-test('phase arcs converge at gold, stay on layer one and never affect hit tests',()=>{
+test('one timing ring stays on layer one with a stable hit area',()=>{
   globalThis.innerWidth=390;
   globalThis.innerHeight=844;
   const target=new Target(new PerspectiveCamera());
@@ -47,11 +47,8 @@ test('phase arcs converge at gold, stay on layer one and never affect hit tests'
       target.draw(115,220,{value,onBreath:value>=.82,open:value>.35},false,.05);
       assert.ok(target.hit(148,220));
       assert.ok(!target.hit(149,220));
-      assert.equal(target.phases.length,3);
-      for(const arc of target.phases){
-        assert.equal(arc.visible,vivid && value<.82);
-        assert.equal(arc.layers.mask,2);
-      }
+      assert.equal(target.ring.children.length,0);
+      assert.equal(target.ring.layers.mask,2);
     }
     target.burst();
     target.tick(.04,vivid);
@@ -59,4 +56,16 @@ test('phase arcs converge at gold, stay on layer one and never affect hit tests'
     target.tick(.4,vivid);
     assert.ok(!target.sparks.visible);
   }
+});
+
+test('stamina stays a single open arc and shrinks with energy',async()=>{
+  const {SuitRing}=await import('../src/suit/SuitRing.ts');
+  const suit=new SuitRing();
+  assert.equal(suit.object.children.length,1);
+  const geometry=suit.object.children[0].geometry;
+  suit.update(.1,{value:.6},100);
+  const full=geometry.drawRange.count;
+  assert.ok(full>0 && full<geometry.index.count);
+  suit.update(.1,{value:.6},50);
+  assert.ok(Math.abs(geometry.drawRange.count-full/2)<=6);
 });

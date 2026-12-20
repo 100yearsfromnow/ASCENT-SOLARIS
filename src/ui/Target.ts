@@ -10,9 +10,6 @@ export function holdRadius(width:number){
 export class Target {
   private readonly ring=new THREE.Mesh(new THREE.RingGeometry(.90,1,48),
     new THREE.MeshBasicMaterial({depthTest:false,depthWrite:false,transparent:true}));
-  private readonly arc=new THREE.Mesh(new THREE.RingGeometry(.91,1,32,Math.PI*.14,Math.PI*.72),this.ring.material);
-  private readonly phases=Array.from({length:3},(_,i)=>new THREE.Mesh(
-    new THREE.RingGeometry(.955,1,40,1,i*2.094,4.45),this.ring.material));
   private readonly sparks=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),
     new THREE.MeshBasicMaterial({color:0xffdf81,depthTest:false,depthWrite:false,transparent:true}),8);
   // The next hold itself: a cream core in a solid one-pixel night outline, the brightest
@@ -55,7 +52,6 @@ export class Target {
   private unit=0;
   private sonarOn=false;
   constructor(camera:THREE.PerspectiveCamera){
-    this.ring.add(this.arc,...this.phases);
     this.sparks.layers.set(1);
     this.sparks.visible=false;
     this.sparks.frustumCulled=false;
@@ -71,15 +67,12 @@ export class Target {
     this.unit=2*Math.tan(camera.fov*Math.PI/360)/innerHeight;
     this.pixel=pixel;
   }
-  gap(on:boolean){ this.arc.visible=on; }
   sonar(on:boolean){ this.sonarOn=on; }
   hide(){
     this.core.visible=this.outline.visible=false;
     this.ring.visible=this.sonarOn;
     if(this.sonarOn){
-      this.arc.visible=false;
       this.ring.position.set(0,0,-1);
-      for(const phase of this.phases) phase.visible=false;
       const phase=this.vivid?(this.time% .7)/.7:.44;
       this.ring.scale.setScalar((40+100*phase)*this.unit);
       this.ring.material.color.setHex(0x7fe8f0);
@@ -96,16 +89,7 @@ export class Target {
     this.radius=holdRadius(innerWidth);
     this.missTime=Math.max(0,this.missTime-dt);
     this.ring.position.set((x-innerWidth/2)*this.unit,(innerHeight/2-y)*this.unit,-1);
-    const spread=Math.max(0,1-b.value/.82);
-    for(let i=0;i<3;i++){
-      const phase=this.phases[i];
-      phase.visible=this.vivid && !blocked && !b.onBreath;
-      phase.rotation.z=this.time*(i===1?-2:1.45+i);
-      phase.scale.setScalar(1+spread*(.16+.16*i));
-    }
     this.ring.scale.setScalar(this.radius*this.unit*(1.25-b.value*.49));
-    this.arc.scale.setScalar(this.vivid?1.6+.23*Math.sin(this.time*9):1.6);
-    this.ring.rotation.z=this.vivid && !this.arc.visible ? this.time*2:0;
     if(!this.vivid) this.ring.scale.setScalar(this.radius*this.unit);
     this.ring.material.opacity=b.open?1:.75;
     // Timing colour: red when blocked or missed, gold on the beat, cyan when open.
