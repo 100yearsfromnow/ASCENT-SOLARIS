@@ -8,7 +8,7 @@ uniform vec3 ramp[4];
 uniform int mode;
 // Trip levels for the current stage (src/fx/Trip.ts), all 0..1.
 uniform float tint, warp, ripple, pulse, spike;
-uniform float time, breath, gust, shadowFlip, flash;
+uniform float cometAge, time, breath, gust, shadowFlip, flash;
 // viewport (internal pixels) is declared with the visions.
 // The climber and the next hold, in uv: the trip fades to 35% around them.
 uniform vec2 clearA, clearB;
@@ -191,6 +191,15 @@ void main(){
   vec3 sky=mix(mix(raw,tone,tint),ink,clamp(warp+k*(1.-warp)+front,0.,1.));
   vec3 color=mix(wall,sky,max(farMix,.8*front));
   color=apparition(color,vUv);
+  // Flow leaves a curved wake above the valley, occluded by the actual cliff.
+  if(cometAge<1.6 && farMix>0.){
+    float age=cometAge/1.6;
+    float behind=.67*age-.04-vUv.x;
+    float arc=vUv.y-.64-.52*vUv.x+.38*vUv.x*vUv.x;
+    float tail=exp(-abs(arc)*180.-max(0.,behind)*12.)*smoothstep(-.01,.01,behind);
+    float star=exp(-length(vec2(behind,arc)*vec2(84.,175.)));
+    color+=farMix*(tail*mix(palette[1],ramp[3],age)+star*vec3(1.3))*sin(age*3.14159);
+  }
   color=mix(raw,color,strength);
   // The exhale: a soft cream wave out from the climber; inside it the trip calms.
   if(exhale>0.){

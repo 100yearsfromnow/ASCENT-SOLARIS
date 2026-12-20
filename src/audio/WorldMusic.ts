@@ -45,3 +45,21 @@ export function phrase(v:Voice,tick:number,altitude:number,flow:boolean){
 export function musicLevel(warning:boolean,resting:boolean){
   return warning?.28:resting?.6:1;
 }
+
+// The same opening call returns halfway through the eight-bar cycle.
+// Each destination answers with a different rhythm and melodic contour.
+const replies:Record<string,string>={
+  earth:'4..3.2..1...2...', moon:'5.....3...2.....', mars:'2.2..4.3..1.....',
+  mercury:'5.4.2..4.5..3...', venus:'3....2..4....1..', vesta:'1..4.2.5...3....',
+  io:'1.1.4..1..5.4...', titan:'2.....1..3....2.', iapetus:'5..2..1..2..5...',
+  miranda:'1.2.3.5..3..2...', triton:'2...3.4..5...3..', pluto:'3.......1.......'
+};
+const scale=[62,65,67,69,72];
+export function refrain(id:string,step:number){
+  const bar=Math.floor(step/16)%8;
+  if(bar%4>1) return;
+  const rhythm=bar%4===0?'1..2.4..4..3.2..':replies[id];
+  const degree=Number(rhythm[step%16]);
+  if(!degree) return;
+  return scale[degree-1]+voices[id].shift;
+}

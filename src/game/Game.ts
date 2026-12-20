@@ -198,6 +198,8 @@ export class Game {
   private summitStats = '';
   /** A skippable, world-specific reveal over the CLEAR climbing frame. */
   private entry?:WorldEntry;
+  private thoughtAt=Infinity;
+  private readonly field=document.createElement('aside');
   private rayOn = false;
   private windDrift = 0;
   private rayLit = false;
@@ -265,6 +267,8 @@ export class Game {
     this.ring.object.traverse(node=>node.layers.set(1));
     this.sun = sun;
     this.camera.add(this.ring.object, this.flashes.object);
+    this.field.className='field-log';
+    container.append(this.field);
     this.story.className = 'story';
     container.appendChild(this.story);
     this.caption.className = 'caption';
@@ -574,6 +578,7 @@ export class Game {
     this.score.strain=0;
     this.echoes.reset();
     this.moments.reset();
+    this.field.textContent='';
     this.trip=new TripCurve();
     this.lift=new Lift();
     this.summitStats='';
@@ -623,6 +628,9 @@ export class Game {
     else if(resume && this.current>0 && this.challenge) {
       try {snapshot=localStorage.getItem('solaris:stats:'+world.id);} catch { /* session only */ }
     }
+    // One chance per expedition, on a quiet ledge beyond the halfway point.
+    this.thoughtAt=!this.daily && !this.training && !this.practice && !this.preview &&
+      !read('thought:'+world.id) && Math.random()<.33 ? .51+.2*Math.random() : Infinity;
     this.run=new Session(snapshot?read('run:'+world.id):null);
     this.flow=new Flow();
     if(snapshot) try { this.flow.restore(JSON.parse(read('flow:'+world.id) ?? '{}')); } catch { /* a fresh score */ }
@@ -679,7 +687,7 @@ export class Game {
       risk+'   /   '+trips[this.world.id].shader.replaceAll('_',' '),
       this.current?'Resume at '+Math.round(this.metres()).toLocaleString('en-GB')+' m':this.daily?'Daily summit · One score':Number(read('route2:'+this.world.id))>0 && Number(read('route2:'+this.world.id))<this.last?'Begin replaces the saved climb':'Rest every '+this.challenge?.rules.checkpointSteps+' rows'
     ].join('\n');
-    this.ui.play('brief',details);
+    this.ui.play('brief',details+'\n'+this.world.sighting);
   }
 
   /** Today's Daily Summit: climb it, or see today's result if it's done. */
@@ -712,6 +720,10 @@ export class Game {
 
   private beginEntry(atlas=false){
     this.entry=new WorldEntry(atlas);
+    if(!atlas && !this.training){
+      this.field.textContent=this.world.sighting;
+      this.field.dataset.place=this.world.world+'  /  '+this.world.peak;
+    }
     this.climber.update(0,this.breath.value); // resolve stance before projecting the suit lamp
     this.ui.play('none','',false);
     this.caption.textContent=this.story.textContent=this.hint.textContent='';
@@ -724,6 +736,7 @@ export class Game {
   }
 
   private endBriefing(): void {
+    this.field.textContent='';
     this.entry=undefined;
     this.pixel.entry(trips[this.world.id],1,false);
     this.ui.play('climb','',false);
@@ -1237,7 +1250,11 @@ export class Game {
   private flowMove(gold:boolean){
     if(this.training) return;
     const e=this.flow.move(gold);
-    if(e==='up'){ this.hud.fire('gold'); this.score.play('perfect'); }
+    if(e==='up'){
+      this.hud.fire('gold');
+      this.score.flourish();
+      if(this.vivid) this.pixel.comet();
+    }
     if(e==='reset') this.meterFlow.shatter(this.vivid);
   }
   /** A slip or a fall: Flow resets, the trip eases back to its altitude stage. */
@@ -1339,6 +1356,12 @@ export class Game {
       if(a.resting) {
         this.target.hide();
         this.score.play('rest');
+        if(this.current/this.last>=this.thoughtAt && this.current!==this.branches?.next &&
+          !this.branches?.rewardAt(this.current) && !this.radiation.warning){
+          this.thoughtAt=Infinity;
+          store('thought:'+this.world.id,'1');
+          this.story.textContent=this.world.thought;
+        }
         if(!this.classic && (this.encounter.warning || this.encounter.active))
           this.encounter=new Encounter(this.world.hazards);
       }
@@ -1384,6 +1407,7 @@ export class Game {
     }
     const risk=a.tick(dt,busy || this.braced,rest);
     if(rested && !a.resting) {
+      this.story.textContent='';
       this.discovery='';
       this.saved=-1;
       this.score.play('catch');
