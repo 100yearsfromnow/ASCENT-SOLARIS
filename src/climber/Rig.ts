@@ -10,6 +10,7 @@ const HEIGHT = 1.8; // metres, boots to helmet
 const HIPS = -0.05; // hips sit this far under the body centre
 const SETTLE = 0.5; // the body may shift this far toward stones its limbs cannot reach
 const STRETCH = 1.32; // a limb may stretch this far past its rest length to reach a stone
+const ARMS = 1.22; // arm bones lengthened by this much
 const ANKLE = 0.1; // the ankle bone rides this far above the sole
 
 /** One loader for every meshopt-compressed model in the game. */
@@ -107,7 +108,10 @@ export class Rig {
         const end = lower.children.find(c => c instanceof THREE.Bone) as THREE.Bone;
         return [upper, lower, end];
       });
-      this.rest = this.chains.map(([, lower, end]) => [lower.position.clone(), end.position.clone()]);
+      // The model's arms are short for its height (0.46 m shoulder to wrist at 1.8 m):
+      // lengthen them so hands reach the stones without stretching at every move.
+      this.rest = this.chains.map(([, lower, end], i) =>
+        [lower.position.clone().multiplyScalar(i < 2 ? ARMS : 1), end.position.clone().multiplyScalar(i < 2 ? ARMS : 1)]);
 
       // Face the wall (-z), stand 1.8 m tall, hips just under the body centre.
       scene.updateMatrixWorld(true);
@@ -119,16 +123,17 @@ export class Rig {
       bone('Hips').getWorldPosition(this.a);
       scene.position.set(-this.a.x, HIPS - this.a.y, -this.a.z);
       scene.updateMatrixWorld(true);
-      this.length = this.chains.map(([upper, lower, end]) =>
+      this.length = this.chains.map(([upper, lower, end], i) => (i < 2 ? ARMS : 1) * (
         upper.getWorldPosition(this.a).distanceTo(lower.getWorldPosition(this.b)) +
-        this.b.distanceTo(end.getWorldPosition(this.c)));
+        this.b.distanceTo(end.getWorldPosition(this.c))));
 
       // The game moves the body itself: drop the clips' root motion.
       this.mixer = new THREE.AnimationMixer(scene);
       this.actions = animations.slice(0, 5).map((clip, i) => {
-        // The climb clip pitches the hips into a ladder; the game leans the body itself.
-        clip.tracks = clip.tracks.filter(t => !t.name.endsWith('Hips.position') &&
-          !(i === CLIMB && t.name.endsWith('Hips.quaternion')));
+        // The game moves and turns the body itself. The clips' hips are yawed about 40°
+        // off the wall (and climb pitches them into a ladder): keep the hips square to the
+        // rock, so switching clips never twists the whole body.
+        clip.tracks = clip.tracks.filter(t => !t.name.endsWith('Hips.position') && !t.name.endsWith('Hips.quaternion'));
         const action = this.mixer!.clipAction(clip);
         if (i === JUMP) { action.setLoop(THREE.LoopOnce, 1); action.clampWhenFinished = true; }
         return action;
@@ -148,11 +153,19 @@ export class Rig {
       if (restart) next.reset().play();
       return;
     }
-    next.reset().setEffectiveWeight(1).play();
+    // A clip still fading out picks up where it is, so a quick switch back never snaps to its start.
+    if (!next.isRunning()) next.reset();
+    next.setEffectiveWeight(1).play();
     const prev = this.actions[this.current];
     if (prev) prev.crossFadeTo(next, FADE, false);
     else next.fadeIn(FADE);
     this.current = clip;
+  }
+
+  /** Jump to a point in a clip, as a share of its length. */
+  seek(clip: number, at: number): void {
+    const action = this.actions[clip];
+    if (action) action.time = at * action.getClip().duration;
   }
 
   /** Playback rate of a clip; 0 holds its pose. */
@@ -180,7 +193,7 @@ export class Rig {
       // Chest off the rock, then the helmet up toward the next stones.
       this.spine.getWorldPosition(this.a);
       this.neck.getWorldPosition(this.b);
-      this.turnBone(this.spine, this.from.subVectors(this.b, this.a), this.to.copy(up), look * .6);
+      this.turnBone(this.spine, this.from.subVectors(this.b, this.a), this.to.copy(up), look * .75);
       this.neck.getWorldPosition(this.a);
       this.top.getWorldPosition(this.b);
       this.turnBone(this.neck, this.from.subVectors(this.b, this.a), this.to.copy(up), look);
@@ -206,7 +219,7 @@ export class Rig {
     this.mid.applyQuaternion(this.parent.copy(body.quaternion).invert()).add(this.root.position);
     this.mid.z = THREE.MathUtils.clamp(this.mid.z, -.15, .08); // along the face, never into the rock
     this.mid.multiplyScalar(weight).clampLength(0, SETTLE);
-    this.root.position.lerp(this.mid, 1 - Math.exp(-dt * 10));
+    this.root.position.lerp(this.mid, 1 - Math.exp(-dt * 4)); // slow: the body drifts, never jumps
     this.root.updateMatrixWorld(true);
   }
 
